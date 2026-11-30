@@ -23,4 +23,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `DP3_no_national_policy` and `DP3S_embedding_only` also set `mods.tyndp_lower_bounds.years: []`: `apply_tyndp_transmission_lower_bounds` checks only the years, not `enable`, and crashed in 2030 and 2040 reading the input the rule drops when the switch is off
 
 ### Changed
+- A Data (P1) in `design_principles.py` has an optional view with the KLIEN sensitivities (low, high, technical), off by default; the standard view is unchanged
+- The notebook `design_principles.py` evaluates `DP_base` and the DP runs by default; sensitivity runs join only when selected in the setup, and their missing horizons no longer stop it. `ELEMENTS` in `evals/carbon_accounting/design_principles.py` holds the valid runs per evaluation element (undecided so far: every selected run); C is split into one cell per element (C1, C2, C3)
 - The carbon accounting lives in its own paths (#7): code in `mods/carbon_accounting/`, `evals/carbon_accounting/` and `test/test_carbon_accounting/`, defaults in `config/config.ca.yaml` and `config/plotting.ca.yaml` (loaded after the PyPSA-AT config), docs in `docs-ca/`. With `mods.carbon_accounting.enable`, the carbon accounting's own national CO2 budget replaces the PyPSA-AT one; both are equal under the method `technology`

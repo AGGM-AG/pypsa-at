@@ -18,7 +18,8 @@ with the solver's values.
 """
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -82,6 +83,54 @@ DP_DIFFERENCES: dict[str, set[str]] = {
 # runs that are compared with another run than ``REFERENCE`` (one choice apart)
 DP_REFERENCES: dict[str, str] = {
     "DP3_no_national_policy": "DP3_with_national_policy",
+}
+# the standard runs of the evaluation, in display order; every other run
+# (sensitivities) is evaluated on demand only
+STANDARD_RUNS: tuple[str, ...] = (REFERENCE, *DP_DIFFERENCES)
+
+
+@dataclass(frozen=True)
+class Element:
+    """
+    One evaluation element of the notebook and the runs it accepts.
+
+    ``default`` is the run the element shows first (elements that compare one run
+    with its reference). ``valid`` lists the runs that are valid input, standard
+    and sensitivity runs alike; ``None`` means not decided yet, every loaded run
+    is accepted. ``sensitivities`` maps the runs of the element's own optional
+    sensitivity view to their labels, in display order; they are independent of
+    the runs selected in the setup and of the other elements.
+    """
+
+    title: str
+    default: str | None = None
+    valid: tuple[str, ...] | None = None
+    sensitivities: Mapping[str, str] = field(default_factory=dict)
+
+
+# the only place that decides which run is valid input for which element
+ELEMENTS: dict[str, Element] = {
+    "constraints": Element("4 Binding constraints"),
+    "cost": Element("5 Cost in the country"),
+    "potentials": Element(
+        "A Data (P1)",
+        default="DP1_no_national_data",
+        sensitivities={
+            "DP1S_klien_low": "KLIEN low",
+            "DP1S_klien_high": "KLIEN high",
+            # DP_base with the KLIEN technical potentials, policies unchanged
+            "DP3_with_national_policy": "KLIEN technical",
+        },
+    ),
+    "regions": Element("B Resolution (P2)", default="DP2_at10"),
+    "transmission": Element("B ii Transmission (P2)", default="DP2_at10"),
+    "policy_targets": Element(
+        "C1 Target attainment (P3)", default="DP3_no_national_policy"
+    ),
+    "energy_supply": Element("C2 Energy supply (P3)", default="DP3_no_national_policy"),
+    "replacement": Element(
+        "C3 Replacing constraints (P3)", default="DP3_no_national_policy"
+    ),
 }
 # config keys that differ between every pair of runs; ``resources`` is input data
 # provenance written by the workflow, not configuration
@@ -228,6 +277,58 @@ def add_deltas(
     return table.reorder_levels(["scenario", *others]) if others else table
 
 
+# --- runs and elements ---------------------------------------------------------
+
+
+def split_runs(runs: Iterable[str]) -> tuple[list[str], list[str]]:
+    """Return the standard runs (in their display order) and the on-demand runs."""
+    runs = list(runs)
+    standard = [s for s in STANDARD_RUNS if s in runs]
+    return standard, [s for s in runs if s not in STANDARD_RUNS]
+
+
+def element_runs(element: str, runs: Iterable[str]) -> list[str]:
+    """
+    Return the runs that are valid input for an element of :data:`ELEMENTS`.
+
+    Parameters
+    ----------
+    element
+        Key of :data:`ELEMENTS`.
+    runs
+        The loaded runs.
+
+    Returns
+    -------
+    :
+        The valid runs in the given order; all of them if the valid runs of the
+        element are not decided yet.
+    """
+    valid = ELEMENTS[element].valid
+    return [s for s in runs if valid is None or s in valid]
+
+
+def validity_table(runs: list[str]) -> pd.DataFrame:
+    """Return run × element: ``yes``, ``no`` or ``undecided`` (see :data:`ELEMENTS`)."""
+    columns = {
+        e.title: [
+            "undecided" if e.valid is None else "yes" if s in e.valid else "no"
+            for s in runs
+        ]
+        for e in ELEMENTS.values()
+    }
+    return pd.DataFrame(columns, index=pd.Index(runs, name="scenario"))
+
+
+def common_horizons(networks: Networks) -> dict[str, dict[str, pypsa.Network]]:
+    """Return the networks of the horizons that are solved in every scenario."""
+    common = set.intersection(*(set(h) for h in networks.values()))
+    return {
+        s: {h: n for h, n in horizons.items() if h in common}
+        for s, horizons in networks.items()
+    }
+
+
 # --- locations -----------------------------------------------------------------
 
 
@@ -308,9 +409,14 @@ def checks(
     networks: Networks,
     reference: str,
     country: str,
+    differences: Mapping[str, set[str]] | None = None,
+    references: Mapping[str, str] | None = None,
 ) -> list[Check]:
     """
     Run the checks of step 1.
+
+    Missing horizons of a standard run fail the check ``Solved``; missing horizons
+    of an on-demand run are a warning, the comparison covers the common horizons.
 
     Parameters
     ----------
@@ -322,12 +428,19 @@ def checks(
         The reference scenario.
     country
         Country code.
+    differences
+        Expected differing config keys per run, :data:`DP_DIFFERENCES` if missing.
+    references
+        Reference per run that has another one than ``reference``,
+        :data:`DP_REFERENCES` if missing.
 
     Returns
     -------
     :
         Checks ``Solved``, ``Spatial``, ``Config diff`` and ``P3 constraints``.
     """
+    differences = DP_DIFFERENCES if differences is None else differences
+    references = DP_REFERENCES if references is None else references
     results = []
 
     horizons = {s: tuple(sorted(h)) for s, h in files.items() if s in networks}
@@ -335,7 +448,7 @@ def checks(
     results.append(
         Check(
             "Solved",
-            "fail" if differ else "ok",
+            "fail" if split_runs(differ)[0] else "warn" if differ else "ok",
             f"horizons differ from {reference}: {differ}"
             if differ
             else f"{len(horizons)} scenarios × {len(horizons[reference])} horizons",
@@ -373,7 +486,7 @@ def checks(
         if scenario == reference:
             continue
         # a run is compared with its own reference, e.g. the P3 pair
-        ref = DP_REFERENCES.get(scenario, reference)
+        ref = references.get(scenario, reference)
         if ref not in files:
             rows.append(
                 {
@@ -385,7 +498,7 @@ def checks(
             )
             continue
         ref_meta = read_meta(next(iter(files[ref].values())))
-        expected = DP_DIFFERENCES.get(scenario)
+        expected = differences.get(scenario)
         meta = read_meta(next(iter(files[scenario].values())))
         found = config_diff(meta, ref_meta, expected or set())
         rows.append(
@@ -424,7 +537,10 @@ def checks(
         for horizon, n in nets.items():
             names = [c.format(ct=country) for c in POLICY_CONSTRAINTS]
             present = n.global_constraints.reindex(names).dropna(subset=["sense"])
-            active = present[present.constant.abs() > 0]
+            # the constant is the target minus the existing capacity, so a lower
+            # limit without a target turns negative, which nothing can violate
+            void = (present.sense == ">=") & (present.constant <= 0)
+            active = present[~void & (present.constant.abs() > 0)]
             active = active[~active.index.str.startswith(("green-", "net-zero"))]
             # zero limits stay in the network, non-binding; a CO2 budget of zero
             # is no such limit, it forces zero emissions
@@ -679,6 +795,51 @@ def potential_summary(networks: Networks, country: str) -> pd.DataFrame:
         return out
 
     return _country_frame(networks, summary)
+
+
+# extreme potentials, the only ones that may lie beyond the axis: carrier group and
+# prefixes of the runs on the KLIEN technical potentials
+EXTREME_POTENTIALS: dict[str, tuple[str, ...]] = {"ground PV": ("DP3_", "DP3S_")}
+
+
+def mark_potentials(summary: pd.DataFrame, headroom: float = 1.1) -> pd.DataFrame:
+    """
+    Fit the axis of a group to its capacities and potentials.
+
+    Only the potentials of :data:`EXTREME_POTENTIALS` (and infinite ones) do not
+    extend the axis; they would flatten everything else and are placed at the
+    upper axis limit if they exceed it.
+
+    Parameters
+    ----------
+    summary
+        Rows of :func:`potential_summary` that share the axes.
+    headroom
+        Upper axis limit relative to the largest capacity or potential shown.
+
+    Returns
+    -------
+    :
+        Columns ``limit`` (upper axis limit, GW), ``marker`` (position of the
+        potential, GW) and ``beyond`` (potential above the limit), with the index
+        of ``summary``.
+    """
+    scenarios = summary.index.get_level_values("scenario")
+    groups = summary.index.get_level_values("group")
+    extreme = [
+        s.startswith(EXTREME_POTENTIALS.get(g, ()))
+        for s, g in zip(scenarios, groups, strict=True)
+    ]
+    shown = summary.potential.where(np.isfinite(summary.potential)).mask(extreme)
+    largest = summary.capacity.combine(shown, np.fmax)
+    limit = largest.groupby(level="group").transform("max") * headroom
+    return pd.DataFrame(
+        {
+            "limit": limit,
+            "marker": summary.potential.clip(upper=limit),
+            "beyond": summary.potential > limit,
+        }
+    )
 
 
 # --- (B) regional capacities ---------------------------------------------------

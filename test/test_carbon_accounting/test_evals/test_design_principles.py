@@ -14,6 +14,7 @@ import pypsa
 import pytest
 
 from evals.carbon_accounting import design_principles as dp
+from evals.carbon_accounting.sensitivities import SENSITIVITY_DIFFERENCES
 from mods.constraints.eag import constraint_net_zero_electricity
 from mods.constraints.production import constraint_production_targets
 
@@ -679,3 +680,127 @@ def test_policy_attainment_units():
     assert out.loc["CO2 budget", ["value", "unit"]].tolist() == [2.0, "Mt CO2"]
     assert out.loc["EAG wind", ["value", "slack", "unit"]].tolist() == [30, 10, "TWh"]
     assert out.loc["Electrolysis", ["value", "unit"]].tolist() == [1.0, "GW"]
+
+
+class TestMarkPotentials:
+    @staticmethod
+    def _summary(rows):
+        index = pd.MultiIndex.from_tuples(
+            [(s, "2030", g) for s, g in rows], names=["scenario", "horizon", "group"]
+        )
+        columns = ["capacity", "potential"]
+        return pd.DataFrame(rows.values(), index=index, columns=columns, dtype=float)
+
+    def test_only_the_technical_ground_pv_potential_lies_beyond_the_axis(self):
+        summary = self._summary(
+            {
+                ("DP_base", "ground PV"): (5, 9),
+                ("DP1_no_national_data", "ground PV"): (10, 190),
+                ("DP3_with_national_policy", "ground PV"): (100, 700),
+                # far above the capacities, but not extreme
+                ("DP1_no_national_data", "onwind"): (10, 65),
+                ("DP3_with_national_policy", "onwind"): (20, 470),
+            }
+        )
+        out = dp.mark_potentials(summary, headroom=2)
+        assert out.limit.tolist() == [380, 380, 380, 940, 940]
+        assert out.marker.tolist() == [9, 190, 380, 65, 470]
+        assert out.beyond.tolist() == [False, False, True, False, False]
+
+    def test_extreme_capacity_stays_on_the_axis(self):
+        summary = self._summary(
+            {
+                ("DP_base", "ground PV"): (5, 9),
+                ("DP3_with_national_policy", "ground PV"): (100, 700),
+            }
+        )
+        assert dp.mark_potentials(summary, headroom=2).limit.tolist() == [200, 200]
+
+    def test_infinite_potential_does_not_set_the_axis(self):
+        summary = self._summary({("DP_base", "ror"): (5, np.inf)})
+        out = dp.mark_potentials(summary, headroom=2)
+        assert (out.limit.item(), out.beyond.item()) == (10, True)
+
+
+class TestRunsAndElements:
+    def test_split_runs_orders_the_standard_runs(self):
+        runs = ["DP1S_klien_low", "DP3_no_national_policy", "DP_base"]
+        standard, on_demand = dp.split_runs(runs)
+        assert standard == ["DP_base", "DP3_no_national_policy"]
+        assert on_demand == ["DP1S_klien_low"]
+
+    def test_sensitivities_are_not_standard(self):
+        assert dp.split_runs(SENSITIVITY_DIFFERENCES)[0] == []
+
+    def test_defaults_and_valid_runs_are_known(self):
+        known = {*dp.STANDARD_RUNS, *SENSITIVITY_DIFFERENCES}
+        for element in dp.ELEMENTS.values():
+            assert element.default is None or element.default in dp.STANDARD_RUNS
+            assert set(element.valid or ()) <= known
+
+    def test_undecided_element_accepts_every_run(self, monkeypatch):
+        monkeypatch.setattr(dp, "ELEMENTS", {"x": dp.Element("X")})
+        assert dp.element_runs("x", ["a", "b"]) == ["a", "b"]
+
+    def test_decided_element_accepts_only_its_runs(self, monkeypatch):
+        monkeypatch.setattr(dp, "ELEMENTS", {"x": dp.Element("X", valid=("b",))})
+        assert dp.element_runs("x", ["a", "b"]) == ["b"]
+        assert dp.validity_table(["a", "b"])["X"].tolist() == ["no", "yes"]
+
+    def test_sensitivities_are_known_runs(self):
+        known = {*dp.STANDARD_RUNS, *SENSITIVITY_DIFFERENCES}
+        for element in dp.ELEMENTS.values():
+            assert set(element.sensitivities) <= known
+
+    def test_klien_sensitivities_belong_to_the_potentials_only(self):
+        assert list(dp.ELEMENTS["potentials"].sensitivities) == [
+            "DP1S_klien_low",
+            "DP1S_klien_high",
+            "DP3_with_national_policy",
+        ]
+        others = {k: e for k, e in dp.ELEMENTS.items() if k != "potentials"}
+        assert not any(e.sensitivities for e in others.values())
+
+    def test_common_horizons(self):
+        networks = {"a": {"2030": 1, "2040": 2}, "b": {"2030": 3}}
+        assert dp.common_horizons(networks) == {"a": {"2030": 1}, "b": {"2030": 3}}
+
+    @pytest.mark.parametrize(
+        ("run", "status"),
+        [("DP1_no_national_data", "fail"), ("DP1S_klien_low", "warn")],
+    )
+    def test_missing_horizon_blocks_only_standard_runs(self, monkeypatch, run, status):
+        monkeypatch.setattr(dp, "read_meta", lambda path: {})
+        n = build_policy_network()
+        n.meta = _meta()
+        files = {"DP_base": {"2030": "f", "2040": "f"}, run: {"2030": "f"}}
+        networks = {s: dict.fromkeys(h, n) for s, h in files.items()}
+        solved = dp.checks(files, networks, "DP_base", "AT")[0]
+        assert (solved.name, solved.status) == ("Solved", status)
+
+
+@pytest.mark.parametrize(
+    ("name", "sense", "constant", "status"),
+    [
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", 0.0, "ok"),
+        # target 0 minus existing capacity
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", -1600.0, "ok"),
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", 1000.0, "fail"),
+        ("production_limit_lower-wind-AT", ">=", 17e6, "fail"),
+        # a CO2 budget is no void limit, whatever its constant
+        ("co2_limit-AT", "<=", 0.0, "fail"),
+        ("co2_limit-AT", "<=", -1e6, "fail"),
+    ],
+)
+def test_p3_check_flags_effective_limits_only(
+    monkeypatch, name, sense, constant, status
+):
+    monkeypatch.setattr(dp, "read_meta", lambda path: {})
+    n = build_policy_network()
+    n.meta = _meta()
+    n.add("GlobalConstraint", name, sense=sense, constant=constant)
+    run = "DP3_no_national_policy"
+    files = {s: {"2030": "f"} for s in ("DP3_with_national_policy", run)}
+    networks = {s: {"2030": n} for s in files}
+    check = dp.checks(files, networks, "DP3_with_national_policy", "AT")[-1]
+    assert (check.name, check.status) == ("P3 constraints", status)

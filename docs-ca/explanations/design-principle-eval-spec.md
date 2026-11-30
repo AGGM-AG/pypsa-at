@@ -28,6 +28,36 @@ Same pattern as [carbon-accounting-eval-spec.md](carbon-accounting-eval-spec.md)
 - Functions take `scenario -> horizon -> network` and return frames with a `scenario` level.
   Every Δ is measured against the reference (`DP_base`).
 
+## Runs and elements
+
+Restructured 2026-11-30 (AI-assisted).
+
+- **Standard runs** (`STANDARD_RUNS`): `DP_base` and the DP runs of `DP_DIFFERENCES`. They are
+  selected by default; unsolved ones are listed as a warning.
+- **On-demand runs:** every other run in the result root (the sensitivities `DP*S_*`). None is
+  selected by default; a selected run joins the elements that accept it. Its config diff is
+  checked against `SENSITIVITY_REFERENCES`, and a missing horizon only warns. Elements that
+  compare two runs use their common horizons.
+- **Elements** (`ELEMENTS`): one entry per evaluation element (4, 5, A, B i, B ii, C1, C2, C3) with
+  its default run and its valid runs. `valid=None` means **not decided yet**: the element
+  accepts every selected run. The setup shows the resulting run × element table.
+- **Sensitivity view of an element** (`Element.sensitivities`): decided per element, each has
+  its own runs. Only A has one so far: `DP1S_klien_low`, `DP1S_klien_high` and
+  `DP3_with_national_policy` (the KLIEN technical potentials: `DP_base` with
+  `use_technical_potentials` as the only differing key, potentials equal to the KLIEN data).
+  A checkbox below A (default: off) adds a view with these runs; the standard view of A
+  stays as is and the runs join no other element. They are loaded and checked by the view.
+  One panel per carrier group with its own axis, which includes all capacities and potentials.
+  Only the KLIEN technical potential of ground PV (`EXTREME_POTENTIALS`) lies beyond the axis
+  and is drawn as ▲ at the limit. Missing horizons stay empty and their cause is listed
+  (`DOCUMENTED_CAUSES`).
+
+> [!NOTE]
+> Open: the valid runs of all elements (`valid`) are still undecided. The same holds for the
+> reference of a sensitivity run in C: it is the run one choice apart
+> (`SENSITIVITY_REFERENCES`), e.g. `DP3_no_national_policy` for S3 and S4, so C does not show
+> the P3 effect at that point (the sensitivity notebook does).
+
 ## Notebook flow
 
 Numbered steps with status badges (✓ / ⚠ / ✗) as in the CA notebook; a ✗ calls `mo.stop`.
@@ -35,7 +65,7 @@ The notebook answers one question per principle, in order.
 
 | Step | Content |
 |---|---|
-| 0 Setup | Result root (default `results/design-principles`, test runs selectable), scenarios (default: all), reference (default `DP_base`), country (default `AT`). Table scenario × horizon of the networks found. |
+| 0 Setup | Result root (default `results/design-principles`, test runs selectable), standard runs (default: all solved), sensitivity runs (default: none), reference (default `DP_base`), country (default `AT`). Table scenario × horizon of the networks found. |
 | 1 Checks | See *Checks*. |
 | A Data (P1) | `DP1` vs `DP_base`: wind and solar potentials and production in AT; does the potential make a difference, is the cap binding? |
 | B Resolution (P2) | `DP2` vs `DP_base`: capacities per NUTS 2 region (AT35 summed to NUTS 2). |
@@ -48,10 +78,10 @@ The notebook answers one question per principle, in order.
 
 | Check | Rule |
 |---|---|
-| Solved | as in the CA notebook: every horizon has a `solved_<horizon>.nc` (`find_scenarios`); ✗ if horizons differ between scenarios. No solver status check (production runs use Gurobi). |
+| Solved | as in the CA notebook: every horizon has a `solved_<horizon>.nc` (`find_scenarios`); ✗ if the horizons of a standard run differ from the reference, ⚠ for an on-demand run. No solver status check (production runs use Gurobi). |
 | Spatial | 35 AT AC buses, 10 in `DP2_at10`. |
 | Config diff | flattened `n.meta` vs the reference; the differing keys must equal the expected keys of the run table in the runs spec (`run`, `wildcards`, `description` ignored). |
-| P3 constraints | `DP3`: no `co2_limit-AT`, `net-zero-electricity-production-AT`, `green-gas-production-AT`, `green-h2-production-AT`; EAG and electrolysis limits with constant 0. |
+| P3 constraints | `DP3`: no `co2_limit-AT`, `net-zero-electricity-production-AT`, `green-gas-production-AT`, `green-h2-production-AT`; EAG and electrolysis limits with constant ≤ 0 (the constant is the target minus the existing capacity, so a target of 0 turns negative in later horizons). |
 
 The expected keys per run sit in one mapping in the module, so new DP runs need one entry.
 

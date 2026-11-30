@@ -6,8 +6,10 @@
 Design-principle evaluation notebook (marimo).
 
 Compares the design-principle runs with ``DP_base`` for one country and answers
-one question per principle. All computations live in
-``evals/carbon_accounting/design_principles.py``; this file only does UI,
+one question per principle. The standard runs are always evaluated; sensitivity
+runs are loaded only when selected in the setup. ``ELEMENTS`` in
+``evals/carbon_accounting/design_principles.py`` defines which run is valid input
+for which element. All computations live in that module; this file only does UI,
 caching and plotting. Run it from the repository root with
 
     pixi run marimo edit evals/carbon_accounting/notebooks/design_principles.py
@@ -38,8 +40,9 @@ def _():
 
     from evals.carbon_accounting import accounting as ca
     from evals.carbon_accounting import design_principles as dp
+    from evals.carbon_accounting import sensitivities as sens
 
-    return REPO, ca, dp, go, make_subplots, mo, pd, px
+    return REPO, ca, dp, go, make_subplots, mo, pd, px, sens
 
 
 @app.cell
@@ -54,6 +57,19 @@ def _(mo):
         "#008300",
         "#6250d6",
         "#e34948",
+    ]
+    # runs on demand, distinct from the slots of the standard runs
+    DEMAND_PALETTE = [
+        "#7f7f7f",
+        "#17becf",
+        "#8c564b",
+        "#bcbd22",
+        "#9edae5",
+        "#c49c94",
+        "#f7b6d2",
+        "#98df8a",
+        "#ad494a",
+        "#393b79",
     ]
     ICONS = {"ok": "✓", "warn": "⚠", "fail": "✗"}
     KINDS = {"ok": "success", "warn": "warn", "fail": "danger"}
@@ -86,7 +102,7 @@ def _(mo):
             frame.round(digits).reset_index(), selection=None, label=label
         )
 
-    return ICONS, PALETTE, badge, layout, step_status, table
+    return DEMAND_PALETTE, ICONS, PALETTE, badge, layout, step_status, table
 
 
 @app.cell
@@ -96,7 +112,8 @@ def _(mo):
 
     Each DP run differs from the **reference** (`DP_base`, full PyPSA-AT) in one design
     principle (manuscript Sec. 2.2). The notebook answers one question per principle:
-    **A** data (P1), **B** resolution (P2), **C** policy (P3). Specification:
+    **A** data (P1), **B** resolution (P2), **C** policy (P3). `DP_base` and the DP runs
+    are the standard; sensitivity runs join on demand (setup). Specification:
     `docs-ca/explanations/design-principle-eval-spec.md`.
     """)
     return
@@ -116,7 +133,7 @@ def _(REPO, mo):
 
 
 @app.cell
-def _(PALETTE, ca, dp, mo, root_input):
+def _(DEMAND_PALETTE, PALETTE, ca, dp, mo, root_input, sens):
     files = ca.find_scenarios(root_input.value)
     mo.stop(
         not files,
@@ -124,16 +141,27 @@ def _(PALETTE, ca, dp, mo, root_input):
             mo.md(f"✗ No solved networks found in `{root_input.value}`."), kind="danger"
         ),
     )
-    colours = {s: PALETTE[i % len(PALETTE)] for i, s in enumerate(files)}
+    standard, on_demand = dp.split_runs(files)
+    _slots = list(dp.STANDARD_RUNS)
+    colours = {s: PALETTE[_slots.index(s) % len(PALETTE)] for s in standard} | {
+        s: DEMAND_PALETTE[i % len(DEMAND_PALETTE)] for i, s in enumerate(on_demand)
+    }
     paths = {s: str(next(iter(h.values())).parents[1]) for s, h in files.items()}
     scenario_select = mo.ui.multiselect(
-        options=list(files), value=list(files), label="Scenarios"
+        options=standard, value=standard, label="Standard runs"
     )
+    sensitivity_select = mo.ui.multiselect(
+        options=on_demand, value=[], label="Sensitivity runs (on demand)"
+    )
+    _references = standard or list(files)
     reference_select = mo.ui.dropdown(
-        options=list(files),
-        value=dp.REFERENCE if dp.REFERENCE in files else next(iter(files)),
+        options=_references,
+        value=dp.REFERENCE if dp.REFERENCE in _references else _references[0],
         label="Reference",
     )
+    # runs compared with another run than the reference, one choice apart
+    references = {**dp.DP_REFERENCES, **sens.SENSITIVITY_REFERENCES}
+    differences = {**dp.DP_DIFFERENCES, **sens.SENSITIVITY_DIFFERENCES}
     country_select = mo.ui.dropdown(
         options=["AT"], value="AT", label="Country"
     )  # TODO: add other countries, to be able to evaluate effects of AT on other countries too
@@ -141,16 +169,20 @@ def _(PALETTE, ca, dp, mo, root_input):
     return (
         colours,
         country_select,
+        differences,
         files,
         ignore_checks,
         paths,
         reference_select,
+        references,
         scenario_select,
+        sensitivity_select,
+        standard,
     )
 
 
 @app.cell
-def _(ca, dp, files, mo, paths):
+def _(ca, files, mo, paths):
     def stamp(scenario: str) -> tuple:
         """Return the files of a scenario with size and mtime, the cache key."""
         return tuple(
@@ -166,6 +198,13 @@ def _(ca, dp, files, mo, paths):
     def networks(scenarios) -> dict:
         return {s: load(paths[s], stamp(s)) for s in scenarios}
 
+    return networks, stamp
+
+
+@app.cell
+def _(dp, mo, networks, stamp):
+    # own cell: mo.cache cannot hash a function of the same cell (``networks``) and
+    # fails with a KeyError on private variables of the cells it depends on
     @mo.cache
     def per_scenario(name: str, scenario: str, country: str, state: tuple):
         """Apply a per-run function of ``dp`` to one scenario, once."""
@@ -173,27 +212,44 @@ def _(ca, dp, files, mo, paths):
 
     @mo.cache
     def cached_pair(name: str, reference: str, other: str, country: str, states, *args):
-        """Apply a function of ``dp`` to the reference and one run, once."""
-        return getattr(dp, name)(networks([reference, other]), country, *args)
+        """Apply a function of ``dp`` to the common horizons of two runs, once."""
+        nets = dp.common_horizons(networks([reference, other]))
+        return getattr(dp, name)(nets, country, *args)
 
     def pair(name: str, reference: str, other: str, country: str, *args):
         """Call :func:`cached_pair` keyed by the file state of both runs."""
         states = (stamp(reference), stamp(other))
         return cached_pair(name, reference, other, country, states, *args)
 
-    return networks, pair, per_scenario, stamp
+    return pair, per_scenario
 
 
 @app.cell(expand_output=True)
-def _(country_select, files, mo, pd, reference_select, scenario_select, table):
+def _(
+    country_select,
+    dp,
+    files,
+    mo,
+    pd,
+    reference_select,
+    scenario_select,
+    sensitivity_select,
+    standard,
+    table,
+):
     _info = pd.DataFrame(
         [(s, h, str(p)) for s, hs in files.items() for h, p in hs.items()],
         columns=["scenario", "horizon", "file"],
     ).set_index(["scenario", "horizon"])
-    selected = list(dict.fromkeys([reference_select.value, *scenario_select.value]))
+    selected = list(
+        dict.fromkeys(
+            [reference_select.value, *scenario_select.value, *sensitivity_select.value]
+        )
+    )
     reference = reference_select.value
     country = country_select.value
     others = [s for s in selected if s != reference]
+    _missing = [s for s in dp.STANDARD_RUNS if s not in standard]
     mo.vstack(
         [
             mo.md("## 0 Setup"),
@@ -202,7 +258,23 @@ def _(country_select, files, mo, pd, reference_select, scenario_select, table):
                 justify="start",
                 gap=2,
             ),
+            sensitivity_select,
+            mo.callout(
+                mo.md(
+                    f"⚠ Standard runs without solved networks: {', '.join(_missing)}"
+                ),
+                kind="warn",
+            )
+            if _missing
+            else mo.md(""),
             table(_info.loc[selected], label="Networks per scenario and horizon"),
+            mo.accordion(
+                {
+                    "Valid runs per element (`ELEMENTS`)": mo.ui.table(
+                        dp.validity_table(selected).reset_index(), selection=None
+                    )
+                }
+            ),
         ]
     )
     return country, others, reference, selected
@@ -213,17 +285,24 @@ def _(
     ICONS,
     badge,
     country,
+    differences,
     dp,
     files,
     ignore_checks,
     mo,
     networks,
     reference,
+    references,
     selected,
     step_status,
 ):
     _checks = dp.checks(
-        {s: files[s] for s in selected}, networks(selected), reference, country
+        {s: files[s] for s in selected},
+        networks(selected),
+        reference,
+        country,
+        differences,
+        references,
     )
     _status = step_status(_checks)
     _view = mo.vstack(
@@ -267,8 +346,7 @@ def _(checked, country, mo, pd, per_scenario, selected, stamp):
     cost = pd.concat([f["costs"] for f in _frames.values()])
     potential = pd.concat([f["potential_summary"] for f in _frames.values()])
     grid = pd.concat([f["transmission_table"] for f in _frames.values()])
-    horizons = sorted(cost.index.unique("horizon"))
-    return constraints, cost, grid, horizons, potential
+    return constraints, cost, grid, potential
 
 
 @app.cell
@@ -282,10 +360,11 @@ def _(constraints, mo):
 
 
 @app.cell(expand_output=True)
-def _(constraints, dp, group_select, layout, mo, px, table):
+def _(constraints, dp, group_select, layout, mo, px, selected, table):
+    _rows = constraints.loc[dp.element_runs("constraints", selected)]
     _group = None if group_select.value == "all" else group_select.value
-    _mu = dp.binding_matrix(constraints, _group)
-    _shown = constraints if _group is None else constraints[constraints.group == _group]
+    _mu = dp.binding_matrix(_rows, _group)
+    _shown = _rows if _group is None else _rows[_rows.group == _group]
     if len(_mu):
         _heat = px.imshow(
             _mu.set_axis([f"{s} {h}" for s, h in _mu.columns], axis=1),
@@ -323,9 +402,10 @@ def _(constraints, dp, group_select, layout, mo, px, table):
 
 @app.cell(expand_output=True)
 def _(colours, cost, dp, go, layout, mo, others, reference, table):
-    _cost = dp.add_deltas(cost, reference)
+    _others = dp.element_runs("cost", others)
+    _cost = dp.add_deltas(cost.loc[[reference, *_others]], reference)
     _fig = go.Figure()
-    for _scenario in others:
+    for _scenario in _others:
         _rows = _cost.xs(_scenario, level="scenario")
         _fig.add_trace(
             go.Bar(
@@ -352,19 +432,27 @@ def _(colours, cost, dp, go, layout, mo, others, reference, table):
 
 
 @app.cell
-def _(horizons, mo, others):
-    def other_select(default: str, label: str = "Run"):
+def _(dp, mo, others):
+    def run_select(*elements: str) -> mo.ui.dropdown:
+        """Return a dropdown of the valid runs of some elements, on the default run."""
+        options = [s for s in others if any(dp.element_runs(e, [s]) for e in elements)]
         # only the run of the panel's principle; no substitute from another one
-        value = next((s for s in others if s.startswith(default)), None)
-        return mo.ui.dropdown(options=others, value=value, label=label)
+        default = dp.ELEMENTS[elements[0]].default
+        return mo.ui.dropdown(
+            options=options, value=default if default in options else None, label="Run"
+        )
 
-    a_select = other_select("DP1")
-    b_select = other_select("DP2")
-    c_select = other_select("DP3_no")
-    horizon_select = mo.ui.dropdown(
-        options=horizons, value=horizons[-1], label="Horizon"
-    )
-    return a_select, b_select, c_select, horizon_select
+    def require(element: str, run: str) -> None:
+        """Stop the cell if the run is not valid input for the element."""
+        mo.stop(
+            not dp.element_runs(element, [run]),
+            mo.md(f"**{dp.ELEMENTS[element].title}**: `{run}` is not valid input."),
+        )
+
+    a_select = run_select("potentials")
+    b_select = run_select("regions", "transmission")
+    c_select = run_select("policy_targets", "energy_supply", "replacement")
+    return a_select, b_select, c_select, require
 
 
 @app.cell(expand_output=True)
@@ -434,11 +522,200 @@ def _(a_select, colours, dp, go, layout, mo, potential, reference, table):
 
 
 @app.cell
-def _(b_select, country, dp, mo, pair, reference):
-    mo.stop(
-        b_select.value is None,
-        mo.vstack([mo.md("## B Resolution (P2)"), mo.md("Select a P2 run."), b_select]),
+def _(mo):
+    a_sensitivity_switch = mo.ui.checkbox(
+        value=False, label="A Data (P1): include sensitivities (KLIEN potentials)"
     )
+    a_sensitivity_switch
+    return (a_sensitivity_switch,)
+
+
+@app.cell(expand_output=True)
+def _(
+    a_select,
+    a_sensitivity_switch,
+    badge,
+    colours,
+    country,
+    differences,
+    dp,
+    files,
+    go,
+    ignore_checks,
+    layout,
+    make_subplots,
+    mo,
+    networks,
+    pd,
+    per_scenario,
+    potential,
+    reference,
+    references,
+    sens,
+    stamp,
+    step_status,
+    table,
+):
+    # the runs of this view only, independent of the runs selected in the setup
+    mo.stop(not a_sensitivity_switch.value or a_select.value is None)
+    _labels = dp.ELEMENTS["potentials"].sensitivities
+    _added = [s for s in _labels if s in files]
+    _runs = list(dict.fromkeys([reference, a_select.value, *_added]))
+    _names = {s: f"{_labels[s]} ({s})" if s in _labels else s for s in _runs}
+    _checks = dp.checks(
+        {s: files[s] for s in _runs},
+        networks(_runs),
+        reference,
+        country,
+        differences,
+        references,
+    )
+    _status = step_status(_checks)
+    _notes = [f"`{s}` has no solved networks." for s in _labels if s not in files]
+    for _scenario in _runs:
+        for _horizon in sorted(set(files[reference]) - set(files[_scenario])):
+            _cause = sens.DOCUMENTED_CAUSES.get((_scenario, _horizon), "not solved")
+            _notes.append(f"`{_scenario}` {_horizon}: {_cause}.")
+    _head = mo.vstack(
+        [
+            mo.md("### A Data (P1) with sensitivities: KLIEN potentials"),
+            *[badge(c) for c in _checks if c.status != "ok"],
+            mo.callout(mo.md("\n".join(f"- {n}" for n in _notes)), kind="warn")
+            if _notes
+            else mo.md(""),
+        ]
+    )
+    mo.stop(_status == "fail" and not ignore_checks.value, _head)
+
+    _summary = pd.concat(
+        [
+            potential.loc[[s]]
+            if s in potential.index.unique("scenario")
+            else per_scenario("potential_summary", s, country, stamp(s))
+            for s in _runs
+        ]
+    )
+    _rows = dp.add_deltas(_summary, reference, ["capacity", "production"])
+    _plot = _rows.join(dp.mark_potentials(_summary))
+    _groups = sorted(_plot.index.unique("group"))
+    _horizons = sorted(_plot.index.unique("horizon"))
+
+    def _panels(title: str, yaxis: str):
+        """Return a figure with one panel per carrier group, each with its own axis."""
+        fig = make_subplots(
+            rows=2,
+            cols=-(-len(_groups) // 2),
+            subplot_titles=_groups,
+            vertical_spacing=0.14,
+        )
+        layout(fig, title, yaxis)
+        fig.update_layout(
+            height=720, scattermode="group", legend=dict(y=-0.08), bargap=0.2
+        )
+        fig.update_xaxes(
+            type="category", categoryorder="array", categoryarray=_horizons
+        )
+        return fig
+
+    _fig = _panels("Capacity and potential per carrier group", "GW")
+    _prod = _panels("Production per carrier group", "TWh")
+    _cols = -(-len(_groups) // 2)
+    for _i, _group in enumerate(_groups):
+        _at = dict(row=_i // _cols + 1, col=_i % _cols + 1)
+        _panel = _plot.xs(_group, level="group")
+        _fig.update_yaxes(range=[0, _panel.limit.max() * 1.05], **_at)
+        for _scenario in _runs:
+            if _scenario not in _panel.index.unique("scenario"):
+                continue
+            _r = _panel.xs(_scenario, level="scenario").reset_index()
+            _style = dict(
+                x=_r.horizon,
+                name=_names[_scenario],
+                legendgroup=_scenario,
+                offsetgroup=_scenario,
+                showlegend=_i == 0,
+            )
+            _fig.add_trace(
+                go.Bar(
+                    y=_r.capacity,
+                    marker_color=colours[_scenario],
+                    customdata=_r[["potential", "Δ capacity"]],
+                    hovertemplate="%{x}: %{y:.2f} GW (potential "
+                    "%{customdata[0]:.2f} GW, Δ %{customdata[1]:+.2f} GW)",
+                    **_style,
+                ),
+                **_at,
+            )
+            _fig.add_trace(
+                go.Scatter(
+                    **{**_style, "showlegend": False},
+                    y=_r.marker,
+                    mode="markers",
+                    marker=dict(
+                        symbol=[
+                            "triangle-up" if b else "line-ew-open" for b in _r.beyond
+                        ],
+                        size=[11 if b else 18 for b in _r.beyond],
+                        color=colours[_scenario],
+                        line_width=2,
+                    ),
+                    customdata=_r[["potential"]],
+                    hovertemplate="%{x}: potential %{customdata[0]:.2f} GW",
+                    cliponaxis=False,
+                ),
+                **_at,
+            )
+            _prod.add_trace(
+                go.Bar(
+                    y=_r.production,
+                    marker_color=colours[_scenario],
+                    customdata=_r[["Δ production"]],
+                    hovertemplate="%{x}: %{y:.2f} TWh (Δ %{customdata[0]:+.2f} TWh)",
+                    **_style,
+                ),
+                **_at,
+            )
+    mo.vstack(
+        [
+            _head,
+            mo.md(
+                "Bars: capacity, lines: potential. Each panel has its own axis, which "
+                "includes all capacities and potentials; only the KLIEN technical "
+                "potential of ground PV lies beyond it (▲, value on hover and in the "
+                "table). `KLIEN technical` is `DP3_with_national_policy`: "
+                "`DP_base` with the KLIEN technical potentials, all policies "
+                "unchanged. KLIEN low and high also change the run-of-river corridor, "
+                "KLIEN technical does not (it stays at medium)."
+            ),
+            mo.ui.plotly(_fig),
+            mo.ui.plotly(_prod),
+            mo.md(
+                "`Δ capacity` (GW) and `Δ production` (TWh) are the run minus "
+                f"{reference} (zero for the reference)."
+            ),
+            table(_rows),
+        ]
+    )
+    return
+
+
+@app.cell
+def _(b_select, mo):
+    # stays visible when the run is valid for only one of the B elements
+    mo.vstack(
+        [
+            mo.md("## B Resolution (P2)"),
+            mo.md("Select a P2 run.") if b_select.value is None else mo.md(""),
+            b_select,
+        ]
+    )
+    return
+
+
+@app.cell
+def _(b_select, country, dp, mo, pair, reference, require):
+    mo.stop(b_select.value is None)
+    require("regions", b_select.value)
     regional = pair(
         "regional_comparison",
         reference,
@@ -453,7 +730,11 @@ def _(b_select, country, dp, mo, pair, reference):
         value="onwind",
         label="Technology",
     )
-    return regional, shift, technology_select
+    _horizons = sorted(regional.index.unique("horizon"))
+    horizon_select = mo.ui.dropdown(
+        options=_horizons, value=_horizons[-1], label="Horizon"
+    )
+    return horizon_select, regional, shift, technology_select
 
 
 @app.cell(expand_output=True)
@@ -493,14 +774,12 @@ def _(
     mo.vstack(
         [
             mo.md(
-                "## B Resolution (P2): capacities per NUTS 2 region\n\n"
+                "### B i Capacities per NUTS 2 region\n\n"
                 "The finer run is summed to NUTS 2. `Δ total` says whether the "
                 "resolution changes *how much* is built, `shift` "
                 "(`Σ |Δ| / total of the reference`) *where* it is built."
             ),
-            mo.hstack(
-                [b_select, horizon_select, technology_select], justify="start", gap=2
-            ),
+            mo.hstack([horizon_select, technology_select], justify="start", gap=2),
             mo.ui.plotly(_fig),
             table(shift, label="AT total and regional shift"),
             mo.accordion({"Per region": table(regional)}),
@@ -510,8 +789,9 @@ def _(
 
 
 @app.cell(expand_output=True)
-def _(b_select, colours, go, grid, layout, mo, reference, table):
+def _(b_select, colours, go, grid, layout, mo, reference, require, table):
     mo.stop(b_select.value is None)
+    require("transmission", b_select.value)
     _runs = [reference, b_select.value]
     _rows = grid.loc[_runs]
     _fig = go.Figure()
@@ -532,7 +812,7 @@ def _(b_select, colours, go, grid, layout, mo, reference, table):
     mo.vstack(
         [
             mo.md(
-                "## B ii Resolution (P2): total transmission inside the country\n\n"
+                "### B ii Total transmission inside the country\n\n"
                 "Gross: no netting of directions, snapshots or branches. `energy` (TWh) "
                 "counts a flow once per branch it passes, so a finer network shows "
                 "more; `transport work` (TWh·km) does not depend on how a route is "
@@ -546,9 +826,39 @@ def _(b_select, colours, go, grid, layout, mo, reference, table):
     return
 
 
+@app.cell
+def _(c_select, files, mo, reference, references):
+    mo.stop(
+        c_select.value is None,
+        mo.vstack([mo.md("## C Policy (P3)"), mo.md("Select a P3 run."), c_select]),
+    )
+    c_other = c_select.value
+    c_reference = references.get(c_other, reference)
+    _view = mo.vstack(
+        [
+            mo.md(
+                "## C Policy (P3): are the policy goals binding, and what replaces "
+                "them?\n\n"
+                f"Compares {c_other} with its reference {c_reference}. The standard "
+                "pair is DP3_no_national_policy against DP3_with_national_policy: the "
+                "policies act on the national build-up; without them the model may "
+                "meet the same demand from abroad instead."
+            ),
+            c_select,
+        ]
+    )
+    mo.stop(
+        c_reference not in files,
+        mo.vstack([_view, mo.md(f"✗ The reference `{c_reference}` is not solved.")]),
+    )
+    _view
+    return c_other, c_reference
+
+
 @app.cell(expand_output=True)
 def _(
-    c_select,
+    c_other,
+    c_reference,
     colours,
     country,
     dp,
@@ -556,24 +866,22 @@ def _(
     make_subplots,
     mo,
     pair,
-    reference,
+    require,
     table,
 ):
-    mo.stop(
-        c_select.value is None,
-        mo.vstack([mo.md("## C Policy (P3)"), mo.md("Select a P3 run."), c_select]),
-    )
-    _other = c_select.value
-    _ref = dp.DP_REFERENCES.get(_other, reference)
+    require("policy_targets", c_other)
+    _ref, _other = c_reference, c_other
     _runs = [_ref, _other]
     _status = pair("policy_status", _ref, _other, country, _ref)
     _attain = dp.policy_attainment(_status, country)
     _attain = _attain[_attain.groupby("label").value.transform("count") > 0]
-    _supply = pair("energy_supply_table", _ref, _other, country)
+    mo.stop(
+        _attain.empty,
+        mo.md(f"**C1 Target attainment.** {_ref} has no national policy constraint."),
+    )
     _outcomes = dp.add_deltas(
         pair("policy_outcomes", _ref, _other, country, _ref), _ref
     )
-    _replace = pair("replacement_table", _ref, _other, country, _ref, _other)
 
     # C1: one panel per policy, value of both runs against the reference target
     _labels = list(dict.fromkeys(_attain.label))
@@ -645,6 +953,49 @@ def _(
         margin=dict(t=90, b=40),
     )
 
+    mo.vstack(
+        [
+            mo.md(
+                "**C1 Target attainment.** One panel per national policy constraint: "
+                "its value (the constraint expression re-evaluated on the solved "
+                f"network, with the formulas of {_ref}) and the target "
+                f"(constant of {_ref}). Filled marker: the constraint binds "
+                "(`|mu| > 1e-3`); a run without it has open markers. A line of the "
+                "run below the target (above, for the CO2 budget) means it misses "
+                "the policy goal."
+            ),
+            mo.ui.plotly(_goal),
+            mo.accordion(
+                {
+                    "C1 table: value, target, slack and dual": table(_status, digits=1),
+                    "C1 table: outcomes on the policy elements, Δ vs the reference": (
+                        table(_outcomes)
+                    ),
+                }
+            ),
+        ]
+    )
+    return
+
+
+@app.cell(expand_output=True)
+def _(
+    c_other,
+    c_reference,
+    colours,
+    country,
+    dp,
+    go,
+    make_subplots,
+    mo,
+    pair,
+    require,
+    table,
+):
+    require("energy_supply", c_other)
+    _runs = [c_reference, c_other]
+    _supply = pair("energy_supply_table", c_reference, c_other, country)
+
     # C2: produced in the country and net import per energy carrier
     _carriers = list(dp.ENERGY_CARRIERS)
     _flow = make_subplots(
@@ -703,24 +1054,6 @@ def _(
     mo.vstack(
         [
             mo.md(
-                "## C Policy (P3): are the policy goals binding, and what replaces "
-                "them?\n\n"
-                f"Compares {_ref} (national policies) with the selected run "
-                "(none). The policies act on the national build-up; without them the "
-                "model may meet the same demand from abroad instead."
-            ),
-            c_select,
-            mo.md(
-                "**C1 Target attainment.** One panel per national policy constraint: "
-                "its value (the constraint expression re-evaluated on the solved "
-                f"network, with the formulas of {_ref}) and the target "
-                f"(constant of {_ref}). Filled marker: the constraint binds "
-                "(`|mu| > 1e-3`); a run without it has open markers. A line of the "
-                "run below the target (above, for the CO2 budget) means it misses "
-                "the policy goal."
-            ),
-            mo.ui.plotly(_goal),
-            mo.md(
                 f"**C2 Energy supply.** How each carrier reaches {country}: produced "
                 f"by generators and conversion plants in {country}, or net imported "
                 f"(cross-border grids and pipelines, the EU oil and methanol copper "
@@ -729,15 +1062,20 @@ def _(
                 "shows how the policies trade national build-up for imports."
             ),
             mo.ui.plotly(_flow),
-            mo.accordion(
-                {
-                    "C1 table: value, target, slack and dual": table(_status, digits=1),
-                    "C2 table: energy supply (TWh)": table(_supply, digits=2),
-                    "C2 table: outcomes on the policy elements, Δ vs the reference": (
-                        table(_outcomes)
-                    ),
-                }
-            ),
+            mo.accordion({"C2 table: energy supply (TWh)": table(_supply, digits=2)}),
+        ]
+    )
+    return
+
+
+@app.cell(expand_output=True)
+def _(c_other, c_reference, country, mo, pair, require, table):
+    require("replacement", c_other)
+    _replace = pair(
+        "replacement_table", c_reference, c_other, country, c_reference, c_other
+    )
+    mo.vstack(
+        [
             mo.md(
                 "**C3** constraints that bind the same elements: CO2 prices, binding "
                 "potential buses (A), biomass potential used, electrolysis at its "
