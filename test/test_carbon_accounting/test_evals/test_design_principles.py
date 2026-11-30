@@ -541,6 +541,120 @@ class TestTransmission:
         assert table.energy[("DC", "all")] == pytest.approx(2 * 3 / dp.TWH)
 
 
+def build_length_network() -> pypsa.Network:
+    """AT10-like network: one node per NUTS 2 region and East Tyrol (AT333)."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2030-01-01", periods=2, freq="h"))
+    n.snapshot_weightings.loc[:, :] = 3.0
+    for node, x in [("AT11", 10.0), ("AT12", 11.0), ("AT33", 12.0), ("AT333", 13.0)]:
+        n.add("Bus", node, carrier="AC", location=node, x=x, y=47.0)
+    n.add("Line", "a", bus0="AT12", bus1="AT11", s_nom=10, length=120)
+    n.add("Line", "b", bus0="AT12", bus1="AT33", s_nom=10, length=70)
+    n.add("Line", "c", bus0="AT333", bus1="AT12", s_nom=10, length=190)
+    n.lines["s_nom_opt"] = 10.0
+    n.lines_t.p0 = pd.DataFrame(1.0, index=n.snapshots, columns=n.lines.index)
+    return n
+
+
+def branch(start: str, end: str, kind: str = "AC", carrier: str = "AC"):
+    return pd.DataFrame(
+        {"carrier": [carrier], "kind": [kind], "from": [start], "to": [end]},
+        index=["branch"],
+    )
+
+
+class TestReversedLinks:
+    def test_reversed_link_has_the_length_of_its_original(self):
+        n = build_transmission_network()
+        for name, length in [("pipe", 20.0), ("pipe-reversed", 0.0)]:
+            n.add(
+                "Link", name, bus0="AT111", bus1="AT121", carrier="gas pipeline",
+                p_nom=10, length=length,
+            )  # fmt: skip
+        n.links["p_nom_opt"] = 10.0
+        n.links["length_original"] = 20.0
+        n.links_t.p0 = pd.DataFrame(
+            {"pipe": [1.0, 0.0], "pipe-reversed": [0.0, 1.0]}, index=n.snapshots
+        )
+        table = dp.transmission(n, "AT")
+        work = table["transport work"][("gas pipeline", "all")]
+        assert work == pytest.approx(2 * 3 * 20 / dp.TWH)
+
+
+class TestCorridorLengths:
+    @pytest.mark.parametrize(
+        "start, end, length",
+        [
+            ("AT111", "AT122", 120),
+            ("AT122", "AT111", 120),
+            ("AT121", "AT331", 70),
+            ("AT121", "AT333", 190),
+        ],
+    )
+    def test_length_of_the_corridor(self, start, end, length):
+        out = dp.corridor_lengths(branch(start, end), build_length_network(), "AT")
+        assert out.corridor_length["branch"] == length
+        assert out.source["branch"] == "carrier"
+
+    def test_same_link_carrier_before_group(self):
+        n = build_length_network()
+        for kind, length in [("H2 pipeline", 100), ("H2 pipeline retrofitted", 140)]:
+            n.add(
+                "Link", kind, bus0="AT11", bus1="AT12", carrier=kind, p_nom=1,
+                length=length,
+            )  # fmt: skip
+        for kind, length, source in [
+            ("H2 pipeline retrofitted", 140, "carrier"),
+            ("H2 pipeline (Kernnetz)", 120, "group"),
+        ]:
+            b = branch("AT111", "AT121", kind, "H2 pipeline")
+            out = dp.corridor_lengths(b, n, "AT")
+            assert out.corridor_length["branch"] == length
+            assert out.source["branch"] == source
+
+    def test_missing_corridor_gets_the_distance(self):
+        out = dp.corridor_lengths(
+            branch("AT111", "AT331"), build_length_network(), "AT"
+        )
+        # 2 degrees of longitude at 47 °N are 151.7 km
+        expected = dp.LENGTH_FACTOR * 151.7
+        assert out.corridor_length["branch"] == pytest.approx(expected, rel=1e-2)
+        assert out.source["branch"] == "distance"
+
+    @pytest.mark.parametrize("end", ["AT112", "AT211"])
+    def test_unresolved_branch_raises(self, end):
+        with pytest.raises(ValueError):
+            dp.corridor_lengths(branch("AT111", end), build_length_network(), "AT")
+
+
+class TestCrossRegionFlows:
+    @pytest.fixture
+    def networks(self):
+        return {
+            "fine": {"2030": build_transmission_network()},
+            "coarse": {"2030": build_length_network()},
+        }
+
+    def test_fine_run_is_weighted_with_the_coarse_length(self, networks):
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "fine")
+        row = dp.cross_region_transmission(flows).loc[("fine", "2030", "AC")]
+        assert row["transport work"] == pytest.approx(18 * 3 * 120 / dp.TWH)
+        assert row["own work"] == pytest.approx(18 * 3 * 50 / dp.TWH)
+        assert row["energy on estimated lengths"] == 0
+
+    def test_length_run_keeps_its_own_work(self, networks):
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "coarse")
+        assert flows["transport work"].to_numpy() == pytest.approx(
+            flows["own work"].to_numpy()
+        )
+
+    def test_energy_on_estimated_lengths(self, networks):
+        networks["coarse"]["2030"].remove("Line", "a")
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "fine")
+        row = dp.cross_region_transmission(flows).loc[("fine", "2030", "AC")]
+        assert row["energy on estimated lengths"] == pytest.approx(18 * 3 / dp.TWH)
+
+
 # --- (C) policy elements -------------------------------------------------------
 
 

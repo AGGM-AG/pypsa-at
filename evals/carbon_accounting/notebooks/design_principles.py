@@ -788,39 +788,140 @@ def _(
     return
 
 
-@app.cell(expand_output=True)
-def _(b_select, colours, go, grid, layout, mo, reference, require, table):
+@app.cell
+def _(b_select, country, dp, files, mo, pair, pd, reference, require):
     mo.stop(b_select.value is None)
     require("transmission", b_select.value)
-    _runs = [reference, b_select.value]
-    _rows = grid.loc[_runs]
+    # flows between NUTS 2 regions on the corridor lengths of LENGTH_RUN
+    region_flows = region_rows = None
+    if dp.LENGTH_RUN in files:
+        region_flows = pd.concat(
+            [
+                pair("cross_region_flows", dp.LENGTH_RUN, s, country, dp.LENGTH_RUN, s)
+                for s in dict.fromkeys([reference, b_select.value])
+            ]
+        )
+        region_rows = dp.cross_region_transmission(region_flows)
+    return region_flows, region_rows
+
+
+@app.cell(expand_output=True)
+def _(
+    b_select,
+    colours,
+    dp,
+    go,
+    grid,
+    layout,
+    mo,
+    reference,
+    region_rows,
+    table,
+):
+    _runs = list(dict.fromkeys([reference, b_select.value]))
+    _rows = grid.loc[_runs].xs("all", level="view")
+    _crossing = grid.loc[_runs].xs("cross-region", level="view")
     _fig = go.Figure()
     for _scenario in _runs:
-        _r = _rows.xs(_scenario, level="scenario").reset_index()
-        for _view, _pattern in [("all", ""), ("cross-region", "/")]:
-            _v = _r[_r.view == _view]
-            _fig.add_trace(
-                go.Bar(
-                    x=[_v.carrier, _v.horizon],
-                    y=_v["transport work"],
-                    name=f"{_scenario} {_view}",
-                    marker=dict(color=colours[_scenario], pattern_shape=_pattern),
-                    offsetgroup=f"{_scenario} {_view}",
+        _bars = [(_rows.xs(_scenario, level="scenario"), f"{_scenario} total", "")]
+        # a run with one node per region has no second bar: all its branches cross
+        if (
+            region_rows is not None
+            and (
+                _rows.branches.loc[_scenario] != _crossing.branches.loc[_scenario]
+            ).any()
+        ):
+            _bars.append(
+                (
+                    region_rows.xs(_scenario, level="scenario"),
+                    f"{_scenario} between NUTS 2 regions ({dp.LENGTH_RUN} lengths)",
+                    "/",
                 )
             )
-    layout(_fig, "Gross transport work inside the country", "TWh·km")
+        for _frame, _name, _pattern in _bars:
+            _r = _frame.reset_index()
+            _fig.add_trace(
+                go.Bar(
+                    x=[_r.carrier, _r.horizon],
+                    y=_r["transport work"],
+                    name=_name,
+                    marker=dict(color=colours[_scenario], pattern_shape=_pattern),
+                )
+            )
+    layout(_fig, "Transmission total: gross transport work", "TWh·km")
     mo.vstack(
         [
             mo.md(
                 "### B ii Total transmission inside the country\n\n"
-                "Gross: no netting of directions, snapshots or branches. `energy` (TWh) "
-                "counts a flow once per branch it passes, so a finer network shows "
-                "more; `transport work` (TWh·km) does not depend on how a route is "
-                "split. `cross-region`: only branches crossing NUTS 2 borders. Loading "
-                "and time at the limit need hourly resolution."
+                "Full bars: all branches between regions of the run, weighted with "
+                "their **own length** (NUTS 3 distances in a NUTS 3 run). Striped "
+                "bars: only the branches crossing NUTS 2 borders, weighted with the "
+                f"corridor lengths of **`{dp.LENGTH_RUN}`**; compare them with the "
+                f"full bar of `{dp.LENGTH_RUN}`, whose branches all cross NUTS 2 "
+                "borders. A striped bar is not a part of the full bar (other lengths) "
+                "and can exceed it. Gross: no netting of directions, snapshots or "
+                "branches. `energy` (TWh) counts a flow once per branch it passes, so "
+                "a finer network shows more; `transport work` (TWh·km) does not "
+                "depend on how a route is split. Loading and time at the limit need "
+                "hourly resolution."
             ),
             mo.ui.plotly(_fig),
             table(_rows),
+        ]
+    )
+    return
+
+
+@app.cell(expand_output=True)
+def _(
+    b_select,
+    colours,
+    dp,
+    go,
+    layout,
+    mo,
+    reference,
+    region_flows,
+    region_rows,
+    table,
+):
+    mo.stop(
+        region_rows is None,
+        mo.callout(
+            mo.md(
+                f"⚠ Transmission between NUTS 2 regions needs the lengths of "
+                f"`{dp.LENGTH_RUN}`, which has no solved networks."
+            ),
+            kind="warn",
+        ),
+    )
+    _fig = go.Figure()
+    for _scenario in dict.fromkeys([reference, b_select.value]):
+        _r = region_rows.xs(_scenario, level="scenario").reset_index()
+        _fig.add_trace(
+            go.Bar(
+                x=[_r.carrier, _r.horizon],
+                y=_r["transport work"],
+                name=_scenario,
+                marker_color=colours[_scenario],
+            )
+        )
+    layout(_fig, "Transmission between NUTS 2 regions: gross transport work", "TWh·km")
+    mo.vstack(
+        [
+            mo.md(
+                "### B ii Transmission between NUTS 2 regions\n\n"
+                "Only branches crossing NUTS 2 borders. Every flow counts with the "
+                f"length of its **corridor in `{dp.LENGTH_RUN}`**, so a flow between "
+                "two NUTS 2 regions has the same weight in both runs. `own work` uses "
+                "the lengths of the run itself and is not comparable. `source`: "
+                "length of the same `carrier`, of the carrier `group`, or the centroid "
+                f"`distance` × {dp.LENGTH_FACTOR} where `{dp.LENGTH_RUN}` has no such "
+                "corridor (`energy on estimated lengths`, TWh)."
+            ),
+            mo.ui.plotly(_fig),
+            table(region_rows),
+            mo.accordion({"Per corridor": table(region_flows)}),
         ]
     )
     return

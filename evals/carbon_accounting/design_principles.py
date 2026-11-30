@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 import pypsa
+from pypsa.geo import haversine_pts
 
 from evals.carbon_accounting.accounting import (
     BN,
@@ -176,6 +177,11 @@ TRANSMISSION: dict[str, str] = {
     "H2 pipeline": r"^H2 pipeline",
     "gas pipeline": r"^gas pipeline",
 }
+# the run whose corridor lengths weight the flows between NUTS 2 regions (B ii)
+LENGTH_RUN = "DP2_at10"
+# detour factor on the centroid distance, as in the (AT) gas network clustering; only
+# for corridors that the length run does not have
+LENGTH_FACTOR = 1.25
 
 # mirrors of the constraint definitions, see the module docstring
 ELECTRICITY_CARRIERS: tuple[str, ...] = ("AC", "low voltage")
@@ -966,8 +972,9 @@ def regional_shift(comparison: pd.DataFrame) -> pd.DataFrame:
 
 def _branches(n: pypsa.Network, country: str, level: int) -> pd.DataFrame:
     """Return the branches inside a country with their flows and bounds."""
-    regions = region(bus_locations(n), level)
-    countries = bus_locations(n).str[:2]
+    locations = bus_locations(n)
+    regions = region(locations, level)
+    countries = locations.str[:2]
     frames = []
     for component, static, p0, nom, max_pu in [
         ("Line", n.lines, n.lines_t.p0, "s_nom", "s_max_pu"),
@@ -975,7 +982,16 @@ def _branches(n: pypsa.Network, country: str, level: int) -> pd.DataFrame:
     ]:
         if component == "Line":
             group = pd.Series("AC", index=static.index)
+            kind = group
+            length = static.length
         else:
+            kind = static.carrier
+            # the "-reversed" half of a bidirectional link has length 0 and keeps
+            # the real length in ``length_original``
+            length = static.length
+            if "length_original" in static:
+                original = static.length_original
+                length = length.where(~(length.eq(0) & original.gt(0)), original)
             group = pd.Series(np.nan, index=static.index, dtype=object)
             for name, pattern in TRANSMISSION.items():
                 group[static.carrier.str.contains(pattern)] = name
@@ -990,9 +1006,12 @@ def _branches(n: pypsa.Network, country: str, level: int) -> pd.DataFrame:
                 {
                     "component": component,
                     "carrier": group[inside],
+                    "kind": kind[inside],
+                    "from": s.bus0.map(locations),
+                    "to": s.bus1.map(locations),
                     "cross": s.bus0.map(regions).to_numpy()
                     != s.bus1.map(regions).to_numpy(),
-                    "length": s.length,
+                    "length": length[inside],
                     "nom": s[nom],
                     "nom_opt": s[f"{nom}_opt"],
                     "max_pu": s[max_pu],
@@ -1002,31 +1021,8 @@ def _branches(n: pypsa.Network, country: str, level: int) -> pd.DataFrame:
     return pd.concat(frames)
 
 
-def transmission(n: pypsa.Network, country: str, level: int = 2) -> pd.DataFrame:
-    """
-    Return the gross transmission on the branches inside a country.
-
-    Gross means no netting of directions, snapshots or branches: a flow
-    counts once per branch it passes. Transport work (TWh·km) weights every
-    branch with its length and does not depend on how a route is split.
-
-    Parameters
-    ----------
-    n
-        A solved network.
-    country
-        Country code.
-    level
-        NUTS level that defines the branches crossing region borders.
-
-    Returns
-    -------
-    :
-        Columns ``branches``, ``energy`` (TWh), ``transport work`` (TWh·km),
-        ``capacity``, ``added`` (GW), ``mean loading`` (capacity-weighted)
-        and ``time at limit`` (share of time, averaged over branches),
-        indexed by ``carrier`` and ``view`` (``all`` or ``cross-region``).
-    """
+def _branch_flows(n: pypsa.Network, country: str, level: int) -> pd.DataFrame:
+    """Return :func:`_branches` with energy, transport work and loading."""
     branches = _branches(n, country, level)
     weights = n.snapshot_weightings.generators
     # a Line and a Link may share a name: key every branch by component and name
@@ -1050,7 +1046,38 @@ def transmission(n: pypsa.Network, country: str, level: int = 2) -> pd.DataFrame
     branches["work"] = branches.energy * branches.length
     branches["loading"] = loading.mul(weights, axis=0).sum() / weights.sum()
     branches["at_limit"] = (loading >= 0.99).mul(weights, axis=0).sum() / weights.sum()
+    return branches
 
+
+def transmission(n: pypsa.Network, country: str, level: int = 2) -> pd.DataFrame:
+    """
+    Return the gross transmission on the branches inside a country.
+
+    Gross means no netting of directions, snapshots or branches: a flow
+    counts once per branch it passes. Transport work (TWh·km) weights every
+    branch with its own length in the network and does not depend on how a
+    route is split. The work of the ``cross-region`` view does depend on the
+    resolution (shorter branches in a finer network); compare runs with
+    :func:`cross_region_transmission` instead.
+
+    Parameters
+    ----------
+    n
+        A solved network.
+    country
+        Country code.
+    level
+        NUTS level that defines the branches crossing region borders.
+
+    Returns
+    -------
+    :
+        Columns ``branches``, ``energy`` (TWh), ``transport work`` (TWh·km),
+        ``capacity``, ``added`` (GW), ``mean loading`` (capacity-weighted)
+        and ``time at limit`` (share of time, averaged over branches),
+        indexed by ``carrier`` and ``view`` (``all`` or ``cross-region``).
+    """
+    branches = _branch_flows(n, country, level)
     rows = {}
     for carrier, b in branches.groupby("carrier"):
         for view, part in [("all", b), ("cross-region", b[b.cross])]:
@@ -1076,6 +1103,157 @@ def transmission_table(
 ) -> pd.DataFrame:
     """Return :func:`transmission` for every run."""
     return _country_frame(networks, lambda n: transmission(n, country, level))
+
+
+def _corridors(branches: pd.DataFrame, nodes: pd.Index) -> pd.Series:
+    """Return the pair of nodes each branch connects, independent of its direction."""
+    by_length = sorted(nodes, key=len, reverse=True)
+
+    def node(location: str) -> str:
+        # the most specific node: East Tyrol (AT333) is a node of its own in AT10
+        for candidate in by_length:
+            if location.startswith(candidate):
+                return candidate
+        raise ValueError(f"{location} lies in none of the nodes {sorted(nodes)}.")
+
+    ends = zip(branches["from"].map(node), branches["to"].map(node), strict=True)
+    pairs = [tuple(sorted(pair)) for pair in ends]
+    return pd.Series(pairs, index=branches.index, dtype=object)
+
+
+def corridor_lengths(
+    branches: pd.DataFrame, length_network: pypsa.Network, country: str, level: int = 2
+) -> pd.DataFrame:
+    """
+    Return the length of the corridor of each branch in another network.
+
+    The corridor is the pair of nodes of ``length_network`` that contain the
+    ends of the branch. New and retrofitted pipelines differ in length, so the
+    same link carrier comes first, then any link of the carrier group.
+    Corridors missing in ``length_network`` get the distance of its two nodes
+    times ``LENGTH_FACTOR``.
+
+    Parameters
+    ----------
+    branches
+        Branches with ``carrier``, ``kind``, ``from`` and ``to``.
+    length_network
+        The network that provides the lengths.
+    country
+        Country code.
+    level
+        NUTS level of the region borders.
+
+    Returns
+    -------
+    :
+        Columns ``corridor``, ``corridor_length`` (km) and ``source`` (``carrier``,
+        ``group`` or ``distance``), indexed like ``branches``.
+
+    Raises
+    ------
+    ValueError
+        If a branch lies outside the nodes of ``length_network`` or inside one.
+    """
+    buses = length_network.buses
+    buses = buses[
+        buses.carrier.eq("AC") & bus_locations(length_network).str[:2].eq(country)
+    ]
+    xy = buses.groupby(bus_locations(length_network)[buses.index])[["x", "y"]].mean()
+    out = pd.DataFrame({"corridor": _corridors(branches, xy.index)})
+    inside = out.corridor.map(lambda c: c[0] == c[1]).astype(bool)
+    if inside.any():
+        raise ValueError(
+            f"The length network does not resolve {sorted(set(out.corridor[inside]))}."
+        )
+    target = _branches(length_network, country, level)
+    target["corridor"] = _corridors(target, xy.index)
+    kinds = target.groupby(["kind", "corridor"]).length.mean()
+    groups = target.groupby(["carrier", "corridor"]).length.mean()
+
+    lengths, sources = [], []
+    for kind, group, corridor in zip(
+        branches.kind, branches.carrier, out.corridor, strict=True
+    ):
+        if (kind, corridor) in kinds.index:
+            lengths.append(kinds[(kind, corridor)])
+            sources.append("carrier")
+        elif (group, corridor) in groups.index:
+            lengths.append(groups[(group, corridor)])
+            sources.append("group")
+        else:
+            a, b = (xy.loc[node].to_numpy(dtype=float) for node in corridor)
+            lengths.append(LENGTH_FACTOR * float(haversine_pts(a, b)))
+            sources.append("distance")
+    out["corridor_length"] = np.array(lengths, dtype=float)
+    out["source"] = np.array(sources, dtype=object)
+    return out
+
+
+def cross_region_flows(
+    networks: Networks,
+    country: str,
+    length_run: str,
+    scenario: str,
+    level: int = 2,
+) -> pd.DataFrame:
+    """
+    Return the gross flows between regions, weighted with the lengths of one run.
+
+    A region border is crossed by short branches in a fine network and by long
+    ones in a coarse network. Runs of different resolution only compare when the
+    same corridor counts with the same length, the one in ``length_run``.
+
+    Parameters
+    ----------
+    networks
+        Solved networks per horizon per scenario, including ``length_run``.
+    country
+        Country code.
+    length_run
+        The run that provides the lengths, horizon by horizon.
+    scenario
+        The run to evaluate.
+    level
+        NUTS level of the regions.
+
+    Returns
+    -------
+    :
+        Columns ``branches``, ``energy`` (TWh), ``own work`` (own lengths) and
+        ``transport work`` (lengths of ``length_run``; TWh·km), indexed by
+        ``scenario``, ``horizon``, ``carrier``, ``corridor`` and ``source``.
+    """
+    frames = {}
+    for horizon in sorted(networks[scenario].keys() & networks[length_run].keys()):
+        b = _branch_flows(networks[scenario][horizon], country, level)
+        b = b[b.cross].copy()
+        b = b.join(
+            corridor_lengths(b, networks[length_run][horizon], country, level),
+        )
+        b["corridor"] = b.corridor.map("–".join)
+        b["harmonised"] = b.energy * b.corridor_length
+        grouped = b.groupby(["carrier", "corridor", "source"])
+        frames[(scenario, horizon)] = pd.DataFrame(
+            {
+                "branches": grouped.size(),
+                "energy": grouped.energy.sum() / TWH,
+                "own work": grouped.work.sum() / TWH,
+                "transport work": grouped.harmonised.sum() / TWH,
+            }
+        )
+    return pd.concat(frames, names=["scenario", "horizon"])
+
+
+def cross_region_transmission(flows: pd.DataFrame) -> pd.DataFrame:
+    """Return :func:`cross_region_flows` summed per scenario, horizon and carrier."""
+    keys = ["scenario", "horizon", "carrier"]
+    out = flows.groupby(keys).sum()
+    estimated = flows[flows.index.get_level_values("source") == "distance"]
+    out["energy on estimated lengths"] = (
+        estimated.groupby(keys).energy.sum().reindex(out.index, fill_value=0.0)
+    )
+    return out
 
 
 # --- (C) policy ----------------------------------------------------------------

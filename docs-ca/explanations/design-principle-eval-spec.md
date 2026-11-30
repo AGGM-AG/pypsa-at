@@ -69,7 +69,7 @@ The notebook answers one question per principle, in order.
 | 1 Checks | See *Checks*. |
 | A Data (P1) | `DP1` vs `DP_base`: wind and solar potentials and production in AT; does the potential make a difference, is the cap binding? |
 | B Resolution (P2) | `DP2` vs `DP_base`: capacities per NUTS 2 region (AT35 summed to NUTS 2). |
-| B ii Transmission (P2) | Total (gross, not net) transmission inside AT. |
+| B ii Transmission (P2) | Gross (not net) transmission inside AT: total, and between NUTS 2 regions on harmonised lengths. |
 | C Policy (P3) | `DP3_no_national_policy` vs `DP3_with_national_policy` (both on KLIEN technical potentials): are the policy goals binding, what changes without them, which other constraints bind the same elements then? |
 | 4 Binding constraints | Duals of all global constraints and binding potential caps (general overview). |
 | 5 Cost in AT | `country_cost` per scenario and horizon, split by component group, Δ vs reference. |
@@ -131,8 +131,22 @@ Answer: Δ capacity and Δ production `DP1 − DP_base`; binding buses in each r
     network shows more TWh for the same transport (AT35 has 47 intra-AT AC lines, AT10 15).
   - **Transport work** `TWh·km = Σ_branches length · Σ_t |p0| · w_t` (main metric): does not
     depend on how a route is split into branches.
-- Two views: (i) all intra-AT branches, (ii) only branches crossing NUTS 2 borders (the
-  branches AT10 also has).
+- Length of a branch: `length`; the `-reversed` half of a bidirectional link has `length = 0`,
+  there `length_original` is used.
+- Two plots (decided 2026-11-30, AI-assisted):
+  1. **Transmission total:** all intra-AT branches with the length of the run itself (NUTS 3
+     distances in `DP_base`).
+     A striped bar adds the transmission between NUTS 2 regions from plot 2 for runs with finer
+     resolution (`DP_base`). It uses other lengths, so it is not a part of the total.
+  2. **Transmission between NUTS 2 regions:** only branches crossing NUTS 2 borders, with the
+     length of the corridor in `DP2_at10` (`LENGTH_RUN`) in **every** run. Own lengths do not
+     compare: a border is crossed by short branches in AT35 (AT12–AT22: 50 km AC) and long
+     ones in AT10 (124 km).
+- Corridor in plot 2: the pair of `DP2_at10` nodes containing the ends of the branch, so East
+  Tyrol (AT333, a node of its own in AT10) is separate from AT33. Length of the same link
+  carrier (new and retrofitted pipelines differ), else of the carrier group, else the centroid
+  distance × 1.25 (`LENGTH_FACTOR`, the rule of the gas network). Only gas needs the last case
+  (AT21–AT32 and AT22–AT32); the table shows the energy on such corridors.
 - Also: added capacity (`s_nom_opt − s_nom`, `p_nom_opt − p_nom`; negative for gas pipelines
   retrofitted to H2), capacity-weighted mean loading, share of time at the limit
   (`|p0| ≥ 0.99 · s_max_pu · s_nom_opt`). Loading and time at the limit need hourly
@@ -179,8 +193,6 @@ Answer: Δ capacity and Δ production `DP1 − DP_base`; binding buses in each r
 - C4: exact LHS of the AT policy constraints. Options: re-evaluate the expressions of
   `mods/constraints/{production,eag}.py` on the solved network, or store the LHS value in the
   network (`GlobalConstraint` column) when solving (AT-owned code, needs a hook).
-
-- B ii: gas pipeline lengths differ between AT35 and AT10 (TWh·km ratio ≈ 2–4 vs ≈ 1.2–1.7 for AC). Check the gas network clustering before interpreting.
 
 - A, 2025: without KLIEN data the base year is unconstrained above the trajectory floor
   (`DP1` builds 21 GW ground PV in 2025). Show 2025 separately or exclude it?
