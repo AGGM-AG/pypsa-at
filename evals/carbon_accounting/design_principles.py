@@ -128,7 +128,16 @@ ELEMENTS: dict[str, Element] = {
     "policy_targets": Element(
         "C1 Target attainment (P3)", default="DP3_no_national_policy"
     ),
-    "energy_supply": Element("C2 Energy supply (P3)", default="DP3_no_national_policy"),
+    "energy_supply": Element(
+        "C2 Energy supply (P3)",
+        default="DP3_no_national_policy",
+        sensitivities={
+            "DP3S_targets_only": "targets removed",
+            "DP3S_embedding_only": "embedding removed",
+            "DP3S_eu_cap_at_path_with_policy": "EU cap at AT path, with policy",
+            "DP3S_eu_cap_at_path_no_policy": "EU cap at AT path, no policy",
+        },
+    ),
     "replacement": Element(
         "C3 Replacing constraints (P3)", default="DP3_no_national_policy"
     ),

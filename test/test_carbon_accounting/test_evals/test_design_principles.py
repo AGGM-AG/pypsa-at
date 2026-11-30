@@ -866,13 +866,20 @@ class TestRunsAndElements:
         for element in dp.ELEMENTS.values():
             assert set(element.sensitivities) <= known
 
-    def test_klien_sensitivities_belong_to_the_potentials_only(self):
+    def test_sensitivities_per_element(self):
         assert list(dp.ELEMENTS["potentials"].sensitivities) == [
             "DP1S_klien_low",
             "DP1S_klien_high",
             "DP3_with_national_policy",
         ]
-        others = {k: e for k, e in dp.ELEMENTS.items() if k != "potentials"}
+        assert list(dp.ELEMENTS["energy_supply"].sensitivities) == [
+            "DP3S_targets_only",
+            "DP3S_embedding_only",
+            "DP3S_eu_cap_at_path_with_policy",
+            "DP3S_eu_cap_at_path_no_policy",
+        ]
+        decided = {"potentials", "energy_supply"}
+        others = {k: e for k, e in dp.ELEMENTS.items() if k not in decided}
         assert not any(e.sensitivities for e in others.values())
 
     def test_common_horizons(self):

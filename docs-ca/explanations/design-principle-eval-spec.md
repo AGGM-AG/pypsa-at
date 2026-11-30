@@ -42,7 +42,7 @@ Restructured 2026-11-30 (AI-assisted).
   its default run and its valid runs. `valid=None` means **not decided yet**: the element
   accepts every selected run. The setup shows the resulting run × element table.
 - **Sensitivity view of an element** (`Element.sensitivities`): decided per element, each has
-  its own runs. Only A has one so far: `DP1S_klien_low`, `DP1S_klien_high` and
+  its own runs. A and C2 have one so far. A: `DP1S_klien_low`, `DP1S_klien_high` and
   `DP3_with_national_policy` (the KLIEN technical potentials: `DP_base` with
   `use_technical_potentials` as the only differing key, potentials equal to the KLIEN data).
   A checkbox below A (default: off) adds a view with these runs; the standard view of A
@@ -51,6 +51,11 @@ Restructured 2026-11-30 (AI-assisted).
   Only the KLIEN technical potential of ground PV (`EXTREME_POTENTIALS`) lies beyond the axis
   and is drawn as ▲ at the limit. Missing horizons stay empty and their cause is listed
   (`DOCUMENTED_CAUSES`).
+- **Sensitivity view of C2** (2026-11-30, AI-assisted): a checkbox below C2 (default: off) adds a
+  view with the P3 pair and `DP3S_targets_only`, `DP3S_embedding_only`,
+  `DP3S_eu_cap_at_path_with_policy` and `DP3S_eu_cap_at_path_no_policy`, independent of the run
+  selected in C. One panel per energy carrier, produced and net import stacked per run as in C2;
+  the standard plot stays as is. `Δ` in the table is the run minus `DP3_with_national_policy`.
 
 > [!NOTE]
 > Open: the valid runs of all elements (`valid`) are still undecided. The same holds for the

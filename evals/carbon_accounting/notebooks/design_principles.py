@@ -1169,6 +1169,182 @@ def _(
     return
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    c2_sensitivity_switch = mo.ui.checkbox(
+        value=False, label="C2 Energy supply (P3): include policy sensitivities"
+    )
+    c2_sensitivity_switch
+    return (c2_sensitivity_switch,)
+
+
+@app.cell(expand_output=True)
+def _(
+    badge,
+    c2_sensitivity_switch,
+    colours,
+    country,
+    differences,
+    dp,
+    files,
+    go,
+    ignore_checks,
+    make_subplots,
+    mo,
+    networks,
+    pd,
+    per_scenario,
+    reference,
+    references,
+    sens,
+    stamp,
+    step_status,
+    table,
+):
+    # the P3 pair and its sensitivities, independent of the runs selected above
+    mo.stop(not c2_sensitivity_switch.value)
+    _element = dp.ELEMENTS["energy_supply"]
+    _no = _element.default
+    _with = references[_no]
+    _labels = {_with: "with policy", _no: "no policy", **_element.sensitivities}
+    # from all policies over the two halves of the P3 change to none, then the EU cap
+    _runs = [
+        s
+        for s in (
+            _with,
+            "DP3S_targets_only",
+            "DP3S_embedding_only",
+            _no,
+            "DP3S_eu_cap_at_path_with_policy",
+            "DP3S_eu_cap_at_path_no_policy",
+        )
+        if s in files
+    ]
+    _names = {s: f"{_labels[s]} ({s})" for s in _runs}
+    _checked = list(dict.fromkeys([reference, *_runs]))
+    _checks = dp.checks(
+        {s: files[s] for s in _checked},
+        networks(_checked),
+        reference,
+        country,
+        differences,
+        references,
+    )
+    # a config difference is shown, not blocking: the 2025 networks of two runs were
+    # solved before `tyndp_lower_bounds.years: []`, which has no effect in 2025
+    _status = step_status([c for c in _checks if c.name != "Config diff"])
+    _notes = [f"`{s}` has no solved networks." for s in _labels if s not in files]
+    for _scenario in _runs:
+        for _horizon in sorted(set(files[reference]) - set(files[_scenario])):
+            _cause = sens.DOCUMENTED_CAUSES.get((_scenario, _horizon), "not solved")
+            _notes.append(f"`{_scenario}` {_horizon}: {_cause}.")
+    _head = mo.vstack(
+        [
+            mo.md("**C2 Energy supply with policy sensitivities**"),
+            *[badge(c) for c in _checks if c.status != "ok"],
+            mo.accordion(
+                {
+                    c.name: mo.ui.table(c.details.reset_index(), selection=None)
+                    for c in _checks
+                    if c.status != "ok" and not c.details.empty
+                }
+            ),
+            mo.callout(mo.md("\n".join(f"- {n}" for n in _notes)), kind="warn")
+            if _notes
+            else mo.md(""),
+        ]
+    )
+    mo.stop(_status == "fail" and not ignore_checks.value, _head)
+    mo.stop(_with not in files or _no not in files, _head)
+
+    _supply = pd.concat(
+        [per_scenario("energy_supply_table", s, country, stamp(s)) for s in _runs]
+    )
+    _supply["total"] = _supply["produced"] + _supply["net import"]
+    _supply = dp.add_deltas(_supply, _with)
+
+    # one panel per carrier, the last of the six cells stays free
+    _carriers = list(dp.ENERGY_CARRIERS)
+    _horizons = sorted(_supply.index.unique("horizon"))
+    _cols = 3
+    _fig = make_subplots(
+        rows=-(-len(_carriers) // _cols),
+        cols=_cols,
+        subplot_titles=_carriers,
+        vertical_spacing=0.12,
+        horizontal_spacing=0.05,
+    )
+    _parts = [
+        ("produced", "", f"produced in {country}"),
+        ("net import", "/", "net import"),
+    ]
+    for _i, _carrier in enumerate(_carriers):
+        _at = dict(row=_i // _cols + 1, col=_i % _cols + 1)
+        for _scenario in _runs:
+            _r = _supply.xs((_scenario, _carrier), level=["scenario", "carrier"])
+            for _part, _pattern, _name in _parts:
+                _fig.add_trace(
+                    go.Bar(
+                        x=list(_r.index),
+                        y=_r[_part],
+                        name=_names[_scenario],
+                        legendgroup=_scenario,
+                        showlegend=_i == 0 and _part == "produced",
+                        offsetgroup=_scenario,
+                        marker=dict(
+                            color=colours[_scenario],
+                            pattern=dict(
+                                shape=_pattern, fgcolor="white", solidity=0.45
+                            ),
+                            line=dict(width=1, color=colours[_scenario]),
+                        ),
+                        customdata=_r[["total", f"Δ {_part}"]].to_numpy(),
+                        hovertemplate=(
+                            f"<b>{_names[_scenario]}</b> %{{x}}<br>{_name} "
+                            "%{y:.1f} TWh (Δ %{customdata[1]:+.1f})"
+                            "<br>total %{customdata[0]:.1f} TWh<extra></extra>"
+                        ),
+                    ),
+                    **_at,
+                )
+        _fig.update_yaxes(title_text="TWh" if _i % _cols == 0 else "", **_at)
+    _fig.update_xaxes(type="category", categoryorder="array", categoryarray=_horizons)
+    _fig.update_yaxes(zeroline=True, zerolinecolor="#6b6a63")
+    _fig.update_layout(
+        title=f"Energy supply of {country} in the policy sensitivities: produced in "
+        f"{country} (solid) and net import (hatched, < 0 = net export)",
+        template="plotly_white",
+        barmode="relative",
+        bargap=0.2,
+        bargroupgap=0.05,
+        height=800,
+        hovermode="closest",
+        legend=dict(x=0.7, y=0.4, xanchor="left", yanchor="top"),
+        margin=dict(t=90, b=40),
+    )
+
+    mo.vstack(
+        [
+            _head,
+            mo.md(
+                f"The P3 pair `{_with}` and `{_no}` with the sensitivities. "
+                "*Targets removed* (`DP3S_targets_only`) and *embedding removed* "
+                "(`DP3S_embedding_only`) each remove one half of what "
+                f"`{_no}` removes, the other half stays. The EU cap runs replace the "
+                "EU CO2 cap by the AT budget path, on top of the run with or without "
+                "policy. Compare them with that run, and with each other for the P3 "
+                "effect under this cap. Same definitions as C2 above."
+            ),
+            mo.ui.plotly(_fig),
+            mo.md(f"`Δ` (TWh) is the run minus `{_with}`."),
+            mo.accordion(
+                {"C2 table: energy supply with sensitivities (TWh)": table(_supply, 2)}
+            ),
+        ]
+    )
+    return
+
+
 @app.cell(expand_output=True)
 def _(c_other, c_reference, country, mo, pair, require, table):
     require("replacement", c_other)
