@@ -521,7 +521,7 @@ def _(a_select, colours, dp, go, layout, mo, potential, reference, table):
     return
 
 
-@app.cell
+@app.cell(hide_code=True)
 def _(mo):
     a_sensitivity_switch = mo.ui.checkbox(
         value=False, label="A Data (P1): include sensitivities (KLIEN potentials)"
