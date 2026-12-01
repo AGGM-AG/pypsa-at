@@ -39,6 +39,10 @@ from linopy.constants import SolverStatus, TerminationCondition
 from linopy.remote.oetc import OetcCredentials, OetcHandler, OetcSettings
 from pypsa.descriptors import get_activity_mask
 
+# --- START: Block Maintained by Carbon Accounting ---
+from mods.carbon_accounting import report_infeasibilities
+
+# --- END: Block Maintained by Carbon Accounting ---
 from mods.utils import attach_resources_to_network_meta
 from scripts._benchmark import memory_logger
 from scripts._helpers import (
@@ -1621,9 +1625,11 @@ if __name__ == "__main__":
         TerminationCondition.infeasible,
         TerminationCondition.infeasible_or_unbounded,
     ]:
-        labels = n.model.compute_infeasibilities()
-        logger.info(f"Labels:\n{labels}")
-        n.model.print_infeasibilities()
+        # --- START: Block Maintained by Carbon Accounting ---
+        # limits the IIS search to half an hour; upstream has no limit and searches
+        # twice. A TimeLimit in the solver options would also limit the solve
+        report_infeasibilities(n.model)
+        # --- END: Block Maintained by Carbon Accounting ---
         raise RuntimeError("Solving status 'infeasible'. Infeasibilities computed.")
 
     if status == SolverStatus.warning:

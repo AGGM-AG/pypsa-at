@@ -18,6 +18,8 @@ from mods.carbon_accounting import (
 )
 from mods.carbon_accounting.design_principles import cross_border
 from mods.network.gas import check_retrofit_pairing
+from scripts.add_brownfield import add_brownfield
+from scripts.prepare_network import cap_transmission_capacity
 
 
 @pytest.mark.parametrize("enable", [True, False])
@@ -59,8 +61,9 @@ def build_branch_network() -> pypsa.Network:
     Return AT, DE and CH buses with lines and links as after the brownfield.
 
     ``s_nom_max`` / ``p_nom_max`` follow ``prepare_network.py`` (base capacity
-    plus the upstream extension); the brownfield then moved ``s_nom`` to the
-    previous ``s_nom_opt`` and set the minimum capacities.
+    of :func:`build_base_network` plus the upstream extension); the brownfield
+    then moved ``s_nom`` to the previous ``s_nom_opt`` and set the minimum
+    capacities.
     """
     n = pypsa.Network()
     for bus, country in [("AT1", "AT"), ("AT2", "AT"), ("DE1", "DE"), ("CH1", "CH")]:
@@ -105,13 +108,31 @@ def build_branch_network() -> pypsa.Network:
     return n
 
 
+def build_base_network() -> pypsa.Network:
+    """Return the base network: the same branches before the brownfield."""
+    n = build_branch_network()
+    n.lines["s_nom"] = 1000.0
+    n.links["p_nom"] = 500.0
+    return n
+
+
+@pytest.fixture(scope="session")
+def base_path(tmp_path_factory) -> str:
+    path = str(tmp_path_factory.mktemp("networks") / "clustered.nc")
+    build_base_network().export_to_netcdf(path)
+    return path
+
+
 def limits_snakemake(
+    base: str | None = None,
     lines: float | None = 10000.0,
     links: float | None = 15000.0,
     enable: bool = True,
     upstream_line: float | None = UPSTREAM_LINE,
+    line_cap: float = float("inf"),
 ) -> SimpleNamespace:
     return SimpleNamespace(
+        input=SimpleNamespace(network=base),
         config={
             "mods": {
                 "carbon_accounting": {
@@ -123,18 +144,21 @@ def limits_snakemake(
                     }
                 }
             },
-            "lines": {"s_nom_max_extension": upstream_line},
-            "links": {"p_nom_max_extension": UPSTREAM_LINK},
-        }
+            "lines": {"s_nom_max_extension": upstream_line, "s_nom_max": line_cap},
+            "links": {
+                "p_nom_max_extension": UPSTREAM_LINK,
+                "p_nom_max": float("inf"),
+            },
+        },
     )
 
 
 class TestCrossBorderExtensionLimits:
     @pytest.fixture
-    def limited(self) -> tuple[pypsa.Network, pypsa.Network]:
+    def limited(self, base_path) -> tuple[pypsa.Network, pypsa.Network]:
         before = build_branch_network()
         after = build_branch_network()
-        apply_cross_border_extension_limits(after, limits_snakemake())
+        apply_cross_border_extension_limits(after, limits_snakemake(base_path))
         return before, after
 
     def test_at_cross_border_lines_on_the_upstream_basis(self, limited):
@@ -168,7 +192,7 @@ class TestCrossBorderExtensionLimits:
 
     @pytest.mark.parametrize(
         "snakemake",
-        [limits_snakemake(None, None), limits_snakemake(enable=False)],
+        [limits_snakemake(lines=None, links=None), limits_snakemake(enable=False)],
         ids=["null", "disabled"],
     )
     def test_no_change(self, snakemake):
@@ -178,27 +202,80 @@ class TestCrossBorderExtensionLimits:
         assert n.lines.compare(reference.lines).empty
         assert n.links.compare(reference.links).empty
 
-    def test_only_lines(self):
+    def test_only_lines(self, base_path):
         n = build_branch_network()
-        apply_cross_border_extension_limits(n, limits_snakemake(links=None))
+        apply_cross_border_extension_limits(n, limits_snakemake(base_path, links=None))
         assert n.lines.s_nom_max["AT-DE"] == 11000.0
         assert n.links.p_nom_max["DC AT-DE"] == 500.0 + UPSTREAM_LINK
 
-    def test_bound_below_minimum_raises(self):
+    def test_bound_below_minimum_raises(self, base_path):
         n = build_branch_network()
+        snakemake = limits_snakemake(base_path, lines=100.0)
         with pytest.raises(ValueError, match="below s_nom_min of AT-DE, DE-AT"):
-            apply_cross_border_extension_limits(n, limits_snakemake(lines=100.0))
+            apply_cross_border_extension_limits(n, snakemake)
 
-    def test_rounding_below_minimum_is_clipped(self):
+    def test_rounding_below_minimum_is_clipped(self, base_path):
         n = build_branch_network()
         # base 1000 + 499.9999 lies 1e-4 MW below s_nom_min (1500)
-        apply_cross_border_extension_limits(n, limits_snakemake(lines=499.9999))
+        snakemake = limits_snakemake(base_path, lines=499.9999)
+        apply_cross_border_extension_limits(n, snakemake)
         assert n.lines.s_nom_max["AT-DE"] == 1500.0
 
-    def test_missing_upstream_limit_raises(self):
+    def test_without_upstream_limit(self, base_path):
         n = build_branch_network()
-        with pytest.raises(ValueError, match="upstream s_nom_max_extension"):
-            apply_cross_border_extension_limits(n, limits_snakemake(upstream_line=None))
+        n.lines["s_nom_max"] = float("inf")
+        snakemake = limits_snakemake(base_path, upstream_line=None)
+        apply_cross_border_extension_limits(n, snakemake)
+        assert n.lines.s_nom_max["AT-DE"] == 11000.0
+
+    def test_absolute_limit_stays(self, base_path):
+        n = build_branch_network()
+        n.lines["s_nom_max"] = 5000.0  # as prepare_network.py with s_nom_max: 5000
+        snakemake = limits_snakemake(base_path, line_cap=5000.0)
+        apply_cross_border_extension_limits(n, snakemake)
+        assert n.lines.s_nom_max["AT-DE"] == 5000.0
+
+    def test_reversed_dc_link_gets_the_base_of_its_original(self, base_path):
+        n = build_branch_network()
+        n.add(
+            "Link", "DC AT-DE-reversed", bus0="DE1", bus1="AT1", carrier="DC",
+            p_nom_max=500.0 + UPSTREAM_LINK, p_nom_extendable=True,
+        )  # fmt: skip
+        apply_cross_border_extension_limits(n, limits_snakemake(base_path))
+        assert n.links.p_nom_max["DC AT-DE-reversed"] == 15500.0
+
+
+class TestCrossBorderLimitsOverHorizons:
+    """Compose steps of a myopic run; every branch is built up to its limit."""
+
+    @pytest.fixture
+    def horizons(self, base_path) -> dict[int, pypsa.Network]:
+        # double the upstream limits, so that the optimum exceeds the upstream bound
+        snakemake = limits_snakemake(base_path, 2 * UPSTREAM_LINE, 2 * UPSTREAM_LINK)
+        networks, previous = {}, None
+        for year in (2030, 2040, 2050):
+            n = build_base_network()
+            n.lines["s_nom_min"], n.links["p_nom_min"] = 1000.0, 500.0
+            cap_transmission_capacity(
+                n,
+                line_max_extension=UPSTREAM_LINE,
+                link_max_extension=UPSTREAM_LINK,
+            )
+            if previous is not None:
+                add_brownfield(n, previous.copy(), year, capacity_threshold=10)
+            apply_cross_border_extension_limits(n, snakemake)
+            n.lines["s_nom_opt"] = n.lines.s_nom_max
+            n.links["p_nom_opt"] = n.links.p_nom_max
+            networks[year], previous = n, n
+        return networks
+
+    def test_line_limit_does_not_compound(self, horizons):
+        limits = [n.lines.s_nom_max["AT-DE"] for n in horizons.values()]
+        assert limits == [41000.0] * 3
+
+    def test_link_limit_does_not_compound(self, horizons):
+        limits = [n.links.p_nom_max["DC AT-DE"] for n in horizons.values()]
+        assert limits == [60500.0] * 3
 
 
 def test_cross_border():
@@ -232,11 +309,11 @@ def test_modify_prenetwork_calls_cross_border_limits(monkeypatch):
     assert len(calls) == 1
 
 
-def test_bound_set_by_another_step_is_kept():
+def test_bound_set_by_another_step_is_kept(base_path):
     """A DC project that cannot be built yet (p_nom_max = 0) keeps its bound."""
     n = build_branch_network()
     n.links.loc["DC AT-DE", ["p_nom_min", "p_nom_max"]] = 0.0
-    apply_cross_border_extension_limits(n, limits_snakemake())
+    apply_cross_border_extension_limits(n, limits_snakemake(base_path))
     assert n.links.p_nom_max["DC AT-DE"] == 0.0
     assert n.lines.s_nom_max["AT-DE"] == 11000.0
 
@@ -323,6 +400,14 @@ class TestFixUnpairedGasPipelines:
         n = build_gas_network(de_candidates_extendable=True)
         fix_unpaired_gas_pipelines(n, gas_snakemake(horizon="2050"))
         assert n.links.p_nom_extendable.all()
+
+    def test_inactive_candidate_does_not_count(self):
+        """As in check_retrofit_pairing: its gas pipeline has no pair."""
+        n = build_gas_network(de_candidates_extendable=True)
+        n.links.loc["H2 pipeline retrofitted DE1 -> DE2-2030", "active"] = False
+        fix_unpaired_gas_pipelines(n, gas_snakemake())
+        assert not n.links.p_nom_extendable["gas pipeline DE1 -> DE2"]
+        check_retrofit_pairing(n)
 
     def test_no_candidates_no_change(self):
         """Before the retrofit start year there are no candidates to pair."""

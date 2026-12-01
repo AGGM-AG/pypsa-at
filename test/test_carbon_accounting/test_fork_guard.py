@@ -48,6 +48,7 @@ HOOKED = (
     "Snakefile",
     "mods/network/common.py",
     "scripts/pypsa-at/additional_functionality.py",
+    "scripts/solve_network.py",
     "evals/views/__init__.py",
     "evals/views/balances.py",
     "evals/constants.py",
@@ -62,6 +63,11 @@ REPLACED = {
     "mods/network/common.py": ("apply_onwind_brownfield(n, snakemake)",),
     "scripts/pypsa-at/additional_functionality.py": (
         "constraint_national_co2_budgets(n, snakemake, investment_year)",
+    ),
+    "scripts/solve_network.py": (
+        "labels = n.model.compute_infeasibilities()",
+        'logger.info(f"Labels:\\n{labels}")',
+        "n.model.print_infeasibilities()",
     ),
     "evals/views/balances.py": (
         "mask_carrier = (",

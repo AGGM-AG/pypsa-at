@@ -20,6 +20,7 @@ from mods.carbon_accounting.design_principles import (
     fix_unpaired_gas_pipelines,
     onwind_brownfield_enabled,
 )
+from mods.carbon_accounting.infeasibility import report_infeasibilities
 from mods.carbon_accounting.network import apply_carbon_accounting
 
 __all__ = [
@@ -31,4 +32,5 @@ __all__ = [
     "fix_unpaired_gas_pipelines",
     "national_budgets",
     "onwind_brownfield_enabled",
+    "report_infeasibilities",
 ]

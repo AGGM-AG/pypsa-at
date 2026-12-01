@@ -91,7 +91,13 @@ SENSITIVITY_DIFFERENCES: dict[str, set[str]] = {
     "DP3S_eu_cap_at_path_no_policy": set(EU_CAP_KEYS),
     "DP3S_eu_cap_at_path_with_policy": set(EU_CAP_KEYS),
 }
-# the reference run of each sensitivity run (one choice apart)
+# There are two kinds of reference:
+# - SENSITIVITY_REFERENCES (here): the run one choice apart. config_check compares the
+#   configs of both, bound_changes the S4 bounds.
+# - Point.reference (below): the run subtracted from ``Point.run`` to get the effect of a
+#   principle. It can be more than one choice apart, e.g. DP3S_h2_price_low differs from
+#   DP3_no_national_policy in the price only, but its P3 effect is measured against
+#   DP3_with_national_policy.
 SENSITIVITY_REFERENCES: dict[str, str] = {
     "DP1S_klien_low": BASE,
     "DP1S_klien_high": BASE,
@@ -117,7 +123,12 @@ DOCUMENTED_CAUSES: dict[tuple[str, str], str] = {
 
 @dataclass(frozen=True)
 class Point:
-    """One effect at a sensitivity point: ``run`` minus ``reference``."""
+    """
+    One effect at a sensitivity point: ``run`` minus ``reference``.
+
+    ``reference`` is the run subtracted to measure the effect, not the run one
+    choice apart (:data:`SENSITIVITY_REFERENCES`).
+    """
 
     family: str
     point: str
@@ -306,6 +317,8 @@ def _cross_border_branches(n: pypsa.Network, country: str) -> pd.DataFrame:
     ]:
         c0 = static.bus0.map(countries)
         c1 = static.bus1.map(countries)
+        # helper copies of the DC links that split the two directions
+        is_reversed = static.get("reversed", pd.Series(False, index=static.index))
         frames.append(
             pd.DataFrame(
                 {
@@ -315,6 +328,7 @@ def _cross_border_branches(n: pypsa.Network, country: str) -> pd.DataFrame:
                     "cross-border": (
                         (c0 != c1) & ((c0 == country) | (c1 == country))
                     ).to_numpy(),
+                    "reversed": is_reversed.eq(True).to_numpy(),
                     "max": static[f"{attr}_max"].to_numpy(),
                     "opt": static[f"{attr}_opt"].to_numpy(),
                 }
@@ -337,10 +351,11 @@ def cross_border_capacity(n: pypsa.Network, country: str) -> pd.Series:
     Returns
     -------
     :
-        ``AC`` and ``DC`` (``s_nom_opt`` / ``p_nom_opt``).
+        ``AC`` and ``DC`` (``s_nom_opt`` / ``p_nom_opt``). Reversed copies of
+        the DC links do not count, they are the same cable.
     """
     branches = _cross_border_branches(n, country)
-    crossing = branches[branches["cross-border"]]
+    crossing = branches[branches["cross-border"] & ~branches["reversed"]]
     capacity = crossing.groupby("component").opt.sum() / GW
     return capacity.rename({"Line": "AC", "Link": "DC"}).reindex(
         ["AC", "DC"], fill_value=0.0
@@ -366,12 +381,26 @@ def bound_changes(n: pypsa.Network, reference: pypsa.Network, country: str) -> C
     Returns
     -------
     :
-        ``fail`` if another branch changed or no cross-border branch did.
+        ``fail`` if another branch changed, a cross-border branch kept its
+        bound, the extendable branches of the two networks differ, or there is
+        no extendable cross-border branch at all.
     """
     run = _cross_border_branches(n, country).set_index(["component", "name"])
     ref = _cross_border_branches(reference, country).set_index(["component", "name"])
-    both = run.join(ref["max"].rename("reference max"), how="inner")
-    both = both[both.extendable]
+    run, ref = run[run.extendable], ref[ref.extendable]
+    only = run.index.symmetric_difference(ref.index)
+    if len(only):
+        return Check(
+            "S4 bounds",
+            "fail",
+            f"{len(only)} extendable branches exist in only one of the networks",
+            pd.concat([run, ref]).loc[only],
+        )
+    if not run["cross-border"].any():
+        return Check(
+            "S4 bounds", "fail", f"no extendable {country} cross-border branch"
+        )
+    both = run.join(ref["max"].rename("reference max"))
     both["changed"] = ~np.isclose(both["max"], both["reference max"])
     changed = both.changed
     wrong = both[changed & ~both["cross-border"]]

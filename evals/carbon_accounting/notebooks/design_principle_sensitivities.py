@@ -417,7 +417,8 @@ def _(effects, family_view, mo, s4_group):
                 "S4",
                 s4_group.value,
                 "P3 effect (run − `DP3_with_national_policy`) at each extension "
-                "limit of the AT cross-border lines and links. *cross-border "
+                "limit of the AT cross-border lines and links. AT has no cross-border "
+                "DC link, so only the AC limits have an effect. *cross-border "
                 "capacity* is the added capacity.",
             ),
         ]

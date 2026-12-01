@@ -47,8 +47,9 @@ leaves them in place. The current hooks:
 | File | Hook |
 |---|---|
 | `Snakefile` | `configfile:` for `config/config.ca.yaml` and `config/plotting.ca.yaml` |
-| `mods/network/common.py` | `apply_carbon_accounting` as the last network change in `modify_prenetwork`; `apply_onwind_brownfield` only when `mods.carbon_accounting.onwind_brownfield.enable` (design-principle run DP1); `apply_cross_border_extension_limits` after `apply_carbon_accounting` (sensitivity S4); `fix_unpaired_gas_pipelines` before `check_retrofit_pairing` (gas grid unfrozen before 2030 in DP3) |
+| `mods/network/common.py` | `apply_carbon_accounting` after all PyPSA-AT network changes in `modify_prenetwork`; `apply_onwind_brownfield` only when `mods.carbon_accounting.onwind_brownfield.enable` (design-principle run DP1); `apply_cross_border_extension_limits` after `apply_carbon_accounting` (sensitivity S4); `fix_unpaired_gas_pipelines` before `check_retrofit_pairing` (gas grid unfrozen before 2030 in DP3) |
 | `scripts/pypsa-at/additional_functionality.py` | CA national budget instead of the AT one when `mods.carbon_accounting.enable`; `constraint_carbon_accounting` |
+| `scripts/solve_network.py` | `report_infeasibilities` instead of the upstream IIS search, which has no time limit and runs twice; a `TimeLimit` in the solver options would also limit the solve |
 | `evals/views/__init__.py` | registers `view_balance_carbon_claims` |
 | `evals/views/balances.py` | scales green kerosene claims with the domestic aviation share in `view_balance_carbon` |
 | `evals/constants.py` | colours of the claim categories |
@@ -92,12 +93,15 @@ PyPSA-AT lines lists them in `REPLACED` there; a new CA-owned path goes to `CA_O
   `test_austrian_electricity_demand_matches_onip`. Investigate any other failure.
 - **Outcomes of the sensitivity runs (`DP*S_*`).** A failure before the solve (retrieve,
   build, compose) is a workflow error: fix it. A solve without an optimal solution may be
-  a valid result: find the cause (Gurobi status, an IIS for infeasibility) and document
-  it in the results notes of
+  a valid result: find the cause (Gurobi status, solver log, conflicting targets and
+  caps) and document it in the results notes of
   `docs-ca/explanations/design-principle-sensitivities-spec.md` and in
   `DOCUMENTED_CAUSES` (`evals/carbon_accounting/sensitivities.py`); a numerical or setup
   problem is a workflow error. Failures after the solve (`validate_pypsa_at`,
   `export_evaluation_pypsa_at`) are allowed: the runs change key parameters on purpose.
+  Finding an IIS is not a main goal: Gurobi gets at most half an hour for it
+  (`IIS_TIME_LIMIT` in `mods/carbon_accounting/infeasibility.py`). Never raise the limit
+  or rerun a search that hit it; document the infeasibility without an IIS instead.
 
 ## Branches and upstream sync
 

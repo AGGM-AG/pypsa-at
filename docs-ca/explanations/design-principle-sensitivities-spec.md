@@ -1,6 +1,7 @@
 # Specification: Design-Principle Sensitivity Runs (Issue #19)
 
-Status: **spec agreed 2026-11-27 (AI-assisted), implemented 2026-11-27 (AI-assisted), runs not solved yet.** Scope: the sensitivity runs
+Status: **spec agreed 2026-11-27 (AI-assisted), implemented 2026-11-27 (AI-assisted), runs solved:**
+9 of the 10 runs for all horizons, `DP1S_klien_low` is infeasible from 2030 on (see *Results notes*). Scope: the sensitivity runs
 and how the existing DP evaluation compares them. Builds on
 [design-principle-effects-spec.md](design-principle-effects-spec.md) (runs) and
 [design-principle-eval-spec.md](design-principle-eval-spec.md) (evaluation).
@@ -128,10 +129,12 @@ mods:
   It returns early if `enable` is false or both limits are `null`. Otherwise it selects the
   extendable AC lines and the extendable `DC` links whose two buses (`n.buses.country`) lie in
   different countries, one of them in `countries`. For these it sets
-  `s_nom_max = basis + s_nom_max_extension` (lines) and `p_nom_max = basis + p_nom_max_extension`
-  (links), on the same basis as `prepare_network.py` (see the implementation check). It raises
+  `s_nom_max = base + s_nom_max_extension` (lines) and `p_nom_max = base + p_nom_max_extension`
+  (links), with the capacity in the base network (`input.network`) as `base`, as in
+  `prepare_network.py` (see the implementation check). The absolute limits `lines.s_nom_max` and
+  `links.p_nom_max` stay on top. It raises
   if a new bound is below `s_nom_min` / `p_nom_min`, so that the run fails instead of becoming
-  infeasible. Branches whose bound another step set below the upstream extension (e.g.
+  infeasible. Branches whose bound another step set below the upstream bound (e.g.
   `p_nom_max = 0` for DC projects that cannot be built yet) keep it.
 - **Hook:** called inside the **existing** fenced block at the end of `modify_prenetwork`
   (`mods/network/common.py`), next to `apply_carbon_accounting`. `apply_carbon_accounting`
@@ -144,11 +147,18 @@ mods:
   solved test network (`results/carbon-accounting-test/DP_base`): `prepare_network.py` sets
   `s_nom_max = s_nom + 20000` **before** the brownfield, which then moves `s_nom` to the previous
   `s_nom_opt`. In compose, `s_nom` therefore is not the basis in later horizons (in 2050 up to
-  1076 MW above it, on 71 lines); `s_nom + extension` would compound the limit per horizon. The
-  function uses `basis = s_nom_max - lines.s_nom_max_extension` (and likewise for links), which
-  equals the base-network `s_nom` in every horizon, and raises if the upstream limit is not set.
+  1076 MW above it, on 71 lines); `s_nom + extension` would compound the limit per horizon.
+  Corrected 2026-12-01: `s_nom_max - lines.s_nom_max_extension`, used first, is not the base
+  capacity either once a line grows by more than the upstream extension (possible with S4
+  double), because the brownfield raises `s_nom_max` to at least the previous optimum. The
+  function now reads the base capacity from the base network. Checked on the composed networks
+  of `DP3S_extension_half` and `DP3S_extension_double`: base + extension equals the bound of all
+  13 AT lines in all horizons (no line grows by more than 20000 MW), so the solved runs stay valid.
   The test network has 13 extendable AT cross-border AC lines and no AT DC link; with S4 half,
   exactly these 13 lines change bounds.
+- **No DC effect for AT:** the solved networks have no AT cross-border DC link either, so the DC
+  limits (15000 / 60000 MW) change nothing. S4 tests the AC limits only; any write-up of the
+  results must say so.
 - **Tests:** `test/test_carbon_accounting/test_mods/test_design_principles.py` on a toy network.
   Only AT cross-border branches change; domestic AT branches and DE–other branches keep their
   bounds; `null` leaves the network unchanged; a bound below the minimum raises.
@@ -220,6 +230,11 @@ sensitivity point next to the base effect:
 | S3, S4 | `DP3S_* − DP3_with_national_policy` next to `DP3_no − DP3_with`; also AT net H2 imports (S3) and the added cross-border capacity (S4) |
 | S5 | AT CO2 against the AT budget, EU `CO2Limit-upper` mu, AT cost |
 
+Two kinds of reference: `SENSITIVITY_REFERENCES` is the run one choice apart and only serves the
+config check and the S4 bound check. `Point.reference` is the run subtracted to measure the
+effect of a principle (table above), e.g. `DP3_with_national_policy` for S3 and S4, whose runs are
+one choice apart from `DP3_no_national_policy`.
+
 Headline metrics (#19): AT CO2 emissions against the national budget, net cross-border flows
 per carrier, AT cost (`country_cost`), and claim shares (technology-based accounting in all
 DP runs). The notebook shows the effects side by side and sets no robustness threshold. The
@@ -234,7 +249,7 @@ unsolved ones are shown as a result of their own.
   | Step | Failure counts as | Handling |
   |---|---|---|
   | **Before the solve** (retrieve, build, compose) | workflow error, **not** a valid outcome | fix it; the acceptance is not met until every run reaches its solve |
-  | **Solve** (infeasible, unbounded, numerical trouble, no optimal solution) | possibly a **valid result** (e.g. S5: the AT path as EU cap may be infeasible) | find out why: Gurobi status, an IIS for infeasibility (`computeIIS`), the binding or conflicting constraints. Document the cause in the results notes of the spec. A numerical or setup problem is then treated as a workflow error and fixed; a real infeasibility stays a result |
+  | **Solve** (infeasible, unbounded, numerical trouble, no optimal solution) | possibly a **valid result** (e.g. S5: the AT path as EU cap may be infeasible) | find out why: Gurobi status, solver log, the binding or conflicting constraints. Finding an IIS is not a main goal; Gurobi gets at most half an hour for it (`IIS_TIME_LIMIT`). Document the cause in the results notes of the spec. A numerical or setup problem is then treated as a workflow error and fixed; a real infeasibility stays a result |
   | **After the solve** (`validate_pypsa_at`, `export_evaluation_pypsa_at`) | allowed | the sensitivities change key parameters on purpose, so they need not pass the PyPSA-AT validation criteria |
 
   Add this rule for the `DP*S_*` runs to the known failures in `CLAUDE.CA.md`. The runs are
@@ -262,8 +277,11 @@ unsolved ones are shown as a result of their own.
 
 Causes of solves without an optimal solution, one line per run and horizon (also in
 `DOCUMENTED_CAUSES`, `evals/carbon_accounting/sensitivities.py`, so that the notebook
-shows them). Empty until the runs are solved.
+shows them). The other nine runs and the reference runs solved for all horizons.
+
+S4: the DC half changes nothing for AT (no AT cross-border DC link), the results are an effect
+of the AC limits only.
 
 | Run | Horizon | Status | Cause |
 |---|---|---|---|
-| `DP1S_klien_low` | 2030 | infeasible (real result) | The EAG 2030 wind target (`limits_volume_min.wind.AT.2030`, 17 TWh) exceeds the maximum AT onwind production under the low KLIEN caps (8.8 GW, at most 14.0 TWh at full availability). Gurobi IIS (IISMethod 1, 2.9 h): 5052 constraints, only `GlobalConstraint-production_limit_lower-wind-AT`, the 35 AT onwind `Generator-ext-p_nom-upper` caps and the onwind dispatch limits. 2040 and 2050 not reached (myopic). The low KLIEN ambition is incompatible with the EAG wind target. |
+| `DP1S_klien_low` | 2030 | infeasible (real result) | The EAG 2030 wind target (`limits_volume_min.wind.AT.2030`, 17 TWh) exceeds the maximum AT onwind production under the low KLIEN caps (8.8 GW, at most 14.0 TWh at full availability). Gurobi IIS (IISMethod 1, 2.9 h, before the limit of half an hour): 5052 constraints, only `GlobalConstraint-production_limit_lower-wind-AT`, the 35 AT onwind `Generator-ext-p_nom-upper` caps and the onwind dispatch limits. 2040 and 2050 not reached (myopic). The low KLIEN ambition is incompatible with the EAG wind target. |

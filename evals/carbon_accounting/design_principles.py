@@ -720,6 +720,11 @@ def potentials(n: pypsa.Network, country: str) -> pd.DataFrame:
         ``available`` (MWh), ``forced`` (every extendable generator has
         ``p_nom_min`` at its ``p_nom_max``) and ``binding`` (capacity at the
         potential and not forced), indexed by ``location`` and ``group``.
+
+    Raises
+    ------
+    ValueError
+        If a potential is infinite.
     """
     groups = {c: g for g, carriers in POTENTIAL_GROUPS.items() for c in carriers}
     gens = n.generators[
@@ -755,12 +760,12 @@ def potentials(n: pypsa.Network, country: str) -> pd.DataFrame:
         forced=("is_forced", "all"),
     )
     out["potential"] = out.headroom + out.existing
+    infinite = out.index[~np.isfinite(out.potential)]
+    if len(infinite):
+        raise ValueError(f"Infinite potential of {infinite.tolist()}.")
     out["forced"] = out.forced & (out.headroom > 0)
     out["binding"] = (
-        (out.potential > 0)
-        & (out.capacity >= TOLERANCE * out.potential)
-        & ~out.forced
-        & np.isfinite(out.potential)
+        (out.potential > 0) & (out.capacity >= TOLERANCE * out.potential) & ~out.forced
     )
     return out[columns]
 
@@ -825,8 +830,7 @@ def mark_potentials(summary: pd.DataFrame, headroom: float = 1.1) -> pd.DataFram
     """
     Fit the axis of a group to its capacities and potentials.
 
-    Only the potentials of :data:`EXTREME_POTENTIALS` (and infinite ones) do not
-    extend the axis; they would flatten everything else and are placed at the
+    Only the potentials of :data:`EXTREME_POTENTIALS` do not extend the axis; they would flatten everything else and are placed at the
     upper axis limit if they exceed it.
 
     Parameters
@@ -849,7 +853,7 @@ def mark_potentials(summary: pd.DataFrame, headroom: float = 1.1) -> pd.DataFram
         s.startswith(EXTREME_POTENTIALS.get(g, ()))
         for s, g in zip(scenarios, groups, strict=True)
     ]
-    shown = summary.potential.where(np.isfinite(summary.potential)).mask(extreme)
+    shown = summary.potential.mask(extreme)
     largest = summary.capacity.combine(shown, np.fmax)
     limit = largest.groupby(level="group").transform("max") * headroom
     return pd.DataFrame(

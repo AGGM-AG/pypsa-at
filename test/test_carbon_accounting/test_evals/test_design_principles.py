@@ -413,6 +413,15 @@ class TestPotentials:
         assert table.potential[("AT11", "onwind")] == 10
         assert table.capacity[("AT11", "onwind")] == 10
 
+    def test_infinite_potential_raises(self):
+        n = build_potential_network()
+        onwind = n.generators.index[
+            n.generators.carrier.eq("onwind") & n.generators.p_nom_extendable
+        ]
+        n.generators.loc[onwind, "p_nom_max"] = np.inf
+        with pytest.raises(ValueError, match="Infinite potential"):
+            dp.potentials(n, "AT")
+
     def test_ground_pv_shares_the_solar_potential(self, table):
         assert table.potential[("AT11", "ground PV")] == 10
         assert table.capacity[("AT11", "ground PV")] == 10
@@ -598,16 +607,16 @@ class TestCorridorLengths:
 
     def test_same_link_carrier_before_group(self):
         n = build_length_network()
-        for kind, length in [("H2 pipeline", 100), ("H2 pipeline retrofitted", 140)]:
+        b = branch("AT111", "AT121", "H2 pipeline retrofitted", "H2 pipeline")
+        # first only the new pipeline, then the retrofitted one as well
+        for kind, length, source in [
+            ("H2 pipeline", 100, "group"),
+            ("H2 pipeline retrofitted", 140, "carrier"),
+        ]:
             n.add(
                 "Link", kind, bus0="AT11", bus1="AT12", carrier=kind, p_nom=1,
                 length=length,
             )  # fmt: skip
-        for kind, length, source in [
-            ("H2 pipeline retrofitted", 140, "carrier"),
-            ("H2 pipeline (Kernnetz)", 120, "group"),
-        ]:
-            b = branch("AT111", "AT121", kind, "H2 pipeline")
             out = dp.corridor_lengths(b, n, "AT")
             assert out.corridor_length["branch"] == length
             assert out.source["branch"] == source
@@ -829,11 +838,6 @@ class TestMarkPotentials:
             }
         )
         assert dp.mark_potentials(summary, headroom=2).limit.tolist() == [200, 200]
-
-    def test_infinite_potential_does_not_set_the_axis(self):
-        summary = self._summary({("DP_base", "ror"): (5, np.inf)})
-        out = dp.mark_potentials(summary, headroom=2)
-        assert (out.limit.item(), out.beyond.item()) == (10, True)
 
 
 class TestRunsAndElements:

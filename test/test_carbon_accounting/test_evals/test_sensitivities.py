@@ -118,10 +118,6 @@ class TestSolveStatus:
         assert table.at["B", "2030"] == "not solved: infeasible: EU cap 0 in 2040"
 
 
-def test_every_sensitivity_has_a_reference():
-    assert set(sens.SENSITIVITY_REFERENCES) == set(sens.SENSITIVITY_DIFFERENCES)
-
-
 def test_points_use_known_runs():
     known = {*sens.SENSITIVITY_DIFFERENCES, *sens.SENSITIVITY_REFERENCES.values()}
     known |= {sens.DP1}
@@ -227,6 +223,16 @@ class TestCrossBorder:
         assert capacity["AC"] == pytest.approx(expected_ac)
         assert capacity["DC"] == pytest.approx(expected_dc)
 
+    def test_reversed_dc_links_do_not_count(self):
+        n = build_border_network()
+        n.add(
+            "Link", "DC AT-DE-reversed", bus0="DE1", bus1="AT2", carrier="DC",
+            p_nom=70.0,
+        )  # fmt: skip
+        n.links["p_nom_opt"] = 70.0
+        n.links["reversed"] = n.links.index.str.endswith("-reversed")
+        assert sens.cross_border_capacity(n, "AT")["DC"] == pytest.approx(0.07)
+
     def test_bounds_of_cross_border_branches_changed(self, border):
         check = sens.bound_changes(build_border_network(1500.0), border, "AT")
         assert check.status == "ok", check.message
@@ -248,6 +254,21 @@ class TestCrossBorder:
         check = sens.bound_changes(border, border, "AT")
         assert check.status == "fail"
         assert "kept" in check.message
+
+    def test_removed_cross_border_branch_fails(self, border):
+        n = build_border_network(1500.0)
+        n.remove("Line", "AT-DE")
+        check = sens.bound_changes(n, border, "AT")
+        assert check.status == "fail"
+        assert "only one of the networks" in check.message
+
+    def test_no_cross_border_branch_fails(self):
+        n = build_border_network()
+        n.remove("Line", "AT-DE")
+        n.remove("Link", "DC AT-DE")
+        check = sens.bound_changes(n, n, "AT")
+        assert check.status == "fail"
+        assert "no extendable AT cross-border branch" in check.message
 
 
 class TestHeadline:

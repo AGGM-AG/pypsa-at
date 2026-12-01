@@ -33,7 +33,7 @@ mods:
     # Extension limits on the cross-border AC lines and DC links of some countries
     # (mods/carbon_accounting/design_principles.py), on the basis of the upstream
     # lines.s_nom_max_extension / links.p_nom_max_extension. null: the upstream limit
-    # stays. Set in the design-principle sensitivity S4, see
+    # stays, so the default (both null) changes nothing although enable is true. Set in the design-principle sensitivity S4, see
     # docs-ca/explanations/design-principle-sensitivities-spec.md
     cross_border_extension_limits:
       enable: true

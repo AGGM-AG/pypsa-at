@@ -200,7 +200,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     raise_potentials_to_minimum(n)
 
     # --- START: Block Maintained by Carbon Accounting ---
-    # last network change, so that every link exists, including brownfield links
+    # CA network changes come last, so that every link exists, including brownfield links
     apply_carbon_accounting(n, snakemake, costs)
     # AT cross-border extension limits of the design-principle sensitivity S4,
     # after the brownfield, the transmission caps and the TYNDP floors

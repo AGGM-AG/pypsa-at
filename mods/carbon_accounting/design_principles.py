@@ -77,33 +77,32 @@ def _limit(
     static: pd.DataFrame,
     index: pd.Index,
     attr: str,
-    upstream: float | None,
+    base: pd.Series,
+    upstream: float,
     extension: float,
+    cap: float,
 ) -> None:
     """
-    Set ``{attr}_max`` of the branches to the upstream basis plus ``extension``.
+    Set ``{attr}_max`` of the branches to the base capacity plus ``extension``.
 
-    ``prepare_network.py`` sets ``{attr}_max = {attr} + upstream`` before the
-    brownfield of a myopic run moves ``s_nom`` to the previous ``s_nom_opt``.
-    The basis is therefore ``{attr}_max - upstream``, the capacity of the base
-    network in every horizon. Branches whose bound lies below ``upstream``
-    got it from another step (e.g. ``p_nom_max = 0`` for DC projects that
-    cannot be built yet) and keep it.
+    The base capacity comes from the base network: in compose, the brownfield
+    has moved ``s_nom`` to the previous ``s_nom_opt`` and raised ``{attr}_max``
+    to at least that value, so neither gives the base capacity in later
+    horizons. Branches whose bound lies below the one ``prepare_network.py``
+    sets (``base + upstream``, at most ``cap``) got it from another step (e.g.
+    ``p_nom_max = 0`` for DC projects that cannot be built yet) and keep it.
     """
-    if upstream is None or not np.isfinite(upstream) or upstream <= 0:
-        raise ValueError(
-            f"Cross-border extension limits need the upstream {attr}_max_extension "
-            f"as basis, but it is {upstream}."
-        )
+    # the reversed copies of the DC links do not exist in the base network
+    base = base.loc[index.str.removesuffix("-reversed")].set_axis(index)
     current = static.loc[index, f"{attr}_max"]
-    kept = current < upstream - BOUND_TOLERANCE
+    kept = current < (base + upstream).clip(upper=cap) - BOUND_TOLERANCE
     if kept.any():
         logger.info(
             f"Kept the {attr}_max of {kept.sum()} branches set below the upstream "
             f"extension: {', '.join(kept.index[kept])}."
         )
     index = index[~kept.to_numpy()]
-    bound = static.loc[index, f"{attr}_max"] - upstream + extension
+    bound = (base[index] + extension).clip(upper=cap)
     minimum = static.loc[index, f"{attr}_min"]
     below = bound < minimum - BOUND_TOLERANCE
     if below.any():
@@ -111,7 +110,18 @@ def _limit(
             f"The {attr}_max_extension of {extension} MW lies below {attr}_min of "
             f"{', '.join(below.index[below])}."
         )
+    # the minimum is the rounded s_nom_opt of the previous horizon and can lie up to
+    # BOUND_TOLERANCE above the bound: keep min <= max, else the model is infeasible
     static.loc[index, f"{attr}_max"] = bound.clip(lower=minimum)
+
+
+def _upstream_limits(config: dict, attr: str) -> tuple[float, float]:
+    """Return the upstream extension limit and absolute limit, ``inf`` if not set."""
+    extension, cap = config[f"{attr}_max_extension"], config[f"{attr}_max"]
+    # prepare_network.py ignores an extension limit that is not positive
+    if extension is None or extension <= 0:
+        extension = np.inf
+    return extension, np.inf if cap is None else cap
 
 
 def apply_cross_border_extension_limits(n: pypsa.Network, snakemake: Snakemake) -> None:
@@ -122,7 +132,7 @@ def apply_cross_border_extension_limits(n: pypsa.Network, snakemake: Snakemake) 
     ``lines.s_nom_max_extension`` and ``links.p_nom_max_extension`` apply to
     every AC line and DC link, these limits only to the extendable branches
     between two countries of which one is in ``countries``. The limits replace
-    the upstream ones on the same basis, see :func:`_limit`.
+    the upstream ones on the same basis, the capacity in the base network.
 
     Parameters
     ----------
@@ -130,13 +140,12 @@ def apply_cross_border_extension_limits(n: pypsa.Network, snakemake: Snakemake) 
         The network, after the brownfield.
     snakemake
         The Snakemake object, for ``mods.carbon_accounting.cross_border_extension_limits``,
-        ``lines`` and ``links``.
+        ``lines`` and ``links`` and the base network (``input.network``).
 
     Raises
     ------
     ValueError
-        If a new bound lies below the minimum capacity of a branch, or the
-        upstream extension limit is not set.
+        If a new bound lies below the minimum capacity of a branch.
     """
     config = snakemake.config
     limits = config["mods"]["carbon_accounting"]["cross_border_extension_limits"]
@@ -145,12 +154,13 @@ def apply_cross_border_extension_limits(n: pypsa.Network, snakemake: Snakemake) 
     if not limits["enable"] or (lines_max is None and links_max is None):
         return
     countries = limits["countries"]
+    base = pypsa.Network(snakemake.input.network)
 
     if lines_max is not None:
         lines = n.lines[n.lines.s_nom_extendable]
         index = lines.index[cross_border(n, lines.bus0, lines.bus1, countries)]
-        upstream = config["lines"]["s_nom_max_extension"]
-        _limit(n.lines, index, "s_nom", upstream, lines_max)
+        upstream, cap = _upstream_limits(config["lines"], "s_nom")
+        _limit(n.lines, index, "s_nom", base.lines.s_nom, upstream, lines_max, cap)
         logger.info(
             f"Limited the extension of {len(index)} cross-border AC lines of "
             f"{', '.join(countries)} to {lines_max} MW."
@@ -158,8 +168,8 @@ def apply_cross_border_extension_limits(n: pypsa.Network, snakemake: Snakemake) 
     if links_max is not None:
         links = n.links[(n.links.carrier == "DC") & n.links.p_nom_extendable]
         index = links.index[cross_border(n, links.bus0, links.bus1, countries)]
-        upstream = config["links"]["p_nom_max_extension"]
-        _limit(n.links, index, "p_nom", upstream, links_max)
+        upstream, cap = _upstream_limits(config["links"], "p_nom")
+        _limit(n.links, index, "p_nom", base.links.p_nom, upstream, links_max, cap)
         logger.info(
             f"Limited the extension of {len(index)} cross-border DC links of "
             f"{', '.join(countries)} to {links_max} MW."
@@ -197,8 +207,11 @@ def fix_unpaired_gas_pipelines(n: pypsa.Network, snakemake: Snakemake) -> None:
     if horizon <= int(mods["threshold_year_for_gas_grid_expansion"]):
         return
     links = n.links
+    # check_retrofit_pairing and the retrofit constraint ignore inactive links
     candidates = links.index[
-        (links.carrier == "H2 pipeline retrofitted") & links.p_nom_extendable
+        (links.carrier == "H2 pipeline retrofitted")
+        & links.p_nom_extendable
+        & links.active
     ]
     # without candidates, the retrofit constraint pairs nothing
     if candidates.empty:
