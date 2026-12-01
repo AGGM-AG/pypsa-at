@@ -131,9 +131,13 @@ ELEMENTS: dict[str, Element] = {
     "energy_supply": Element(
         "C2 Energy supply (P3)",
         default="DP3_no_national_policy",
+        # the whole view, the P3 pair included: from all policies over the two halves
+        # of the P3 change to none, then the EU cap
         sensitivities={
+            "DP3_with_national_policy": "with policy",
             "DP3S_targets_only": "targets removed",
             "DP3S_embedding_only": "embedding removed",
+            "DP3_no_national_policy": "no policy",
             "DP3S_eu_cap_at_path_with_policy": "EU cap at AT path, with policy",
             "DP3S_eu_cap_at_path_no_policy": "EU cap at AT path, no policy",
         },

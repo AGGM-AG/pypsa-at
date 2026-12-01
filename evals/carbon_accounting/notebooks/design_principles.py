@@ -1206,20 +1206,9 @@ def _(
     _element = dp.ELEMENTS["energy_supply"]
     _no = _element.default
     _with = references[_no]
-    _labels = {_with: "with policy", _no: "no policy", **_element.sensitivities}
-    # from all policies over the two halves of the P3 change to none, then the EU cap
-    _runs = [
-        s
-        for s in (
-            _with,
-            "DP3S_targets_only",
-            "DP3S_embedding_only",
-            _no,
-            "DP3S_eu_cap_at_path_with_policy",
-            "DP3S_eu_cap_at_path_no_policy",
-        )
-        if s in files
-    ]
+    # runs, labels and display order of the view come from ``ELEMENTS``
+    _labels = _element.sensitivities
+    _runs = [s for s in _labels if s in files]
     _names = {s: f"{_labels[s]} ({s})" for s in _runs}
     _checked = list(dict.fromkeys([reference, *_runs]))
     _checks = dp.checks(

@@ -873,14 +873,22 @@ class TestRunsAndElements:
             "DP3_with_national_policy",
         ]
         assert list(dp.ELEMENTS["energy_supply"].sensitivities) == [
+            "DP3_with_national_policy",
             "DP3S_targets_only",
             "DP3S_embedding_only",
+            "DP3_no_national_policy",
             "DP3S_eu_cap_at_path_with_policy",
             "DP3S_eu_cap_at_path_no_policy",
         ]
         decided = {"potentials", "energy_supply"}
         others = {k: e for k, e in dp.ELEMENTS.items() if k not in decided}
         assert not any(e.sensitivities for e in others.values())
+
+    def test_energy_supply_view_contains_the_p3_pair(self):
+        """The C2 view takes its deltas against the reference of its default run."""
+        element = dp.ELEMENTS["energy_supply"]
+        pair = {element.default, dp.DP_REFERENCES[element.default]}
+        assert pair <= set(element.sensitivities)
 
     def test_common_horizons(self):
         networks = {"a": {"2030": 1, "2040": 2}, "b": {"2030": 3}}
