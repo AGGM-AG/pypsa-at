@@ -14,6 +14,7 @@ import pypsa
 import pytest
 
 from evals.carbon_accounting import design_principles as dp
+from evals.carbon_accounting.sensitivities import SENSITIVITY_DIFFERENCES
 from mods.constraints.eag import constraint_net_zero_electricity
 from mods.constraints.production import constraint_production_targets
 
@@ -412,6 +413,15 @@ class TestPotentials:
         assert table.potential[("AT11", "onwind")] == 10
         assert table.capacity[("AT11", "onwind")] == 10
 
+    def test_infinite_potential_raises(self):
+        n = build_potential_network()
+        onwind = n.generators.index[
+            n.generators.carrier.eq("onwind") & n.generators.p_nom_extendable
+        ]
+        n.generators.loc[onwind, "p_nom_max"] = np.inf
+        with pytest.raises(ValueError, match="Infinite potential"):
+            dp.potentials(n, "AT")
+
     def test_ground_pv_shares_the_solar_potential(self, table):
         assert table.potential[("AT11", "ground PV")] == 10
         assert table.capacity[("AT11", "ground PV")] == 10
@@ -538,6 +548,120 @@ class TestTransmission:
         table = dp.transmission(n, "AT")
         assert table.energy[("AC", "all")] == pytest.approx((10 + 18) * 3 / dp.TWH)
         assert table.energy[("DC", "all")] == pytest.approx(2 * 3 / dp.TWH)
+
+
+def build_length_network() -> pypsa.Network:
+    """AT10-like network: one node per NUTS 2 region and East Tyrol (AT333)."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2030-01-01", periods=2, freq="h"))
+    n.snapshot_weightings.loc[:, :] = 3.0
+    for node, x in [("AT11", 10.0), ("AT12", 11.0), ("AT33", 12.0), ("AT333", 13.0)]:
+        n.add("Bus", node, carrier="AC", location=node, x=x, y=47.0)
+    n.add("Line", "a", bus0="AT12", bus1="AT11", s_nom=10, length=120)
+    n.add("Line", "b", bus0="AT12", bus1="AT33", s_nom=10, length=70)
+    n.add("Line", "c", bus0="AT333", bus1="AT12", s_nom=10, length=190)
+    n.lines["s_nom_opt"] = 10.0
+    n.lines_t.p0 = pd.DataFrame(1.0, index=n.snapshots, columns=n.lines.index)
+    return n
+
+
+def branch(start: str, end: str, kind: str = "AC", carrier: str = "AC"):
+    return pd.DataFrame(
+        {"carrier": [carrier], "kind": [kind], "from": [start], "to": [end]},
+        index=["branch"],
+    )
+
+
+class TestReversedLinks:
+    def test_reversed_link_has_the_length_of_its_original(self):
+        n = build_transmission_network()
+        for name, length in [("pipe", 20.0), ("pipe-reversed", 0.0)]:
+            n.add(
+                "Link", name, bus0="AT111", bus1="AT121", carrier="gas pipeline",
+                p_nom=10, length=length,
+            )  # fmt: skip
+        n.links["p_nom_opt"] = 10.0
+        n.links["length_original"] = 20.0
+        n.links_t.p0 = pd.DataFrame(
+            {"pipe": [1.0, 0.0], "pipe-reversed": [0.0, 1.0]}, index=n.snapshots
+        )
+        table = dp.transmission(n, "AT")
+        work = table["transport work"][("gas pipeline", "all")]
+        assert work == pytest.approx(2 * 3 * 20 / dp.TWH)
+
+
+class TestCorridorLengths:
+    @pytest.mark.parametrize(
+        "start, end, length",
+        [
+            ("AT111", "AT122", 120),
+            ("AT122", "AT111", 120),
+            ("AT121", "AT331", 70),
+            ("AT121", "AT333", 190),
+        ],
+    )
+    def test_length_of_the_corridor(self, start, end, length):
+        out = dp.corridor_lengths(branch(start, end), build_length_network(), "AT")
+        assert out.corridor_length["branch"] == length
+        assert out.source["branch"] == "carrier"
+
+    def test_same_link_carrier_before_group(self):
+        n = build_length_network()
+        b = branch("AT111", "AT121", "H2 pipeline retrofitted", "H2 pipeline")
+        # first only the new pipeline, then the retrofitted one as well
+        for kind, length, source in [
+            ("H2 pipeline", 100, "group"),
+            ("H2 pipeline retrofitted", 140, "carrier"),
+        ]:
+            n.add(
+                "Link", kind, bus0="AT11", bus1="AT12", carrier=kind, p_nom=1,
+                length=length,
+            )  # fmt: skip
+            out = dp.corridor_lengths(b, n, "AT")
+            assert out.corridor_length["branch"] == length
+            assert out.source["branch"] == source
+
+    def test_missing_corridor_gets_the_distance(self):
+        out = dp.corridor_lengths(
+            branch("AT111", "AT331"), build_length_network(), "AT"
+        )
+        # 2 degrees of longitude at 47 °N are 151.7 km
+        expected = dp.LENGTH_FACTOR * 151.7
+        assert out.corridor_length["branch"] == pytest.approx(expected, rel=1e-2)
+        assert out.source["branch"] == "distance"
+
+    @pytest.mark.parametrize("end", ["AT112", "AT211"])
+    def test_unresolved_branch_raises(self, end):
+        with pytest.raises(ValueError):
+            dp.corridor_lengths(branch("AT111", end), build_length_network(), "AT")
+
+
+class TestCrossRegionFlows:
+    @pytest.fixture
+    def networks(self):
+        return {
+            "fine": {"2030": build_transmission_network()},
+            "coarse": {"2030": build_length_network()},
+        }
+
+    def test_fine_run_is_weighted_with_the_coarse_length(self, networks):
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "fine")
+        row = dp.cross_region_transmission(flows).loc[("fine", "2030", "AC")]
+        assert row["transport work"] == pytest.approx(18 * 3 * 120 / dp.TWH)
+        assert row["own work"] == pytest.approx(18 * 3 * 50 / dp.TWH)
+        assert row["energy on estimated lengths"] == 0
+
+    def test_length_run_keeps_its_own_work(self, networks):
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "coarse")
+        assert flows["transport work"].to_numpy() == pytest.approx(
+            flows["own work"].to_numpy()
+        )
+
+    def test_energy_on_estimated_lengths(self, networks):
+        networks["coarse"]["2030"].remove("Line", "a")
+        flows = dp.cross_region_flows(networks, "AT", "coarse", "fine")
+        row = dp.cross_region_transmission(flows).loc[("fine", "2030", "AC")]
+        assert row["energy on estimated lengths"] == pytest.approx(18 * 3 / dp.TWH)
 
 
 # --- (C) policy elements -------------------------------------------------------
@@ -679,3 +803,137 @@ def test_policy_attainment_units():
     assert out.loc["CO2 budget", ["value", "unit"]].tolist() == [2.0, "Mt CO2"]
     assert out.loc["EAG wind", ["value", "slack", "unit"]].tolist() == [30, 10, "TWh"]
     assert out.loc["Electrolysis", ["value", "unit"]].tolist() == [1.0, "GW"]
+
+
+class TestMarkPotentials:
+    @staticmethod
+    def _summary(rows):
+        index = pd.MultiIndex.from_tuples(
+            [(s, "2030", g) for s, g in rows], names=["scenario", "horizon", "group"]
+        )
+        columns = ["capacity", "potential"]
+        return pd.DataFrame(rows.values(), index=index, columns=columns, dtype=float)
+
+    def test_only_the_technical_ground_pv_potential_lies_beyond_the_axis(self):
+        summary = self._summary(
+            {
+                ("DP_base", "ground PV"): (5, 9),
+                ("DP1_no_national_data", "ground PV"): (10, 190),
+                ("DP3_with_national_policy", "ground PV"): (100, 700),
+                # far above the capacities, but not extreme
+                ("DP1_no_national_data", "onwind"): (10, 65),
+                ("DP3_with_national_policy", "onwind"): (20, 470),
+            }
+        )
+        out = dp.mark_potentials(summary, headroom=2)
+        assert out.limit.tolist() == [380, 380, 380, 940, 940]
+        assert out.marker.tolist() == [9, 190, 380, 65, 470]
+        assert out.beyond.tolist() == [False, False, True, False, False]
+
+    def test_extreme_capacity_stays_on_the_axis(self):
+        summary = self._summary(
+            {
+                ("DP_base", "ground PV"): (5, 9),
+                ("DP3_with_national_policy", "ground PV"): (100, 700),
+            }
+        )
+        assert dp.mark_potentials(summary, headroom=2).limit.tolist() == [200, 200]
+
+
+class TestRunsAndElements:
+    def test_split_runs_orders_the_standard_runs(self):
+        runs = ["DP1S_klien_low", "DP3_no_national_policy", "DP_base"]
+        standard, on_demand = dp.split_runs(runs)
+        assert standard == ["DP_base", "DP3_no_national_policy"]
+        assert on_demand == ["DP1S_klien_low"]
+
+    def test_sensitivities_are_not_standard(self):
+        assert dp.split_runs(SENSITIVITY_DIFFERENCES)[0] == []
+
+    def test_defaults_and_valid_runs_are_known(self):
+        known = {*dp.STANDARD_RUNS, *SENSITIVITY_DIFFERENCES}
+        for element in dp.ELEMENTS.values():
+            assert element.default is None or element.default in dp.STANDARD_RUNS
+            assert set(element.valid or ()) <= known
+
+    def test_undecided_element_accepts_every_run(self, monkeypatch):
+        monkeypatch.setattr(dp, "ELEMENTS", {"x": dp.Element("X")})
+        assert dp.element_runs("x", ["a", "b"]) == ["a", "b"]
+
+    def test_decided_element_accepts_only_its_runs(self, monkeypatch):
+        monkeypatch.setattr(dp, "ELEMENTS", {"x": dp.Element("X", valid=("b",))})
+        assert dp.element_runs("x", ["a", "b"]) == ["b"]
+        assert dp.validity_table(["a", "b"])["X"].tolist() == ["no", "yes"]
+
+    def test_sensitivities_are_known_runs(self):
+        known = {*dp.STANDARD_RUNS, *SENSITIVITY_DIFFERENCES}
+        for element in dp.ELEMENTS.values():
+            assert set(element.sensitivities) <= known
+
+    def test_sensitivities_per_element(self):
+        assert list(dp.ELEMENTS["potentials"].sensitivities) == [
+            "DP1S_klien_low",
+            "DP1S_klien_high",
+            "DP3_with_national_policy",
+        ]
+        assert list(dp.ELEMENTS["energy_supply"].sensitivities) == [
+            "DP3_with_national_policy",
+            "DP3S_targets_only",
+            "DP3S_embedding_only",
+            "DP3_no_national_policy",
+            "DP3S_eu_cap_at_path_with_policy",
+            "DP3S_eu_cap_at_path_no_policy",
+        ]
+        decided = {"potentials", "energy_supply"}
+        others = {k: e for k, e in dp.ELEMENTS.items() if k not in decided}
+        assert not any(e.sensitivities for e in others.values())
+
+    def test_energy_supply_view_contains_the_p3_pair(self):
+        """The C2 view takes its deltas against the reference of its default run."""
+        element = dp.ELEMENTS["energy_supply"]
+        pair = {element.default, dp.DP_REFERENCES[element.default]}
+        assert pair <= set(element.sensitivities)
+
+    def test_common_horizons(self):
+        networks = {"a": {"2030": 1, "2040": 2}, "b": {"2030": 3}}
+        assert dp.common_horizons(networks) == {"a": {"2030": 1}, "b": {"2030": 3}}
+
+    @pytest.mark.parametrize(
+        ("run", "status"),
+        [("DP1_no_national_data", "fail"), ("DP1S_klien_low", "warn")],
+    )
+    def test_missing_horizon_blocks_only_standard_runs(self, monkeypatch, run, status):
+        monkeypatch.setattr(dp, "read_meta", lambda path: {})
+        n = build_policy_network()
+        n.meta = _meta()
+        files = {"DP_base": {"2030": "f", "2040": "f"}, run: {"2030": "f"}}
+        networks = {s: dict.fromkeys(h, n) for s, h in files.items()}
+        solved = dp.checks(files, networks, "DP_base", "AT")[0]
+        assert (solved.name, solved.status) == ("Solved", status)
+
+
+@pytest.mark.parametrize(
+    ("name", "sense", "constant", "status"),
+    [
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", 0.0, "ok"),
+        # target 0 minus existing capacity
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", -1600.0, "ok"),
+        ("capacity_minimum-AT-Link-H2-Electrolysis", ">=", 1000.0, "fail"),
+        ("production_limit_lower-wind-AT", ">=", 17e6, "fail"),
+        # a CO2 budget is no void limit, whatever its constant
+        ("co2_limit-AT", "<=", 0.0, "fail"),
+        ("co2_limit-AT", "<=", -1e6, "fail"),
+    ],
+)
+def test_p3_check_flags_effective_limits_only(
+    monkeypatch, name, sense, constant, status
+):
+    monkeypatch.setattr(dp, "read_meta", lambda path: {})
+    n = build_policy_network()
+    n.meta = _meta()
+    n.add("GlobalConstraint", name, sense=sense, constant=constant)
+    run = "DP3_no_national_policy"
+    files = {s: {"2030": "f"} for s in ("DP3_with_national_policy", run)}
+    networks = {s: {"2030": n} for s in files}
+    check = dp.checks(files, networks, "DP3_with_national_policy", "AT")[-1]
+    assert (check.name, check.status) == ("P3 constraints", status)

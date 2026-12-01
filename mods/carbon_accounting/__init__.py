@@ -15,14 +15,22 @@ from mods.carbon_accounting.budget import (
     national_budgets,
 )
 from mods.carbon_accounting.constraints import constraint_carbon_accounting
-from mods.carbon_accounting.design_principles import onwind_brownfield_enabled
+from mods.carbon_accounting.design_principles import (
+    apply_cross_border_extension_limits,
+    fix_unpaired_gas_pipelines,
+    onwind_brownfield_enabled,
+)
+from mods.carbon_accounting.infeasibility import report_infeasibilities
 from mods.carbon_accounting.network import apply_carbon_accounting
 
 __all__ = [
     "apply_carbon_accounting",
+    "apply_cross_border_extension_limits",
     "carbon_accounting_enabled",
     "constraint_carbon_accounting",
     "constraint_national_co2_budgets_ca",
+    "fix_unpaired_gas_pipelines",
     "national_budgets",
     "onwind_brownfield_enabled",
+    "report_infeasibilities",
 ]

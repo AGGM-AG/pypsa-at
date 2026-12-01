@@ -28,6 +28,41 @@ Same pattern as [carbon-accounting-eval-spec.md](carbon-accounting-eval-spec.md)
 - Functions take `scenario -> horizon -> network` and return frames with a `scenario` level.
   Every Δ is measured against the reference (`DP_base`).
 
+## Runs and elements
+
+Restructured 2026-11-30 (AI-assisted).
+
+- **Standard runs** (`STANDARD_RUNS`): `DP_base` and the DP runs of `DP_DIFFERENCES`. They are
+  selected by default; unsolved ones are listed as a warning.
+- **On-demand runs:** every other run in the result root (the sensitivities `DP*S_*`). None is
+  selected by default; a selected run joins the elements that accept it. Its config diff is
+  checked against `SENSITIVITY_REFERENCES`, and a missing horizon only warns. Elements that
+  compare two runs use their common horizons.
+- **Elements** (`ELEMENTS`): one entry per evaluation element (4, 5, A, B i, B ii, C1, C2, C3) with
+  its default run and its valid runs. `valid=None` means **not decided yet**: the element
+  accepts every selected run. The setup shows the resulting run × element table.
+- **Sensitivity view of an element** (`Element.sensitivities`): decided per element, each has
+  its own runs. A and C2 have one so far. A: `DP1S_klien_low`, `DP1S_klien_high` and
+  `DP3_with_national_policy` (the KLIEN technical potentials: `DP_base` with
+  `use_technical_potentials` as the only differing key, potentials equal to the KLIEN data).
+  A checkbox below A (default: off) adds a view with these runs; the standard view of A
+  stays as is and the runs join no other element. They are loaded and checked by the view.
+  One panel per carrier group with its own axis, which includes all capacities and potentials.
+  Only the KLIEN technical potential of ground PV (`EXTREME_POTENTIALS`) lies beyond the axis
+  and is drawn as ▲ at the limit. Missing horizons stay empty and their cause is listed
+  (`DOCUMENTED_CAUSES`).
+- **Sensitivity view of C2** (2026-11-30, AI-assisted): a checkbox below C2 (default: off) adds a
+  view with the P3 pair and `DP3S_targets_only`, `DP3S_embedding_only`,
+  `DP3S_eu_cap_at_path_with_policy` and `DP3S_eu_cap_at_path_no_policy`, independent of the run
+  selected in C. One panel per energy carrier, produced and net import stacked per run as in C2;
+  the standard plot stays as is. `Δ` in the table is the run minus `DP3_with_national_policy`.
+
+> [!NOTE]
+> Open: the valid runs of all elements (`valid`) are still undecided. The same holds for the
+> reference of a sensitivity run in C: it is the run one choice apart
+> (`SENSITIVITY_REFERENCES`), e.g. `DP3_no_national_policy` for S3 and S4, so C does not show
+> the P3 effect at that point (the sensitivity notebook does).
+
 ## Notebook flow
 
 Numbered steps with status badges (✓ / ⚠ / ✗) as in the CA notebook; a ✗ calls `mo.stop`.
@@ -35,11 +70,11 @@ The notebook answers one question per principle, in order.
 
 | Step | Content |
 |---|---|
-| 0 Setup | Result root (default `results/design-principles`, test runs selectable), scenarios (default: all), reference (default `DP_base`), country (default `AT`). Table scenario × horizon of the networks found. |
+| 0 Setup | Result root (default `results/design-principles`, test runs selectable), standard runs (default: all solved), sensitivity runs (default: none), reference (default `DP_base`), country (default `AT`). Table scenario × horizon of the networks found. |
 | 1 Checks | See *Checks*. |
 | A Data (P1) | `DP1` vs `DP_base`: wind and solar potentials and production in AT; does the potential make a difference, is the cap binding? |
 | B Resolution (P2) | `DP2` vs `DP_base`: capacities per NUTS 2 region (AT35 summed to NUTS 2). |
-| B ii Transmission (P2) | Total (gross, not net) transmission inside AT. |
+| B ii Transmission (P2) | Gross (not net) transmission inside AT: total, and between NUTS 2 regions on harmonised lengths. |
 | C Policy (P3) | `DP3_no_national_policy` vs `DP3_with_national_policy` (both on KLIEN technical potentials): are the policy goals binding, what changes without them, which other constraints bind the same elements then? |
 | 4 Binding constraints | Duals of all global constraints and binding potential caps (general overview). |
 | 5 Cost in AT | `country_cost` per scenario and horizon, split by component group, Δ vs reference. |
@@ -48,10 +83,10 @@ The notebook answers one question per principle, in order.
 
 | Check | Rule |
 |---|---|
-| Solved | as in the CA notebook: every horizon has a `solved_<horizon>.nc` (`find_scenarios`); ✗ if horizons differ between scenarios. No solver status check (production runs use Gurobi). |
+| Solved | as in the CA notebook: every horizon has a `solved_<horizon>.nc` (`find_scenarios`); ✗ if the horizons of a standard run differ from the reference, ⚠ for an on-demand run. No solver status check (production runs use Gurobi). |
 | Spatial | 35 AT AC buses, 10 in `DP2_at10`. |
 | Config diff | flattened `n.meta` vs the reference; the differing keys must equal the expected keys of the run table in the runs spec (`run`, `wildcards`, `description` ignored). |
-| P3 constraints | `DP3`: no `co2_limit-AT`, `net-zero-electricity-production-AT`, `green-gas-production-AT`, `green-h2-production-AT`; EAG and electrolysis limits with constant 0. |
+| P3 constraints | `DP3`: no `co2_limit-AT`, `net-zero-electricity-production-AT`, `green-gas-production-AT`, `green-h2-production-AT`; EAG and electrolysis limits with constant ≤ 0 (the constant is the target minus the existing capacity, so a target of 0 turns negative in later horizons). |
 
 The expected keys per run sit in one mapping in the module, so new DP runs need one entry.
 
@@ -101,8 +136,22 @@ Answer: Δ capacity and Δ production `DP1 − DP_base`; binding buses in each r
     network shows more TWh for the same transport (AT35 has 47 intra-AT AC lines, AT10 15).
   - **Transport work** `TWh·km = Σ_branches length · Σ_t |p0| · w_t` (main metric): does not
     depend on how a route is split into branches.
-- Two views: (i) all intra-AT branches, (ii) only branches crossing NUTS 2 borders (the
-  branches AT10 also has).
+- Length of a branch: `length`; the `-reversed` half of a bidirectional link has `length = 0`,
+  there `length_original` is used.
+- Two plots (decided 2026-11-30, AI-assisted):
+  1. **Transmission total:** all intra-AT branches with the length of the run itself (NUTS 3
+     distances in `DP_base`).
+     A striped bar adds the transmission between NUTS 2 regions from plot 2 for runs with finer
+     resolution (`DP_base`). It uses other lengths, so it is not a part of the total.
+  2. **Transmission between NUTS 2 regions:** only branches crossing NUTS 2 borders, with the
+     length of the corridor in `DP2_at10` (`LENGTH_RUN`) in **every** run. Own lengths do not
+     compare: a border is crossed by short branches in AT35 (AT12–AT22: 50 km AC) and long
+     ones in AT10 (124 km).
+- Corridor in plot 2: the pair of `DP2_at10` nodes containing the ends of the branch, so East
+  Tyrol (AT333, a node of its own in AT10) is separate from AT33. Length of the same link
+  carrier (new and retrofitted pipelines differ), else of the carrier group, else the centroid
+  distance × 1.25 (`LENGTH_FACTOR`, the rule of the gas network). Only gas needs the last case
+  (AT21–AT32 and AT22–AT32); the table shows the energy on such corridors.
 - Also: added capacity (`s_nom_opt − s_nom`, `p_nom_opt − p_nom`; negative for gas pipelines
   retrofitted to H2), capacity-weighted mean loading, share of time at the limit
   (`|p0| ≥ 0.99 · s_max_pu · s_nom_opt`). Loading and time at the limit need hourly
@@ -149,8 +198,6 @@ Answer: Δ capacity and Δ production `DP1 − DP_base`; binding buses in each r
 - C4: exact LHS of the AT policy constraints. Options: re-evaluate the expressions of
   `mods/constraints/{production,eag}.py` on the solved network, or store the LHS value in the
   network (`GlobalConstraint` column) when solving (AT-owned code, needs a hook).
-
-- B ii: gas pipeline lengths differ between AT35 and AT10 (TWh·km ratio ≈ 2–4 vs ≈ 1.2–1.7 for AC). Check the gas network clustering before interpreting.
 
 - A, 2025: without KLIEN data the base year is unconstrained above the trajectory floor
   (`DP1` builds 21 GW ground PV in 2025). Show 2025 separately or exclude it?
