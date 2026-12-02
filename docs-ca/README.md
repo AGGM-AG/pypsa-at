@@ -26,6 +26,8 @@ workflow, the other model modifications and evaluations) is in the
 - [Design-Principle Runs](explanations/design-principle-effects-spec.md) and
   [Design-Principle Evaluation](explanations/design-principle-eval-spec.md), and
   [Design-Principle Sensitivities](explanations/design-principle-sensitivities-spec.md)
+- [Slurm Resources](how-to-guides/slurm-resources.md): memory and run time requests on
+  VSC-5, and the benchmarks of finished workflows
 
 The pages are plain Markdown and are not rendered into a docs site; the API is
 documented in the docstrings of `mods/carbon_accounting/` and `evals/carbon_accounting/`.

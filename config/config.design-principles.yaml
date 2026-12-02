@@ -28,6 +28,12 @@ run:
     file: config/scenarios.design-principles.yaml
 
 solving:
+  # Slurm request of solve_network_at. No DP benchmark yet; comparable 6h runs of
+  # pypsa-industry-sensitivities peaked at 102 GB / 1.7 h (biomass) and
+  # 137.5 GB / 4.8 h (wind) per horizon; an infeasible solve adds at most 30 min
+  # IIS search (IIS_TIME_LIMIT). See docs-ca/how-to-guides/slurm-resources.md.
+  mem_mb: 160000
+  runtime: 8h
   solver:
     name: gurobi
     options: gurobi-default
