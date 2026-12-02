@@ -8,11 +8,8 @@ iteratively optimize while updating line reactances.
 This script is used for optimizing the electrical network as well as the
 sector coupled network.
 
-Description
------------
-
 Total annual system costs are minimised with PyPSA. The full formulation of the
-linear optimal power flow (plus investment planning
+linear optimal power flow (plus investment planning)
 is provided in the
 [documentation of PyPSA](https://docs.pypsa.org/latest/user-guide/network-optimization/).
 
@@ -23,7 +20,6 @@ Additionally, some extra constraints specified in [solve_network][] are added.
 import importlib
 import logging
 import os
-import pathlib
 import re
 import sys
 from functools import partial
@@ -36,13 +32,14 @@ import pypsa
 import xarray as xr
 import yaml
 from linopy.constants import SolverStatus, TerminationCondition
-from linopy.remote.oetc import OetcCredentials, OetcHandler, OetcSettings
 from pypsa.descriptors import get_activity_mask
 
+# --- START: Block Maintained by PyPSA-AT ---
 from mods.utils import attach_resources_to_network_meta
+
+# --- END: Block Maintained by PyPSA-AT ---
 from scripts._benchmark import memory_logger
 from scripts._helpers import (
-    PYPSA_V1,
     configure_logging,
     get,
     set_scenario_config,
@@ -50,11 +47,7 @@ from scripts._helpers import (
 
 logger = logging.getLogger(__name__)
 
-# Allow for PyPSA versions <0.35
-if PYPSA_V1:
-    pypsa.network.power_flow.logger.setLevel(logging.WARNING)
-else:
-    pypsa.pf.logger.setLevel(logging.WARNING)
+pypsa.network.power_flow.logger.setLevel(logging.WARNING)
 
 
 class ObjectiveValueError(Exception):
@@ -78,7 +71,7 @@ def add_land_use_constraint(n: pypsa.Network) -> None:
     """
     logger.info("Add land-use constraint for perfect foresight")
 
-    def check_p_min_p_max(p_nom_max):
+    def check_p_min_p_max(p_nom_max: pd.Series) -> None:
         p_nom_min = n.generators[ext_i].groupby(grouper).sum().p_nom_min
         p_nom_min = p_nom_min.reindex(p_nom_max.index)
         check = (
@@ -132,8 +125,6 @@ def add_solar_potential_constraints(n: pypsa.Network, config: dict) -> None:
         "solar-hsat": config["renewable"]["solar"]["capacity_per_sqkm"]
         / config["renewable"]["solar-hsat"]["capacity_per_sqkm"],
     }
-    rename = {} if PYPSA_V1 else {"Generator-ext": "Generator"}
-
     solar_carriers = ["solar", "solar-hsat"]
     solar = n.generators[
         n.generators.carrier.isin(solar_carriers) & n.generators.p_nom_extendable
@@ -166,7 +157,7 @@ def add_solar_potential_constraints(n: pypsa.Network, config: dict) -> None:
     ).clip(lower=0)
 
     lhs = (
-        (n.model["Generator-p_nom"].rename(rename).loc[solar] * land_use.squeeze())
+        (n.model["Generator-p_nom"].loc[solar] * land_use.squeeze())
         .groupby(ggrouper)
         .sum()
     )
@@ -306,14 +297,14 @@ def add_max_growth(n: pypsa.Network, opts: dict) -> None:
 
     # take maximum yearly difference between investment periods since historic growth is per year
     factor = n.investment_period_weightings.years.max() * opts["factor"]
-    for carrier in opts["max_growth"].keys():
+    for carrier in opts["max_growth"]:
         max_per_period = opts["max_growth"][carrier] * factor
         logger.info(
             f"set maximum growth rate per investment period of {carrier} to {max_per_period} GW."
         )
         n.carriers.loc[carrier, "max_growth"] = max_per_period * 1e3
 
-    for carrier in opts["max_relative_growth"].keys():
+    for carrier in opts["max_relative_growth"]:
         max_r_per_period = opts["max_relative_growth"][carrier]
         logger.info(
             f"set maximum relative growth per investment period of {carrier} to {max_r_per_period}."
@@ -369,12 +360,8 @@ def add_retrofit_gas_boiler_constraint(
     dispatch = n.model["Link-p"]
     active = get_activity_mask(n, c, snapshots, gas_i)
     rhs = rhs[active]
-    if PYPSA_V1:
-        p_gas = dispatch.sel(name=gas_i)
-        p_h2 = dispatch.sel(name=h2_i)
-    else:
-        p_gas = dispatch.sel(Link=gas_i)
-        p_h2 = dispatch.sel(Link=h2_i)
+    p_gas = dispatch.sel(name=gas_i)
+    p_h2 = dispatch.sel(name=h2_i)
 
     lhs = p_gas + p_h2
 
@@ -410,7 +397,9 @@ def enforce_autarky(n: pypsa.Network, only_crossborder: bool = False) -> None:
     n.remove("Link", links_rm)
 
 
-def add_load_balance_components(n, config, sign=1):
+def add_load_balance_components(
+    n: pypsa.Network, config: dict, sign: float = 1
+) -> None:
     """
     Add load shedding or load sinks to the network with carrier 'load'.
 
@@ -618,9 +607,6 @@ def add_CCL_constraints(
 
     gens = n.generators.query("p_nom_extendable")
 
-    if not PYPSA_V1:
-        gens = gens.rename_axis(index="Generator-ext")
-
     if config["solving"]["agg_p_nom_limits"]["agg_offwind"]:
         rename_offwind = {
             "offwind-ac": "offwind-all",
@@ -691,7 +677,7 @@ def add_CCL_constraints(
         )
 
 
-def add_EQ_constraints(n, o, scaling=1e-1):
+def add_EQ_constraints(n: pypsa.Network, o: str, scaling: float = 1e-1) -> None:
     """
     Add equity constraints to the network.
 
@@ -726,12 +712,13 @@ def add_EQ_constraints(n, o, scaling=1e-1):
         lgrouper = n.loads.bus
         sgrouper = n.storage_units.bus
     load = (
-        n.snapshot_weightings.generators
-        @ n.loads_t.p_set.groupby(lgrouper, axis=1).sum()
+        n.snapshot_weightings.generators @ n.loads_t.p_set.T.groupby(lgrouper).sum().T
     )
+    eff = n.storage_units.efficiency_dispatch
+    inflow = n.storage_units_t.inflow
     inflow = (
         n.snapshot_weightings.stores
-        @ n.storage_units_t.inflow.groupby(sgrouper, axis=1).sum()
+        @ (inflow * eff[inflow.columns]).T.groupby(sgrouper).sum().T
     )
     inflow = inflow.reindex(load.index).fillna(0.0)
     rhs = scaling * (level * load - inflow)
@@ -746,7 +733,7 @@ def add_EQ_constraints(n, o, scaling=1e-1):
     if not n.storage_units_t.inflow.empty:
         spillage = n.model["StorageUnit-spill"]
         lhs_spill = (
-            (spillage * (-n.snapshot_weightings.stores * scaling))
+            (spillage * (-n.snapshot_weightings.stores * scaling) * eff.to_xarray())
             .groupby(sgrouper.to_xarray())
             .sum()
             .sum("snapshot")
@@ -772,15 +759,13 @@ def add_BAU_constraints(n: pypsa.Network, config: dict) -> None:
     p_nom = n.model["Generator-p_nom"]
     ext_i = n.generators.query("p_nom_extendable")
     ext_carrier_i = xr.DataArray(ext_i.carrier)
-    if not PYPSA_V1:
-        ext_carrier_i = ext_carrier_i.rename_axis("Generator-ext")
     lhs = p_nom.groupby(ext_carrier_i).sum()
     rhs = mincaps[lhs.indexes["carrier"]].rename_axis("carrier")
     n.model.add_constraints(lhs >= rhs, name="bau_mincaps")
 
 
 # TODO: think about removing or make per country
-def add_SAFE_constraints(n, config):
+def add_SAFE_constraints(n: pypsa.Network, config: dict) -> None:
     """
     Add a capacity reserve margin of a certain fraction above the peak demand.
     Renewable generators and storage do not contribute. Ignores network.
@@ -818,7 +803,9 @@ def add_SAFE_constraints(n, config):
     n.model.add_constraints(lhs >= rhs, name="safe_mintotalcap")
 
 
-def add_operational_reserve_margin(n, sns, config):
+def add_operational_reserve_margin(
+    n: pypsa.Network, sns: pd.DatetimeIndex, config: dict
+) -> None:
     """
     Build reserve margin constraints based on the formulation given in
     https://genxproject.github.io/GenX.jl/stable/Model_Reference/core/#Operational-Reserves.
@@ -850,8 +837,6 @@ def add_operational_reserve_margin(n, sns, config):
         "ror" if c == "hydro" else c
         for c in config["electricity"]["renewable_carriers"]
     ]
-    generator_dim = "Generator" if not PYPSA_V1 else "name"
-
     gen_i = n.generators.query("carrier != 'load'").index  # exclude load shedding
     fix_i = n.generators.loc[gen_i].query("not p_nom_extendable").index
     ext_i = n.generators.loc[gen_i].query("p_nom_extendable").index
@@ -860,16 +845,14 @@ def add_operational_reserve_margin(n, sns, config):
     # Reserve Variables
     n.model.add_variables(0, np.inf, coords=[sns, gen_i], name="Generator-r")
     reserve = n.model["Generator-r"]
-    lhs = reserve.sum(generator_dim)
+    lhs = reserve.sum("name")
 
     # Share of extendable renewable capacities
     if not ext_i.empty and not vres_i.empty:
         capacity_factor = n.generators_t.p_max_pu[vres_i.intersection(ext_i)]
         p_nom_vres = n.model["Generator-p_nom"].loc[vres_i.intersection(ext_i)]
-        if not PYPSA_V1:
-            p_nom_vres = p_nom_vres.rename({"Generator-ext": "Generator"})
         lhs += (p_nom_vres * (-EPSILON_VRES * xr.DataArray(capacity_factor))).sum(
-            generator_dim
+            "name"
         )
 
     # Total demand per t
@@ -895,8 +878,6 @@ def add_operational_reserve_margin(n, sns, config):
 
     if not ext_i.empty:
         capacity_variable = n.model["Generator-p_nom"].sel(name=ext_i)
-        if not PYPSA_V1:
-            capacity_variable = capacity_variable.rename({"Generator-ext": "Generator"})
         lhs -= capacity_variable * xr.DataArray(p_max_pu[ext_i])
 
     capacity_fixed = n.generators.p_nom[fix_i]
@@ -934,7 +915,7 @@ def add_TES_energy_to_power_ratio_constraints(n: pypsa.Network) -> None:
     ]
 
     if indices_charger_p_nom_extendable.empty or indices_stores_e_nom_extendable.empty:
-        logger.warning(
+        logger.debug(
             "No valid extendable charger links or stores found for TES energy-to-power constraints.Not enforcing TES energy-to-power ratio constraints!"
         )
         return
@@ -948,6 +929,7 @@ def add_TES_energy_to_power_ratio_constraints(n: pypsa.Network) -> None:
         indices_charger_p_nom_extendable,
         indices_stores_e_nom_extendable,
         energy_to_power_ratio_values,
+        strict=True,
     ):
         charger_var = n.model["Link-p_nom"].loc[charger]
         if not tes == charger.replace(" charger", ""):
@@ -961,9 +943,8 @@ def add_TES_energy_to_power_ratio_constraints(n: pypsa.Network) -> None:
         linear_expr_list.append(linear_expr)
 
     # Merge the individual expressions
-    dim = "Store-ext, Link-ext" if PYPSA_V1 else "name"
     merged_expr = linopy.expressions.merge(
-        linear_expr_list, dim=dim, cls=type(linear_expr_list[0])
+        linear_expr_list, dim="Store-ext, Link-ext", cls=type(linear_expr_list[0])
     )
 
     n.model.add_constraints(merged_expr == 0, name="TES_energy_to_power_ratio")
@@ -1005,13 +986,15 @@ def add_TES_charger_ratio_constraints(n: pypsa.Network) -> None:
         indices_charger_p_nom_extendable.empty
         or indices_discharger_p_nom_extendable.empty
     ):
-        logger.warning(
+        logger.debug(
             "No valid extendable TES discharger or charger links found for TES charger ratio constraints. Not enforcing TES charger_ratio constraints."
         )
         return
 
     for charger, discharger in zip(
-        indices_charger_p_nom_extendable, indices_discharger_p_nom_extendable
+        indices_charger_p_nom_extendable,
+        indices_discharger_p_nom_extendable,
+        strict=True,
     ):
         if not charger.replace(" charger", " ") == discharger.replace(
             " discharger", " "
@@ -1032,7 +1015,7 @@ def add_TES_charger_ratio_constraints(n: pypsa.Network) -> None:
     n.model.add_constraints(lhs == 0, name="TES_charger_ratio")
 
 
-def add_battery_constraints(n):
+def add_battery_constraints(n: pypsa.Network) -> None:
     """
     Add constraint ensuring that charger = discharger, i.e.
     1 * charger_size - efficiency * discharger_size = 0
@@ -1055,7 +1038,7 @@ def add_battery_constraints(n):
     n.model.add_constraints(lhs == 0, name="Link-charger_ratio")
 
 
-def add_lossy_bidirectional_link_constraints(n):
+def add_lossy_bidirectional_link_constraints(n: pypsa.Network) -> None:
     if not n.links.p_nom_extendable.any() or not any(n.links.get("reversed", [])):
         return
 
@@ -1069,7 +1052,7 @@ def add_lossy_bidirectional_link_constraints(n):
     n.model.add_constraints(lhs == rhs, name="Link-bidirectional_sync")
 
 
-def add_chp_constraints(n):
+def add_chp_constraints(n: pypsa.Network) -> None:
     electric = (
         n.links.index.str.contains("urban central")
         & n.links.index.str.contains("CHP")
@@ -1100,12 +1083,7 @@ def add_chp_constraints(n):
         )
         n.model.add_constraints(lhs == 0, name="chplink-fix_p_nom_ratio")
 
-        rename = {} if PYPSA_V1 else {"Link-ext": "Link"}
-        lhs = (
-            p.loc[:, electric_ext]
-            + p.loc[:, heat_ext]
-            - p_nom.rename(rename).loc[electric_ext]
-        )
+        lhs = p.loc[:, electric_ext] + p.loc[:, heat_ext] - p_nom.loc[electric_ext]
         n.model.add_constraints(lhs <= 0, name="chplink-top_iso_fuel_line_ext")
 
     # top_iso_fuel_line for fixed
@@ -1123,7 +1101,7 @@ def add_chp_constraints(n):
         n.model.add_constraints(lhs <= rhs, name="chplink-backpressure")
 
 
-def add_pipe_retrofit_constraint(n):
+def add_pipe_retrofit_constraint(n: pypsa.Network) -> None:
     """
     Add constraint for retrofitting existing CH4 pipelines to H2 pipelines.
     """
@@ -1145,32 +1123,37 @@ def add_pipe_retrofit_constraint(n):
     CH4_per_H2 = 1 / config["sector"]["H2_retrofit_capacity_per_CH4"]
     lhs = p_nom.loc[gas_pipes_i] + CH4_per_H2 * p_nom.loc[h2_retrofitted_i]
     rhs = n.links.p_nom[gas_pipes_i]
-    if not PYPSA_V1:
-        rhs = rhs.rename_axis("Link-ext")
-
     n.model.add_constraints(lhs == rhs, name="Link-pipe_retrofit")
 
 
-def add_flexible_egs_constraint(n):
+def add_flexible_egs_constraint(n: pypsa.Network) -> None:
     """
-    Upper bounds the charging capacity of the geothermal reservoir according to
-    the well capacity.
+    Limit each geothermal reservoir to the capacity of the wells at its surface bus.
     """
-    well_index = n.links.loc[n.links.carrier == "geothermal heat"].index
-    storage_index = n.storage_units.loc[
-        n.storage_units.carrier == "geothermal heat"
-    ].index
-
-    p_nom_rhs = n.model["Link-p_nom"].loc[well_index]
-    p_nom_lhs = n.model["StorageUnit-p_nom"].loc[storage_index]
+    wells = n.links.query("carrier == 'geothermal heat'")
+    new_wells = wells.query("p_nom_extendable")
+    reservoirs = n.storage_units.query(
+        "carrier == 'geothermal heat' and p_nom_extendable"
+    )
+    reservoir_p_nom = n.model["StorageUnit-p_nom"].loc[reservoirs.index]
+    well_p_nom = n.model["Link-p_nom"].loc[new_wells.index]
+    lhs = reservoir_p_nom.groupby(reservoirs.bus).sum()
+    rhs = well_p_nom.groupby(new_wells.bus1.rename("bus")).sum()
+    existing = (
+        wells.query("not p_nom_extendable")
+        .groupby("bus1")
+        .p_nom.sum()
+        .reindex(reservoirs.bus.unique(), fill_value=0.0)
+        .rename_axis("bus")
+    )
 
     n.model.add_constraints(
-        p_nom_lhs <= p_nom_rhs,
+        lhs - rhs <= existing.to_xarray(),
         name="upper_bound_charging_capacity_of_geothermal_reservoir",
     )
 
 
-def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
+def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     """
     Add constraint for limiting green energy imports (synthetic and biomass).
     Does not include fossil fuel imports.
@@ -1203,7 +1186,9 @@ def add_import_limit_constraint(n: pypsa.Network, sns: pd.DatetimeIndex):
     n.model.add_constraints(lhs, limit_sense, rhs, name="import_limit")
 
 
-def add_co2_atmosphere_constraint(n, snapshots):
+def add_co2_atmosphere_constraint(
+    n: pypsa.Network, snapshots: pd.DatetimeIndex
+) -> None:
     glcs = n.global_constraints[n.global_constraints.type == "co2_atmosphere"]
 
     if glcs.empty:
@@ -1264,6 +1249,11 @@ def extra_functionality(
 
     reserve = config["electricity"].get("operational_reserve", {})
     if reserve.get("activate"):
+        if config["sector"]["enabled"]:
+            logger.warning(
+                "Operational reserve margin only considers electricity generators "
+                "and ignores sector-coupling components."
+            )
         add_operational_reserve_margin(n, snapshots, config)
 
     if EQ_o := constraints["EQ"]:
@@ -1276,15 +1266,8 @@ def extra_functionality(
     ):
         add_solar_potential_constraints(n, config)
 
-    if n.config.get("sector", {}).get("tes", False):
-        if n.buses.index.str.contains(
-            r"urban central heat|urban decentral heat|rural heat",
-            case=False,
-            na=False,
-        ).any():
-            add_TES_energy_to_power_ratio_constraints(n)
-            add_TES_charger_ratio_constraints(n)
-
+    add_TES_energy_to_power_ratio_constraints(n)
+    add_TES_charger_ratio_constraints(n)
     add_battery_constraints(n)
     add_lossy_bidirectional_link_constraints(n)
     add_pipe_retrofit_constraint(n)
@@ -1295,15 +1278,16 @@ def extra_functionality(
     else:
         add_co2_atmosphere_constraint(n, snapshots)
 
-    if config["sector"]["enhanced_geothermal"]["enable"]:
+    egs = config["sector"]["enhanced_geothermal"]
+    if egs["enable"] and egs["flexible"]:
         add_flexible_egs_constraint(n)
 
     if config["sector"]["imports"]["enable"]:
         add_import_limit_constraint(n, snapshots)
 
     if n.params.custom_extra_functionality:
-        source_path = pathlib.Path(n.params.custom_extra_functionality).resolve()
-        assert source_path.exists(), f"{source_path} does not exist"
+        source_path = n.params.custom_extra_functionality
+        assert os.path.exists(source_path), f"{source_path} does not exist"
         sys.path.append(os.path.dirname(source_path))
         module_name = os.path.splitext(os.path.basename(source_path))[0]
         module = importlib.import_module(module_name)
@@ -1313,12 +1297,15 @@ def extra_functionality(
 
 def check_objective_value(n: pypsa.Network, solving: dict, horizon: str) -> None:
     """
-    Check if objective value matches expected value within tolerance.
+    Check if total system cost matches expected value within tolerance.
+
+    The total system cost is the sum of capital and operational expenditure
+    from `n.statistics`.
 
     Parameters
     ----------
     n : pypsa.Network
-        Network with solved objective
+        Solved network
     solving : Dict
         Dictionary containing objective checking parameters
     horizon : str
@@ -1328,7 +1315,7 @@ def check_objective_value(n: pypsa.Network, solving: dict, horizon: str) -> None
     Raises
     ------
     ObjectiveValueError
-        If objective value differs from expected value beyond tolerance
+        If total system cost differs from expected value beyond tolerance
     """
     check_objective = solving["check_objective"]
     if not check_objective["enable"]:
@@ -1338,9 +1325,10 @@ def check_objective_value(n: pypsa.Network, solving: dict, horizon: str) -> None
     expected_value = check_objective["expected_value"]
     if isinstance(expected_value, dict):
         expected_value = expected_value[int(horizon)]
-    if not np.isclose(n.objective, expected_value, atol=atol, rtol=rtol):
+    system_cost = np.nansum(n.statistics.capex()) + np.nansum(n.statistics.opex())
+    if not np.isclose(system_cost, expected_value, atol=atol, rtol=rtol):
         raise ObjectiveValueError(
-            f"Objective value {n.objective} differs from expected value "
+            f"Total system cost {system_cost} differs from expected value "
             f"{expected_value} by more than {atol}."
         )
 
@@ -1390,6 +1378,7 @@ def collect_kwargs(
     model_kwargs["linearized_unit_commitment"] = cf_solving.get(
         "linearized_unit_commitment", False
     )
+    model_kwargs["include_objective_constant"] = False
 
     # Solve kwargs
     solver_name = solving["solver"]["name"]
@@ -1404,17 +1393,6 @@ def collect_kwargs(
 
     if log_fn:
         solve_kwargs["log_fn"] = log_fn
-
-    oetc = solving.get("oetc", None)
-    if oetc:
-        oetc["credentials"] = OetcCredentials(
-            email=os.environ["OETC_EMAIL"], password=os.environ["OETC_PASSWORD"]
-        )
-        oetc["solver"] = solver_name
-        oetc["solver_options"] = solver_options
-        oetc_settings = OetcSettings(**oetc)
-        oetc_handler = OetcHandler(oetc_settings)
-        solve_kwargs["remote"] = oetc_handler
 
     if solver_name == "gurobi":
         logging.getLogger("gurobipy").setLevel(logging.CRITICAL)
@@ -1490,8 +1468,6 @@ def create_optimization_model(
     logger.info("Adding extra functionality (custom constraints)...")
     extra_functionality(n, n.snapshots, planning_horizons, snakemake=snakemake)
 
-    return n
-
 
 if __name__ == "__main__":
     if "snakemake" not in globals():
@@ -1499,9 +1475,8 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "solve_network",
-            horizon="2030",
-            run="AT_KN2040",
-            configfiles=["config/test/config.at10.yaml"],
+            configfiles="config/test/config.overnight.yaml",
+            horizon=2030,
         )
     configure_logging(snakemake)  # pylint: disable=E0606
     set_scenario_config(snakemake)
@@ -1629,11 +1604,13 @@ if __name__ == "__main__":
     if status == SolverStatus.warning:
         raise RuntimeError("Solving status 'warning'. Discarding solution.")
 
-    n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
-
-    # PyPSA-AT: attach resource tables to network meta before export.
+    n.meta["snakemake_config"] = dict(
+        snakemake.config, wildcards=dict(snakemake.wildcards)
+    )
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Attach resource tables to n.meta before export; read by evals and tests.
     attach_resources_to_network_meta(n=n, snakemake=snakemake)
-
+    # --- END: Block Maintained by PyPSA-AT ---
     n.export_to_netcdf(snakemake.output.network)
 
     if snakemake.output.get("model"):
@@ -1643,7 +1620,7 @@ if __name__ == "__main__":
     if config_output:
         with open(config_output, "w") as file:
             yaml.dump(
-                n.meta,
+                n.meta["snakemake_config"],
                 file,
                 default_flow_style=False,
                 allow_unicode=True,

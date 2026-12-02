@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from _tyndp_helpers import safe_pyear
 from tqdm import tqdm
 
 from scripts._helpers import (
@@ -30,7 +31,6 @@ from scripts._helpers import (
     get_snapshots,
     set_scenario_config,
 )
-from scripts._tyndp_helpers import safe_pyear
 
 logger = logging.getLogger(__name__)
 

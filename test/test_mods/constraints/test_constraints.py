@@ -20,7 +20,7 @@ from mods.constraints.production import (
     _add_eag_entries,
     inflow_turbine_weights,
 )
-from mods.utils import get_relevant_links_and_lines
+from mods.utils import get_relevant_links_and_lines, network_config
 from scripts.prepare_sector_network import determine_emission_sectors
 from test.conftest import require_config, run_resources_path
 
@@ -28,7 +28,7 @@ from test.conftest import require_config, run_resources_path
 def test_production_targets(nc):
     eag_enabled = require_config(nc, "mods", "net_zero_electricity", "enable")
     for year, n in nc.networks.items():
-        constraints = n.meta["solving"]["constraints"]
+        constraints = network_config(n)["solving"]["constraints"]
         year = int(year)
         maximums = constraints.get("limits_volume_max", {})
         minimums = constraints.get("limits_volume_min", {})
@@ -302,7 +302,7 @@ def test_national_co2_budget_constraint(nc):
         pytest.xfail(f"solving.constraints.co2_budget_national is set to {cfg}.")
 
     for year, n in nc.networks.items():
-        national_co2_budgets = n.meta["solving"]["constraints"].get(
+        national_co2_budgets = network_config(n)["solving"]["constraints"].get(
             "co2_budget_national"
         )
         if not national_co2_budgets:
@@ -320,7 +320,9 @@ def test_national_co2_budget_constraint(nc):
         co2_totals = pd.DataFrame.from_dict(
             n.meta["resources"]["co2_totals"], orient="tight"
         )
-        sectors = determine_emission_sectors(n.meta["sector"])
+        sectors = determine_emission_sectors(
+            network_config(n)["sector"], international_bunkers=True
+        )
         co2_total_totals = co2_totals[sectors].sum(axis=1) * nyears
         domestic_aviation_factors = get_energy_totals_domestic_share(
             energy_totals, kind="aviation"
@@ -460,8 +462,8 @@ def test_net_zero_electricity_constraint_statistics(nc, cc):
         "nice_names": False,
     }
     renewables = sorted(
-        set(nc[start_year].meta["renewable"])
-        | set(set(nc[start_year].meta["renewable"]["hydro"]["carriers"]))
+        set(network_config(nc[start_year])["renewable"])
+        | set(network_config(nc[start_year])["renewable"]["hydro"]["carriers"])
         | {"solar rooftop"}
     )
     compare = ["network"] + groupby

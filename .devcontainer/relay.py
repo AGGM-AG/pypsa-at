@@ -33,7 +33,7 @@ async def handle(client_r, client_w):
     try:
         target_r, target_w = await asyncio.open_connection(*TARGET)
     except Exception as e:
-        print("backend unreachable:", e, file=sys.stderr, flush=True)
+        print("backend unreachable:", e, file=sys.stderr, flush=True)  # noqa: T201
         client_w.close()
         return
     await asyncio.gather(pipe(client_r, target_w), pipe(target_r, client_w))
@@ -41,7 +41,7 @@ async def handle(client_r, client_w):
 
 async def main():
     server = await asyncio.start_server(handle, *LISTEN)
-    print(f"relay {LISTEN} -> {TARGET}", flush=True)
+    print(f"relay {LISTEN} -> {TARGET}", flush=True)  # noqa: T201
     async with server:
         await server.serve_forever()
 

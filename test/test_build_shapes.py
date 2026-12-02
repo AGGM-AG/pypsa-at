@@ -7,10 +7,14 @@ Tests the functionalities of scripts/build_shapes.py.
 """
 
 import pathlib
+import sys
 
 import geopandas as gpd
 import numpy as np
 import pytest
+
+sys.path.append("./scripts")
+
 from _helpers import _simplify_polys
 
 path_cwd = pathlib.Path.cwd()
@@ -52,7 +56,7 @@ def test_simplify_polys(tolerance, expected_tuple, italy_shape):
         np.round(gdf_country_simplified["perimeter"][0], 2),
     )
     assert len(output_tuple) == len(expected_tuple)
-    assert all([x == y for x, y in zip(output_tuple, expected_tuple)])
+    assert all(x == y for x, y in zip(output_tuple, expected_tuple))
 
 
 # Disable because of unreliable download_eez

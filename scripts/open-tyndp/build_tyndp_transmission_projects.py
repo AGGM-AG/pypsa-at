@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 def read_invest_file(
     fn_invest: str,
     carrier: str = "Electricity",
-    years: list[int] = [2030, 2035],
+    years: tuple[int, ...] = (2030, 2035),
     category: str = "Real",
 ) -> pd.DataFrame:
     """
@@ -65,8 +65,8 @@ def read_invest_file(
         Path to the investment dataset file.
     carrier : str, optional
         Energy carrier to extract: 'Electricity' or 'Hydrogen'. Default is 'Electricity'.
-    years : list[int], optional
-        Commissioning years to filter projects. Default is [2030, 2035].
+    years : tuple[int, ...], optional
+        Commissioning years to filter projects. Default is (2030, 2035).
     category : str, optional
         Project category filter for Electricity. Default is 'Real'.
 
@@ -107,7 +107,7 @@ def get_invest_projects(
     fn_invest: str,
     buses: gpd.GeoDataFrame,
     carrier: str = "Electricity",
-    years: list[int] = [2030, 2035],
+    years: tuple[int, ...] = (2030, 2035),
     category: str = "Real",
 ) -> gpd.GeoDataFrame:
     """
@@ -123,8 +123,8 @@ def get_invest_projects(
         GeoDataFrame of TYNDP buses with geometry.
     carrier : str, optional
         Energy carrier to extract: 'Electricity' or 'Hydrogen'. Default is 'Electricity'.
-    years : list[int], optional
-        Commissioning years to filter projects. Default is [2030, 2035].
+    years : tuple[int, ...], optional
+        Commissioning years to filter projects. Default is (2030, 2035).
     category : str, optional
         Project category filter for Electricity. Default is 'Real'.
 

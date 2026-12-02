@@ -32,9 +32,9 @@ RESOURCE_META = {
 INPUT_META = ["energy_totals", "trajectories"]
 
 
-use rule solve_network as solve_network_at with:
+use rule solve_network_de as solve_network_at with:
     input:
-        **rules.solve_network.input,
+        **rules.solve_network_de.input,
         **RESOURCE_META,
         tyndp_trajectories=resources("tyndp_trajectories.csv"),
         tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
@@ -44,7 +44,7 @@ use rule solve_network as solve_network_at with:
             "mods/utils.py",
         ],
     params:
-        **rules.solve_network.params,
+        **rules.solve_network_de.params,
         apply_trajectories=config_provider("mods", "trajectories", "apply_trajectories"),
         trajectories_tol=config_provider("mods", "trajectories", "tol"),
         resource_meta=lambda wildcards, input: {
@@ -61,4 +61,4 @@ use rule solve_network as solve_network_at with:
         custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
 
 
-ruleorder: solve_network_at > solve_network
+ruleorder: solve_network_at > solve_network_de > solve_network

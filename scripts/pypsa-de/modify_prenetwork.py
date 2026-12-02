@@ -9,9 +9,85 @@ from shapely.geometry import Point
 from scripts._helpers import (
     sanitize_custom_columns,
 )
-from scripts.prepare_sector_network import lossy_bidirectional_links
+from scripts.prepare_sector_network import define_spatial
 
 logger = logging.getLogger(__name__)
+
+
+def lossy_bidirectional_links(n, carrier, efficiencies=None, subset=None):
+    """
+    Split bidirectional links into two unidirectional links with losses.
+
+    Like the PyPSA-Eur function of the same name, but limited to ``subset``,
+    so links added in earlier horizons are not reversed a second time.
+    """
+    efficiencies = efficiencies or {}
+    if subset is None:
+        subset = n.links.index
+    carrier_i = n.links.query("carrier == @carrier").index.intersection(subset)
+
+    if all((v == 1.0) for v in efficiencies.values()) or carrier_i.empty:
+        return
+
+    efficiency_static = efficiencies.get("efficiency_static", 1)
+    efficiency_per_1000km = efficiencies.get("efficiency_per_1000km", 1)
+    compression_per_1000km = efficiencies.get("compression_per_1000km", 0)
+
+    logger.info(
+        f"Specified losses for {carrier} transmission "
+        f"(static: {efficiency_static}, per 1000km: {efficiency_per_1000km}, "
+        f"compression per 1000km: {compression_per_1000km}). "
+        "Splitting bidirectional links."
+    )
+
+    n.links.loc[carrier_i, "p_min_pu"] = 0
+    n.links.loc[carrier_i, "efficiency"] = (
+        efficiency_static
+        * efficiency_per_1000km ** (n.links.loc[carrier_i, "length"] / 1e3)
+    )
+    rev_links = (
+        n.links.loc[carrier_i].copy().rename({"bus0": "bus1", "bus1": "bus0"}, axis=1)
+    )
+    rev_links["length_original"] = rev_links["length"]
+    rev_links["capital_cost"] = 0
+    rev_links["length"] = 0
+    rev_links["reversed"] = True
+    rev_links.index = rev_links.index.map(lambda x: x + "-reversed")
+    rev_links.index.name = "name"
+
+    n.links["reversed"] = n.links.get("reversed", False)
+    n.links = pd.concat([n.links, rev_links], sort=False)
+    n.links["length_original"] = n.links["length_original"].fillna(n.links.length)
+
+    # compression losses after concatenation take electricity at bus0 in either direction
+    carrier_i = carrier_i.union(rev_links.index)
+    if compression_per_1000km > 0:
+        n.links.loc[carrier_i, "bus2"] = n.links.loc[carrier_i, "bus0"].map(
+            n.buses.location
+        )  # electricity
+        n.links.loc[carrier_i, "efficiency2"] = (
+            -compression_per_1000km * n.links.loc[carrier_i, "length_original"] / 1e3
+        )
+
+
+def mean_load_power(n, loads_i):
+    """
+    Return the weighted mean power in MW of the given Loads.
+
+    Uses the time series where a Load has one (PyPSA-Eur >= v2026.11 adds
+    ``industry electricity`` with an hourly profile and static ``p_set = 0``),
+    otherwise the static ``p_set``.
+    """
+    weights = n.snapshot_weightings.generators
+    p_set = n.get_switchable_as_dense("Load", "p_set", inds=loads_i)
+    return p_set.mul(weights, axis=0).sum() / weights.sum()
+
+
+def scale_loads(n, loads_i, factor):
+    """Scale the static and time-varying ``p_set`` of the given Loads."""
+    n.loads.loc[loads_i, "p_set"] *= factor
+    dynamic = n.loads_t.p_set.columns.intersection(loads_i)
+    n.loads_t.p_set[dynamic] *= factor
 
 
 def first_technology_occurrence(n, technology_occurrence, current_horizon):
@@ -250,13 +326,6 @@ def add_wasserstoff_kernnetz(
         #     costs.at["H2 (g) pipeline repurposed", "capital_cost"] * wkn_new.length.values,
         # )
 
-        # onight_costs = np.where(
-        #     wkn_new.retrofitted == False,
-        #     costs.at["H2 (g) pipeline", "investment"] * wkn_new.length.values,
-        #     costs.at["H2 (g) pipeline repurposed", "investment"]
-        #     * wkn_new.length.values,
-        # )
-
         # fix: pipes from Kernnetz data in the model are over-proportinally many retrofitted projects as they are longer
         # do not use own cost data for retrofitted and new build pipes as this would underestimate the investment cost
         # reconstruct average Kernnetz invest (250€/MW*km) from our costs data
@@ -264,10 +333,6 @@ def add_wasserstoff_kernnetz(
         capital_costs = (
             0.7 * costs.at["H2 (g) pipeline", "capital_cost"]
             + 0.3 * costs.at["H2 (g) pipeline repurposed", "capital_cost"]
-        ) * wkn_new.length.values
-        onight_costs = (
-            0.7 * costs.at["H2 (g) pipeline", "investment"]
-            + 0.3 * costs.at["H2 (g) pipeline repurposed", "investment"]
         ) * wkn_new.length.values
 
         lifetime = np.where(
@@ -288,7 +353,6 @@ def add_wasserstoff_kernnetz(
             build_year=wkn_new.build_year.values,
             length=wkn_new.length.values,
             capital_cost=capital_costs,
-            onight_cost=onight_costs,
             carrier="H2 pipeline (Kernnetz)",
             lifetime=lifetime,
             retrofitted=wkn_new.retrofitted.values,
@@ -492,7 +556,6 @@ def unravel_carbonaceous_fuels(
         e_nom_extendable=EU_oil_store.e_nom_extendable,
         e_cyclic=EU_oil_store.e_cyclic,
         capital_cost=EU_oil_store.capital_cost,
-        onight_cost=EU_oil_store.onight_cost,
         lifetime=costs.at["General liquid hydrocarbon storage (product)", "lifetime"],
     )
     # check if there are loads at the EU oil bus
@@ -562,7 +625,6 @@ def unravel_carbonaceous_fuels(
         e_nom_extendable=EU_meoh_store.e_nom_extendable,
         e_cyclic=EU_meoh_store.e_cyclic,
         capital_cost=EU_meoh_store.capital_cost,
-        onight_cost=EU_meoh_store.onight_cost,
         lifetime=costs.at["General liquid hydrocarbon storage (product)", "lifetime"],
     )
     # check for loads
@@ -690,7 +752,6 @@ def unravel_gasbus(n, costs, industry, efuel_export_ban):
         e_nom_extendable=True,
         e_cyclic=True,
         capital_cost=costs.at["gas storage", "capital_cost"],
-        onight_cost=costs.at["gas storage", "investment"],
         lifetime=costs.at["gas storage", "lifetime"],
     )
 
@@ -797,7 +858,6 @@ def transmission_costs_from_modified_cost_data(n, costs, transmission):
     n.lines["capital_cost"] = (
         n.lines["length"] * costs.at["HVAC overhead", "capital_cost"]
     )
-    n.lines["onight_cost"] = n.lines["length"] * costs.at["HVAC overhead", "investment"]
 
     if n.links.empty:
         return
@@ -825,18 +885,7 @@ def transmission_costs_from_modified_cost_data(n, costs, transmission):
         + costs.at["HVDC inverter pair", "capital_cost"]
     )
 
-    onight_cost = (
-        n.links.loc[dc_b, "length"]
-        * (
-            (1.0 - n.links.loc[dc_b, "underwater_fraction"])
-            * costs.at[links_costs, "investment"]
-            + n.links.loc[dc_b, "underwater_fraction"]
-            * costs.at["HVDC submarine", "investment"]
-        )
-        + costs.at["HVDC inverter pair", "investment"]
-    )
     n.links.loc[dc_b, "capital_cost"] = capital_cost
-    n.links.loc[dc_b, "onight_cost"] = onight_cost
 
 
 def must_run(n, params, planning_horizons, current_horizon):
@@ -1010,6 +1059,9 @@ def modify_industry_demand(
     industry_loads = n.loads.query(
         f"carrier in {_industry_loads} and bus.str.startswith('DE')"
     )
+    industry_loads = industry_loads.assign(
+        p_set=mean_load_power(n, industry_loads.index)
+    )
 
     if scale_non_energy:
         new_demand_without_non_energy = new_demand.sum()
@@ -1036,15 +1088,15 @@ def modify_industry_demand(
             f"carrier == '{carrier}' and bus.str.startswith('DE')"
         ).index
         logger.info(
-            f"Total load of {carrier} in DE before scaling: {n.loads.loc[loads_i, 'p_set'].sum() * 8760:.2f} MWh/a"
+            f"Total load of {carrier} in DE before scaling: {mean_load_power(n, loads_i).sum() * 8760:.2f} MWh/a"
         )
         total_load = industry_loads.p_set.loc[loads_i].sum() * 8760
         scaling_factor = (
             new_demand[carrier] + non_energy_corrected[carrier]
         ) / total_load
-        n.loads.loc[loads_i, "p_set"] *= scaling_factor
+        scale_loads(n, loads_i, scaling_factor)
         logger.info(
-            f"Total load of {carrier} in DE after scaling: {n.loads.loc[loads_i, 'p_set'].sum() * 8760:.2f} MWh/a"
+            f"Total load of {carrier} in DE after scaling: {mean_load_power(n, loads_i).sum() * 8760:.2f} MWh/a"
         )
 
     # Fossil fuels are aggregated in UBA MWMS but have to be scaled separately
@@ -1061,8 +1113,8 @@ def modify_industry_demand(
         loads_i = fossil_loads.query(
             f"carrier == '{carrier}' and bus.str.startswith('DE')"
         ).index
-        n.loads.loc[loads_i, "p_set"] *= (
-            fossil_totals_corrected[carrier] / fossil_totals[carrier]
+        scale_loads(
+            n, loads_i, fossil_totals_corrected[carrier] / fossil_totals[carrier]
         )
 
 
@@ -1153,7 +1205,6 @@ def force_retrofit(n, params):
         h2_plants.efficiency -= params["efficiency_loss"]
         h2_plants.efficiency2 = 1  # default value
         h2_plants.capital_cost *= 1 + params["cost_factor"]
-        h2_plants.onight_cost *= 1 + params["cost_factor"]
         # add the new links
         n.add("Link", h2_plants.index, **h2_plants)
         n.links.drop(gas_plants, inplace=True)
@@ -1175,7 +1226,6 @@ def force_retrofit(n, params):
     h2_plants.efficiency -= params["efficiency_loss"]
     h2_plants.efficiency3 = 1  # default value
     h2_plants.capital_cost *= 1 + params["cost_factor"]
-    h2_plants.onight_cost *= 1 + params["cost_factor"]
     n.add("Link", h2_plants.index, **h2_plants)
     n.links.drop(gas_plants, inplace=True)
 
@@ -1269,18 +1319,6 @@ def force_connection_nep_offshore(
 
     dc_power = dc_projects["Übertragungsleistung in MW"].groupby(dc_projects.name).sum()
 
-    dc_connection_totals = (
-        dc_projects["Trassenlänge in km"]
-        * (
-            2 / 3 * costs.at["offwind-dc-connection-submarine", "investment"]
-            + 1 / 3 * costs.at["offwind-dc-connection-underground", "investment"]
-        )
-        + costs.at["offwind-dc-station", "investment"]
-    ) * dc_projects["Übertragungsleistung in MW"]
-
-    dc_connection_onight_costs = (
-        dc_connection_totals.groupby(dc_projects.name).sum().div(dc_power)
-    )
     # Instead of taking over capacities from add_existing, set everything to 0 and use only the NEP projects.
     current_offwind = n.generators.index[
         n.generators.carrier.str.contains("offwind")
@@ -1310,9 +1348,6 @@ def force_connection_nep_offshore(
                 n.generators.at[node_off, "p_nom"] = 0
 
             n.generators.at[node_off, "p_nom_min"] = dc_power.loc[node]
-            n.generators.at[node_off, "connection_onight_cost"] = (
-                dc_connection_onight_costs.loc[node]
-            )
             # Differing from add_existing_baseyear "p_nom" is not set,
             # because we want to fully account the capacity expansion in the exporter
 
@@ -1347,19 +1382,6 @@ def force_connection_nep_offshore(
 
     ac_power = ac_projects["Übertragungsleistung in MW"].groupby(ac_projects.name).sum()
 
-    ac_connection_totals = (
-        ac_projects["Trassenlänge in km"]
-        * (
-            2 / 3 * costs.at["offwind-ac-connection-submarine", "investment"]
-            + 1 / 3 * costs.at["offwind-ac-connection-underground", "investment"]
-        )
-        + costs.at["offwind-ac-station", "investment"]
-    ) * ac_projects["Übertragungsleistung in MW"]
-
-    ac_connection_onight_costs = (
-        ac_connection_totals.groupby(ac_projects.name).sum().div(ac_power)
-    )
-
     if (current_year >= int(offshore_nep_force["cutin_year"])) and (
         current_year <= int(offshore_nep_force["cutout_year"])
     ):
@@ -1377,9 +1399,6 @@ def force_connection_nep_offshore(
                 )
 
             n.generators.at[node_off, "p_nom_min"] = ac_power.loc[node]
-            n.generators.at[node_off, "connection_onight_cost"] = (
-                ac_connection_onight_costs.loc[node]
-            )
 
 
 def drop_duplicate_transmission_projects(n):
@@ -1405,9 +1424,9 @@ def scale_capacity(n, scaling, current_horizon):
                {year: {region: {carrier: limit}}}.
     """
     investment_year = current_horizon
-    if investment_year in scaling.keys():
-        for region in scaling[investment_year].keys():
-            for carrier in scaling[investment_year][region].keys():
+    if investment_year in scaling:
+        for region in scaling[investment_year]:
+            for carrier in scaling[investment_year][region]:
                 limit = scaling[investment_year][region][carrier]
                 logger.info(
                     f"Scaling output capacity (bus1) of {carrier} in region {region} to {limit} MW"
@@ -1487,17 +1506,12 @@ def scale_industry_elec_to_2025(n, industrial_energy_demand_2025):
         "bus.str.startswith('DE') and carrier=='industry electricity'"
     )
 
-    logger.info(
-        "Industry electricity demand in Germany before scaling: "
-        + str(loads.p_set.sum() * 8760)
-        + " MWh/a"
-    )
-    scaling_factor = 1 + (delta / (loads.p_set.sum() * 8760))
-    n.loads.loc[loads.index, "p_set"] *= scaling_factor
+    total = mean_load_power(n, loads.index).sum() * 8760
+    logger.info(f"Industry electricity demand in Germany before scaling: {total} MWh/a")
+    scale_loads(n, loads.index, 1 + delta / total)
     logger.info(
         "Industry electricity demand in Germany after scaling: "
-        + str(n.loads.loc[loads.index, "p_set"].sum() * 8760)
-        + " MWh/a"
+        f"{mean_load_power(n, loads.index).sum() * 8760} MWh/a"
     )
 
 
@@ -1509,6 +1523,283 @@ def deactivate_early_transmission_expansion(n, current_year):
     n.links.loc[n.links.build_year > current_year, "active"] = False
     n.lines.s_nom_extendable = False
     n.links.loc[n.links.carrier == "DC", "p_nom_extendable"] = False
+
+
+def add_german_chp_plants(
+    n: pypsa.Network,
+    costs: pd.DataFrame,
+    german_chps_file: str,
+    powerplants_file: str,
+    grouping_years: list[int],
+    baseyear: int,
+    lifetime_values: dict,
+    lifetime_gas_chp: int,
+    capacity_threshold: float,
+    options: dict,
+) -> None:
+    """
+    Add existing German CHPs from MaStR as brownfield links.
+
+    Moved from PyPSA-DE's patch of ``add_existing_baseyear.py``. The German
+    CHPs replace the powerplantmatching CHPs, which ``powerplants_filter``
+    removes from ``powerplants.csv``. Runs for the first planning horizon;
+    later horizons inherit the links through ``add_brownfield``.
+    """
+    ppl_agg = pd.read_csv(powerplants_file, index_col=0)
+    if ((ppl_agg.Country == "DE") & (ppl_agg.Set == "CHP")).any():
+        msg = (
+            "PyPSA-DE reads in German CHPs from MaStR, not from the "
+            "powerplantmatching database. Please use `powerplants_filter` to "
+            "remove DE CHPs from the powerplants.csv file."
+        )
+        logger.error(msg)
+        raise ValueError(msg)
+
+    spatial = define_spatial(n.buses[n.buses.carrier == "AC"].index, options)
+
+    # rename fuel of CHPs - lignite not in DEA database
+    rename_fuel = {
+        "Hard Coal": "coal",
+        "Coal": "coal",
+        "Lignite": "lignite",
+        "Natural Gas": "gas",
+        "Biomasse": "solid biomass",
+        "Biogas": "biogas",
+        "Oil": "oil",
+    }
+
+    ppl = pd.read_csv(german_chps_file, dtype={"bus": "str"})
+
+    # drop assets which are already phased out / decommissioned
+    # drop hydro, waste and oil fueltypes for CHP
+    limit = np.max(grouping_years)  # noqa
+    drop_fueltypes = ["Hydro", "Other", "Waste", "nicht biogener Abfall"]  # noqa
+    chp = ppl.query(
+        "Set == 'CHP' and (DateOut >= @baseyear or DateOut != DateOut) and (DateIn <= @limit or DateIn != DateIn) and Fueltype not in @drop_fueltypes"
+    ).copy()
+
+    chp.Fueltype = chp.Fueltype.map(rename_fuel)
+    if (chp.Fueltype == "biogas").any() and "biogas CHP" not in n.carriers.index:
+        n.add("Carrier", "biogas CHP")
+    # Fill missing DateIn, drop the remaining missing values afterwards
+    chp["DateIn"] = chp.groupby("Fueltype")["DateIn"].transform(
+        lambda x: x.fillna(x.mean() // 1)
+    )
+    missing_datein = chp.index[chp["DateIn"].isna()]
+    if not missing_datein.empty:
+        logger.info(f"Dropping {len(missing_datein)} CHP plants with missing DateIn.")
+        if len(missing_datein) <= 20:  # log individual plants if not too many
+            logger.info(
+                f"CHPs dropped due to missing DateIn: {missing_datein.to_list()}"
+            )
+
+    chp.dropna(subset="DateIn", inplace=True)
+
+    chp["grouping_year"] = pd.cut(
+        chp.DateIn,
+        bins=grouping_years,
+        labels=grouping_years[1:],
+        right=True,
+        include_lowest=True,
+    ).astype(int)
+
+    # calculate remaining lifetime before phase-out (+1 because assuming
+    # phase out date at the end of the year)
+    chp["lifetime"] = (chp.DateOut - chp["grouping_year"] + 1).fillna(
+        lifetime_values["lifetime"]
+    )
+    chp.loc[chp.Fueltype == "gas", "lifetime"] = (
+        chp.DateOut - chp["grouping_year"] + 1
+    ).fillna(lifetime_gas_chp)
+
+    chp = chp.loc[
+        chp.grouping_year + chp.lifetime > baseyear
+    ]  # in add_brownfield this is build_year + lifetime <= baseyear
+
+    # check if the CHPs were read in from MaStR for Germany
+    assert "Capacity_thermal" in chp.columns, (
+        "Column 'Capacity_thermal' is missing from the CHP dataframe. Make sure the data for this function is read from MaStR and correctly preprocessed."
+    )
+
+    if not options["industry"]:
+        chp.query("Industry == False", inplace=True)
+
+    assert ~chp.Capacity_thermal.isna().any(), (
+        "Column 'Capacity_thermal' contains NaN values. Make sure the data for this function is read from MaStR and correctly preprocessed."
+    )
+
+    # exclude small CHPs below 500 kW except for biogas CHPs, which are often small-scale
+    mastr_chp = chp.query(
+        "(Capacity > 0.5) or (Capacity_thermal > 0.5) or (Fueltype == 'biogas')"
+    )
+
+    # separate CHPs with substantial power output from those with little power output
+    # ratio chosen for reasonable backpressure coefficients c_b
+    mastr_chp_power = mastr_chp.query("Capacity > 0.5 * Capacity_thermal").copy()
+    mastr_chp_heat = mastr_chp.query("Capacity <= 0.5 * Capacity_thermal").copy()
+
+    mastr_chp_power["p_nom"] = mastr_chp_power.eval("Capacity / Efficiency")
+    mastr_chp_power["c_b"] = mastr_chp_power.eval("Capacity / Capacity_thermal")
+    mastr_chp_power["c_b"] = mastr_chp_power["c_b"].clip(
+        upper=costs.at["CCGT", "c_b"]
+    )  # exclude outliers
+    mastr_chp_power["efficiency-heat"] = mastr_chp_power.eval("Efficiency / c_b")
+
+    # these CHPs are mainly biomass CHPs
+    mastr_chp_heat["efficiency-heat"] = costs.at[
+        "central solid biomass CHP", "efficiency-heat"
+    ]
+    mastr_chp_heat["p_nom"] = (
+        mastr_chp_heat.Capacity_thermal / mastr_chp_heat["efficiency-heat"]
+    )
+    mastr_chp_heat["Efficiency"] = mastr_chp_heat.eval("Capacity / p_nom")
+    eff_total_max = costs.loc[
+        "central solid biomass CHP", ["efficiency-heat", "efficiency"]
+    ].sum()
+    eff_heat = mastr_chp_heat["efficiency-heat"]
+    mastr_chp_heat["Efficiency"] = mastr_chp_heat["Efficiency"].clip(
+        upper=eff_total_max - eff_heat
+    )
+
+    mastr_chp = pd.concat([mastr_chp_power, mastr_chp_heat])
+
+    def weighted_pivot(values):
+        return mastr_chp.pivot_table(
+            index=["grouping_year", "Fueltype"],
+            columns="bus",
+            values=values,
+            aggfunc=lambda x: np.average(x, weights=mastr_chp.loc[x.index, "p_nom"]),
+        )
+
+    mastr_chp_efficiency_power = weighted_pivot("Efficiency")
+    mastr_chp_efficiency_heat = weighted_pivot("efficiency-heat")
+    mastr_chp_lifetime = weighted_pivot("lifetime")
+    mastr_chp_p_nom = mastr_chp.pivot_table(
+        index=["grouping_year", "Fueltype"],
+        columns="bus",
+        values="p_nom",
+        aggfunc="sum",
+    )
+
+    keys = {
+        "coal": "central coal CHP",
+        "gas": "central gas CHP",
+        "waste": "waste CHP",
+        "oil": "central gas CHP",
+        "lignite": "central coal CHP",
+    }
+    biogas_nodes = pd.Index(spatial.gas.biogas)
+    # add everything as Link
+    for grouping_year, generator in mastr_chp_p_nom.index:
+        # capacity is the capacity in MW at each node for this
+        p_nom = mastr_chp_p_nom.loc[grouping_year, generator]
+        p_nom = p_nom[p_nom > capacity_threshold]
+
+        efficiency_power = mastr_chp_efficiency_power.loc[grouping_year, generator]
+        efficiency_heat = mastr_chp_efficiency_heat.loc[grouping_year, generator]
+        lifetime = mastr_chp_lifetime.loc[grouping_year, generator]
+
+        for bus in p_nom.index:
+            # check if link already exists and set p_nom_min and efficiency
+            suffix = f" urban central {generator} CHP-{grouping_year}"
+            if generator == "biogas":
+                suffix = f" {generator} CHP-{grouping_year}"
+
+            if bus + suffix in n.links.index:
+                # only change p_nom_min and efficiency
+                n.links.loc[bus + suffix, "p_nom_min"] = p_nom.loc[bus]
+                n.links.loc[bus + suffix, "p_nom"] = p_nom.loc[bus]
+                n.links.loc[bus + suffix, "efficiency"] = efficiency_power.loc[bus]
+                n.links.loc[bus + suffix, "efficiency2"] = efficiency_heat.loc[bus]
+                continue
+
+            # bus1 represents electricity transmission node
+            bus1 = " ".join(bus.split()[:2])
+            if generator not in ["biogas", "solid biomass"]:
+                # lignite CHPs are not in DEA database - use coal CHP parameters
+                key = keys[generator]
+                if "EU" in vars(spatial)[generator].locations:
+                    bus0 = vars(spatial)[generator].nodes[0]
+                else:
+                    bus0 = vars(spatial)[generator].df.loc[bus, "nodes"]
+
+                n.add(
+                    "Link",
+                    bus,
+                    suffix=f" urban central {generator} CHP-{grouping_year}",
+                    bus0=bus0,
+                    bus1=bus1,
+                    bus2=bus + " urban central heat",
+                    bus3="co2 atmosphere",
+                    carrier=f"urban central {generator} CHP",
+                    p_nom=p_nom[bus],
+                    capital_cost=costs.at[key, "capital_cost"]
+                    * costs.at[key, "efficiency"],
+                    marginal_cost=costs.at[key, "VOM"],
+                    efficiency=efficiency_power.loc[bus],
+                    efficiency2=efficiency_heat.loc[bus],
+                    efficiency3=costs.at[generator, "CO2 intensity"],
+                    build_year=grouping_year,
+                    lifetime=lifetime.loc[bus],
+                )
+            elif generator == "solid biomass":
+                key = "central solid biomass CHP"
+                n.add(
+                    "Link",
+                    bus,
+                    suffix=f" urban {key}-{grouping_year}",
+                    bus0=spatial.biomass.df.loc[bus1]["nodes"],
+                    bus1=bus1,
+                    bus2=bus + " urban central heat",
+                    carrier=generator,
+                    p_nom=p_nom[bus],
+                    capital_cost=costs.at[key, "capital_cost"]
+                    * costs.at[key, "efficiency"],
+                    marginal_cost=costs.at[key, "VOM"],
+                    efficiency=efficiency_power.loc[bus],
+                    efficiency2=efficiency_heat.loc[bus],
+                    build_year=grouping_year,
+                    lifetime=lifetime.loc[bus],
+                )
+            elif generator == "biogas":
+                # uses the technological parameters of the central solid biomass CHP for biogas CHPs
+                key = "central solid biomass CHP"
+                # assuming biogas CHPs are relatively inflexible
+                p_min_pu = 0.5
+                # correcting for maximally available biogas potential at a given node
+                potential = (
+                    n.generators.query(
+                        "carrier.str.contains('biogas') and bus.str.startswith(@bus)"
+                    ).e_sum_max.sum()
+                    * 3
+                )
+                p_min_pu = min(p_min_pu, potential / p_nom[bus] * 8760)
+                # avoid numerical infeasibilities
+                p_min_pu -= 0.001
+                # upstream moved the biogas buses to spatial.gas.biogas
+                bus0 = (
+                    bus1 + " biogas"
+                    if bus1 + " biogas" in biogas_nodes
+                    else biogas_nodes[0]
+                )
+                n.add(
+                    "Link",
+                    bus,
+                    suffix=f" {generator} CHP-{grouping_year}",
+                    bus0=bus0,
+                    bus1=bus1,
+                    bus2=bus + " rural heat",
+                    carrier=f"{generator} CHP",
+                    p_nom=p_nom[bus],
+                    capital_cost=costs.at[key, "capital_cost"]
+                    * costs.at[key, "efficiency"],
+                    marginal_cost=costs.at[key, "VOM"],
+                    efficiency=efficiency_power.loc[bus],
+                    efficiency2=efficiency_heat.loc[bus]
+                    * 0.5,  # assuming 50% of the produced heat is used for heat loads outside the biogas CHP plant, roughly based on https://www.unendlich-viel-energie.de/erneuerbare/bioenergie/fachverband-biogas-praesentiert-aktuelle-branchenzahlen
+                    build_year=grouping_year,
+                    lifetime=lifetime.loc[bus],
+                )
 
 
 def main(n, inputs, params, costs, current_horizon: int) -> pypsa.Network:
@@ -1526,6 +1817,20 @@ def main(n, inputs, params, costs, current_horizon: int) -> pypsa.Network:
         return n
 
     logger.info("Applying PyPSA-DE modifications for horizon %s.", current_horizon)
+
+    if current_horizon == params.planning_horizons[0]:
+        add_german_chp_plants(
+            n,
+            costs,
+            german_chps_file=inputs.german_chps,
+            powerplants_file=inputs.powerplants,
+            grouping_years=params.existing_capacities["grouping_years_power"],
+            baseyear=current_horizon,
+            lifetime_values=params.costs["fill_values"],
+            lifetime_gas_chp=params.existing_capacities["fill_value_gas_chp_lifetime"],
+            capacity_threshold=params.existing_capacities["threshold_capacity"],
+            options=params.sector,
+        )
 
     if params.sector["transport"]:
         modify_mobility_demand(

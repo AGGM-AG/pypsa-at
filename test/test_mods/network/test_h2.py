@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 
+from mods.utils import network_config
 from test.conftest import require_config
 
 
@@ -18,8 +19,8 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
         )
 
     for year, n in nc.networks.items():
-        prefix = n.meta["run"]["prefix"]
-        run_name = n.meta["run"]["name"][0]
+        prefix = network_config(n)["run"]["prefix"]
+        run_name = network_config(n)["run"]["name"][0]
         # load the same CSV that prepare_sector_network.py consumed for this horizon
         csv_path = (
             project_root
@@ -52,7 +53,11 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
             )
 
         # Note: h2_zones_tyndp is an experimental feature and not tested yet
-        suffix = "H2 Z2" if n.meta["sector"].get("h2_zones_tyndp", False) else "H2"
+        suffix = (
+            "H2 Z2"
+            if network_config(n)["sector"].get("h2_zones_tyndp", False)
+            else "H2"
+        )
         expected_bus = csv["bus1"] + f" {suffix}"
         assert (gens["bus"].values == expected_bus.values).all(), (
             f"Unexpected link bus1 values in {year}"

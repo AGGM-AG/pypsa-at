@@ -14,6 +14,8 @@ import pandas as pd
 import pytest
 from overwrite_powerplants import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
 
+from mods.utils import network_config
+
 # Column header of the capacity in the Anlagenregister plant-level csv
 CAPACITY_COL = "engpassleistung_kw"
 POSTAL_TO_NUTS = pathlib.Path.cwd() / "data" / "pypsa-at" / "AT-Postal-to-NUTS.csv"
@@ -275,8 +277,8 @@ def _expected_at_biogas_per_node(n, threshold, project_root):
     resolution). The node total must exceed the existing_capacities
     threshold like in add_existing_baseyear.py.
     """
-    prefix = n.meta["run"]["prefix"]
-    run_name = n.meta["run"]["name"][0]
+    prefix = network_config(n)["run"]["prefix"]
+    run_name = network_config(n)["run"]["name"][0]
     csv_path = project_root / "resources" / prefix / run_name / "biogas_plants_at.csv"
     plants = pd.read_csv(csv_path)
     per_node = plants.groupby("bus")["Capacity"].sum()
@@ -293,7 +295,7 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
     # network carries the capacities mods.network.biogas assigned.
     n = nc[min(nc.index)]
 
-    threshold = n.meta["existing_capacities"]["threshold_capacity"]
+    threshold = network_config(n)["existing_capacities"]["threshold_capacity"]
     expected = _expected_at_biogas_per_node(n, threshold, project_root)
 
     at = n.links.query("carrier == 'biogas CHP'")

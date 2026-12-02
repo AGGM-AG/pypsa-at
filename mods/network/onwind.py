@@ -33,7 +33,6 @@ def _add_missing_components(
     efficiency: float,
     marginal_cost: float,
     capital_cost: float,
-    onight_cost: float,
 ) -> None:
     """
     Add missing brownfield components to the network
@@ -54,8 +53,6 @@ def _add_missing_components(
         Marginal cost for onwind components
     capital_cost
         Capital cost for onwind components
-    capital_cost
-        Onight cost for onwind components
 
     Returns
     -------
@@ -83,7 +80,6 @@ def _add_missing_components(
     new_components["efficiency"] = efficiency
     new_components["marginal_cost"] = marginal_cost
     new_components["capital_cost"] = capital_cost
-    new_components["onight_cost"] = onight_cost
     new_components = new_components.set_index("name")
 
     n.add(
@@ -170,7 +166,6 @@ def apply_onwind_brownfield(n: pypsa.Network, snakemake: Snakemake) -> None:
     capital_cost = _get_unique_value(
         at_onwind[at_onwind.build_year <= 2025].capital_cost
     )
-    onight_cost = _get_unique_value(at_onwind[at_onwind.build_year <= 2025].onight_cost)
     brownfield = brownfield[
         (brownfield.year + lifetime > current_year) & (brownfield.capacity > 0)
     ]
@@ -225,5 +220,4 @@ def apply_onwind_brownfield(n: pypsa.Network, snakemake: Snakemake) -> None:
         efficiency,
         marginal_cost,
         capital_cost,
-        onight_cost,
     )

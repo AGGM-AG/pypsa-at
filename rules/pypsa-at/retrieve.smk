@@ -109,29 +109,6 @@ if NEA_AT["source"] == "primary":
                 move(input[b], output[b])
 
 
-# FfE (Forschungsstelle für Energiewirtschaft) normalized industrial electricity
-# load profiles. `requests` and `json` are imported at module scope by rules/retrieve.smk,
-# included before this file (see Snakefile).
-
-
-rule retrieve_ffe_industry_load_profiles:
-    output:
-        f"{FFE_INDUSTRY_LOAD_PROFILES['folder']}/ffe_industry_load_profiles.json",
-    log:
-        logs_shared("retrieve_ffe_industry_load_profiles.log"),
-    retries: 2
-    resources:
-        mem_mb=1000,
-    params:
-        url=FFE_INDUSTRY_LOAD_PROFILES["url"],
-    message:
-        "Retrieving FfE normalized industrial electricity load profiles"
-    run:
-        data = requests.get(params.url, params={"id_opendata": 59}).json()
-        with open(output[0], "w") as f:
-            json.dump(data, f)
-
-
 if ANLAGENREGISTER["source"] == "build":
 
     rule retrieve_anlagenregister_at:

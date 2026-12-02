@@ -19,7 +19,7 @@
     },
     "postCreateCommand": "git fetch --unshallow && pixi run pre-commit install",
     "postAttachCommand": "",
-    "postStartCommand": "nohup python3 /IdeaProjects/pypsa-at/.devcontainer/relay.py >/tmp/relay.log 2>&1 &",
+    "postStartCommand": "mkdir -p /.jbdevcontainer/data/snkmt && chmod o-w /.jbdevcontainer /.jbdevcontainer/data /.jbdevcontainer/data/snkmt; nohup python3 /IdeaProjects/pypsa-at/.devcontainer/relay.py >/tmp/relay.log 2>&1 &",
     "customizations": {
       "jetbrains": {
         "backend": "PyCharm"

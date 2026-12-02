@@ -10,7 +10,11 @@ import pandas as pd
 import pypsa
 
 from mods.network.trajectories import aggregate_by_cluster_and_country
-from mods.utils import get_relevant_links_and_lines, resolve_tyndp_locations
+from mods.utils import (
+    get_relevant_links_and_lines,
+    network_config,
+    resolve_tyndp_locations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -263,7 +267,7 @@ def constraint_combined_solar_trajectories(
         existing_brownfield = brownfield_by_loc.at[loc]
 
         # determine brownfield correction
-        pyear = int(n.meta["wildcards"]["horizon"])
+        pyear = int(network_config(n)["wildcards"]["horizon"])
         deduction = 0  # for base year 2025
         if pyear > 2025:
             # reduce total boundaries by already built and still existing

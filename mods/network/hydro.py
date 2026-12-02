@@ -147,7 +147,6 @@ def add_phs_hydro(
                 p_nom_extendable=True,
                 lifetime=100,
                 capital_cost=costs.at["PHS", "capital_cost"] / 2,
-                onight_cost=costs.at["PHS", "investment"] / 2,
                 efficiency=np.sqrt(costs.at["PHS", "efficiency"]),
                 reversed=False,
             )
@@ -166,9 +165,6 @@ def add_phs_hydro(
                 p_nom_extendable=True,
                 lifetime=100,
                 capital_cost=costs.at["PHS", "capital_cost"]
-                * np.sqrt(costs.at["PHS", "efficiency"])
-                / 2,
-                onight_cost=costs.at["PHS", "investment"]
                 * np.sqrt(costs.at["PHS", "efficiency"])
                 / 2,
                 efficiency=np.sqrt(costs.at["PHS", "efficiency"]),
@@ -277,7 +273,6 @@ def add_phs_hydro(
                 p_nom_extendable=True,
                 lifetime=100,
                 capital_cost=costs.at["PHS", "capital_cost"] / 2,
-                onight_cost=costs.at["PHS", "investment"] / 2,
                 marginal_cost=costs.at["hydro", "marginal_cost"],
                 efficiency=costs.at["hydro", "efficiency"],
                 reversed=False,
@@ -294,7 +289,6 @@ def add_phs_hydro(
                 e_nom_extendable=True,
                 lifetime=100,
                 capital_cost=costs.at["Pumped-Storage-Hydro-store", "capital_cost"],
-                onight_cost=costs.at["Pumped-Storage-Hydro-store", "investment"],
                 e_cyclic=True,
             )
 
@@ -433,7 +427,6 @@ def add_ror_vintages(
     vintages["lifetime"] = ROR_VINTAGE_LIFETIME
     vintages["build_year"] = year
     vintages["capital_cost"] = costs.at["ror", "capital_cost"]
-    vintages["onight_cost"] = costs.at["ror", "investment"]
     n.add("Generator", vintages.index, **vintages)
 
     ror_yield = pd.Series(1.0, index=vintages.index)

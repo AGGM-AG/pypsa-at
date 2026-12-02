@@ -16,7 +16,7 @@ def test_onwind_brownfield_capacity(nc):
             brownfield.year.add(lifetime).gt(year) & (brownfield.capacity > 0)
         ]
 
-        base_year = min([int(year) for year in nc.networks.keys()])
+        base_year = min([int(year) for year in nc.networks.index])
         at_onwind = network.generators.query(
             "(carrier == 'onwind') & index.str.startswith('AT')"
         )

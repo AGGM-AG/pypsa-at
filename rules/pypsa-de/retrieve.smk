@@ -56,20 +56,6 @@ else:
                 scripts("pypsa-de/retrieve_ariadne_database.py")
 
 
-if (ARIADNE_TEMPLATE := dataset_version("ariadne_template"))["source"] in [
-    "primary",
-    "archive",
-]:
-
-    rule retrieve_ariadne_template:
-        input:
-            storage(ARIADNE_TEMPLATE["url"]),
-        output:
-            "data/template_ariadne_database.xlsx",
-        run:
-            move(input[0], output[0])
-
-
 if (OPEN_MASTR := dataset_version("open_mastr"))["source"] in ["primary", "archive"]:
 
     rule retrieve_open_mastr:

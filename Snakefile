@@ -4,9 +4,8 @@
 
 from pathlib import Path
 import yaml
-import sys
 from os.path import normpath, exists, join
-from shutil import copyfile, move, rmtree, unpack_archive
+from shutil import copyfile, move, rmtree
 from dotenv import load_dotenv
 from snakemake.utils import min_version
 
@@ -22,6 +21,7 @@ from scripts._helpers import (
     script_path_provider,
 )
 from scripts.lib.validation.config import (
+    migrate_deprecated_keys,
     normalize_config,
     validate_config,
     validate_scenarios,
@@ -30,11 +30,27 @@ from scripts.lib.validation.config import (
 
 configfile: "config/config.default.yaml"
 configfile: "config/plotting.default.yaml"
+
+
+if Path("config/config.yaml").exists() and yaml.safe_load(
+    Path("config/config.yaml").read_text()
+):
+
+    configfile: "config/config.yaml"
+
+
+# --- START: Block Maintained by PyPSA-AT ---
+# Config stack: PyPSA-DE layer, AT10 default configuration, then the AT
+# tech_colors overlay (last word on plotting).
 configfile: "config/config.de.yaml"
-configfile: "config/config.at.yaml"  # AT10 default configuration
-configfile: "config/plotting.at.yaml"  # AT-specific tech_colors overlay (last word on plotting)
+configfile: "config/config.at.yaml"
+configfile: "config/plotting.at.yaml"
 
 
+# --- END: Block Maintained by PyPSA-AT ---
+
+
+migrate_deprecated_keys(config)
 validated = validate_config(config)
 normalize_config(config, validated)
 
@@ -47,9 +63,6 @@ RDIR = get_rdir(run)
 PROJ_DIR = Path(workflow.snakefile).parent
 
 shadow_config = get_shadow(run)
-
-policy = run["shared_resources"]["policy"]
-exclude = run["shared_resources"]["exclude"]
 
 shared_resources = run["shared_resources"]["policy"]
 exclude_from_shared = run["shared_resources"]["exclude"]
@@ -90,6 +103,7 @@ include: "rules/common.smk"
 
 # Data constants
 OSM_DATASET = dataset_version("osm")
+# --- START: Block Maintained by PyPSA-AT ---
 KLIEN_POTENTIALS = dataset_version("klien_potentials")
 NEA_AT = dataset_version("nea-at")
 ANLAGENREGISTER = dataset_version("anlagenregister")
@@ -105,6 +119,7 @@ HEAT_DEMAND_DATASETS = {
 }
 WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 include: "rules/collect.smk"
@@ -115,8 +130,12 @@ include: "rules/compose.smk"
 include: "rules/solve.smk"
 include: "rules/postprocess.smk"
 include: "rules/development.smk"
+# --- START: Block Maintained by PyPSA-AT ---
 include: "rules/open-tyndp/retrieve.smk"  # Open-TYNDP data retrieval (PEMMDB, reference grids)
 include: "rules/open-tyndp/build.smk"  # Open-TYNDP build rules (PEMMDB capacity tables)
+
+
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 # Define output categories based on foresight mode
@@ -153,70 +172,9 @@ else:
     MYOPIC_OUTPUTS = []
 
 
-def get_sector_network_plots(w):
-    """Returns sector-specific network plots if enabled and not perfect foresight."""
-    if config["foresight"] == "perfect" or not config_provider("sector", "enabled")(w):
-        return []
-
-    plots = []
-    if config_provider("sector", "H2_network")(w):
-        plots.extend(
-            expand(
-                RESULTS + "maps/static/h2_network_{horizon}.pdf",
-                horizon=config["planning_horizons"],
-                run=config["run"]["name"],
-            )
-        )
-    if config_provider("sector", "gas_network")(w):
-        plots.extend(
-            expand(
-                RESULTS + "maps/static/ch4_network_{horizon}.pdf",
-                horizon=config["planning_horizons"],
-                run=config["run"]["name"],
-            )
-        )
-    return plots
-
-
-def get_balance_map_plots(w):
-    """Returns balance map plots (static + interactive) if configured and not perfect foresight."""
-    if config["foresight"] == "perfect":
-        return []
-
-    plots = []
-
-    # Static balance maps (PDF)
-    static_carriers = config_provider("plotting", "balance_map", "bus_carriers")(w)
-    if static_carriers:
-        plots.extend(
-            expand(
-                RESULTS + "maps/static/balance_map_{carrier}_{horizon}.pdf",
-                horizon=config["planning_horizons"],
-                run=config["run"]["name"],
-                carrier=static_carriers,
-            )
-        )
-
-        # Interactive balance maps (HTML)
-    interactive_carriers = config_provider(
-        "plotting", "balance_map_interactive", "bus_carriers"
-    )(w)
-    if interactive_carriers:
-        plots.extend(
-            expand(
-                RESULTS + "maps/interactive/balance_map_{carrier}_{horizon}.html",
-                horizon=config["planning_horizons"],
-                run=config["run"]["name"],
-                carrier=interactive_carriers,
-            )
-        )
-
-    return plots
-
-
+# --- START: Block Maintained by PyPSA-AT ---
 include: "rules/pypsa-de/retrieve.smk"
 include: "rules/pypsa-de/modifications.smk"
-include: "rules/pypsa-de/reporting.smk"
 
 
 resources_shared = path_provider("resources/", RDIR, True, [])
@@ -232,6 +190,9 @@ include: "rules/pypsa-at/build_sector.smk"  # PyPSA-AT sector build rules and ov
 include: "rules/pypsa-at/compose.smk"  # PyPSA-AT inputs and params for compose_network
 include: "rules/pypsa-at/solve.smk"  # PyPSA-AT specific solve rule extensions
 include: "rules/pypsa-at/collect.smk"  # PyPSA-AT specific collect rules
+
+
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 rule all:
@@ -256,8 +217,8 @@ rule all:
             else []
         ),
         (expand(MYOPIC_OUTPUTS, run=config["run"]["name"]) if MYOPIC_OUTPUTS else []),
-        get_sector_network_plots,
-        get_balance_map_plots,
+        sector_network_plot_paths,
+        balance_map_paths,
 
 
 rule create_scenarios:
@@ -384,6 +345,8 @@ rule filegraph:
         """
 
 
+# --- START: Block Maintained by PyPSA-AT ---
+# PyPSA-AT documentation is built with MkDocs from docs-at/.
 rule doc:
     output:
         directory("build/html"),
@@ -391,6 +354,9 @@ rule doc:
         "Build documentation."
     shell:
         "pixi run mkdocs build -d {output}"
+
+
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 rule sync:
@@ -417,12 +383,7 @@ rule sync_dry:
         """
 
 
-rule clean:
-    message:
-        "Remove all build results but keep downloaded data."
-    run:
-        import shutil
-
-        shutil.rmtree("resources")
-        shutil.rmtree("results")
-        print("Data downloaded to data/ has not been cleaned.")
+# use the one-line rule docstrings as job messages
+for r in workflow.rules:
+    if r.message is None and r.docstring:
+        r.message = r.docstring

@@ -2,7 +2,14 @@
 #
 # SPDX-License-Identifier: MIT
 """
-Create interactive energy balance maps for the defined carriers using `n.explore()`.
+Plots an interactive HTML map of the nodal energy balance of one bus carrier.
+
+Reads the solved network and computes the annual energy balance per bus and
+technology carrier with the PyPSA statistics module. Buses are drawn as split
+pie charts of supply and consumption, branches as arrows scaled by net
+transmission flow, and regions are shaded by the time-averaged marginal price.
+The map is rendered with pydeck through `n.explore()` and written as a
+self-contained HTML file with tooltips for inspection in a browser.
 """
 
 import geopandas as gpd
@@ -74,9 +81,8 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake(
             "plot_balance_map_interactive",
-            run="AT_KN2040",
-            horizon="2025",
-            carrier="gas",
+            horizon="2050",
+            carrier="H2",
         )
 
     configure_logging(snakemake)
@@ -98,7 +104,7 @@ if __name__ == "__main__":
 
     # Import
     n = pypsa.Network(snakemake.input.network)
-    sanitize_carriers(n, snakemake.config)
+    sanitize_carriers(n, snakemake.params.nice_names, snakemake.params.tech_colors)
     pypsa.options.params.statistics.round = 8
     pypsa.options.params.statistics.drop_zero = True
     pypsa.options.params.statistics.nice_names = False
@@ -126,29 +132,51 @@ if __name__ == "__main__":
     b_missing = n.carriers.query("color == '' or color.isnull()").index
     n.carriers.loc[b_missing, "color"] = missing_color
 
-    transmission_carriers = get_transmission_carriers(n, bus_carrier=carrier).rename(
-        {"name": "carrier"}
-    )
+    if carrier == "co2 stored" and "co2 dense" in n.buses.carrier.unique():
+        co2_carriers = ["co2 stored", "co2 dense"]
+        transmission_carriers = get_transmission_carriers(
+            n, bus_carrier=co2_carriers
+        ).rename({"name": "carrier"})
+
+        eb = n.statistics.energy_balance(
+            bus_carrier=co2_carriers,
+            groupby=["bus", "carrier"],
+        )
+        eb = eb.rename(
+            index=lambda value: value.replace("co2 dense", carrier), level="bus"
+        )
+        eb = eb.groupby(level=["component", "bus", "carrier"]).sum()
+    else:
+        transmission_carriers = get_transmission_carriers(
+            n, bus_carrier=carrier
+        ).rename({"name": "carrier"})
+
+        # --- START: Block Maintained by PyPSA-AT ---
+        # Show AC and low-voltage (distribution grid) balances together per
+        # location; the level is renamed to "bus" for the code below.
+        if carrier == "AC" and n.meta["sector"].get(
+            "electricity_distribution_grid", False
+        ):
+            carrier = [carrier, "low voltage"]
+
+        ### Pie charts
+        eb = n.statistics.energy_balance(
+            bus_carrier=carrier,
+            groupby=["location", "carrier"],
+        ).rename_axis(index={"location": "bus"})
+        # --- END: Block Maintained by PyPSA-AT ---
+
     components = transmission_carriers.unique("component")
     carriers = transmission_carriers.unique("carrier")
-
-    if carrier == "AC" and n.meta["sector"].get("electricity_distribution_grid", False):
-        carrier = [carrier, "low voltage"]
-
-    # Pie charts - compute energy balance per bus and carrier
-    eb = n.statistics.energy_balance(
-        bus_carrier=carrier,
-        groupby=["location", "carrier"],
-    )
 
     # Only carriers that are also in the energy balance
     carriers_in_eb = carriers[carriers.isin(eb.index.get_level_values("carrier"))]
 
     eb.loc[components] = eb.loc[components].drop(index=carriers_in_eb, level="carrier")
     eb = eb.dropna()
-    bus_size = eb.groupby(level=["location", "carrier"]).sum()
+    bus_size = eb.groupby(level=["bus", "carrier"]).sum()
 
-    # Line and links widths according to net annual flow
+    # line and links widths according to optimal capacity
     flow = n.statistics.transmission(groupby=False, bus_carrier=carrier)
     if not flow.empty:
         flow_reversed_mask = flow.index.get_level_values(1).str.contains("reversed")
@@ -157,7 +185,7 @@ if __name__ == "__main__":
         )
         flow = flow[~flow_reversed_mask].subtract(flow_reversed, fill_value=0)
 
-    # Extract line and link flows separately
+    # only line first index
     line_flow = (
         flow.loc[flow.index.get_level_values(0).str.contains("Line")]
         .copy()
@@ -170,30 +198,45 @@ if __name__ == "__main__":
     )
 
     branch_components = ["Link"]
+    # --- START: Block Maintained by PyPSA-AT ---
+    # carrier may be ["AC", "low voltage"] (see above)
     if "AC" in carrier:
         branch_components = ["Line", "Link"]
+    # --- END: Block Maintained by PyPSA-AT ---
 
-    # Weighted nodal marginal prices for regional choropleth
+    ### Prices
     buses = n.buses.query("carrier in @carrier").index
+    demand = (
+        n.statistics.energy_balance(
+            bus_carrier=carrier, aggregate_time=False, groupby=["bus", "carrier"]
+        )
+        .clip(lower=0)
+        .groupby("bus")
+        .sum()
+        .reindex(buses)
+        .rename(n.buses.location)
+        .T
+    )
+
     weights = n.snapshot_weightings.generators
     price = (
-        (
-            weights
-            @ n.buses_t.marginal_price.reindex(buses, axis=1).rename(
-                n.buses.location, axis=1
-            )
-            / weights.sum()
+        weights
+        @ n.buses_t.marginal_price.reindex(buses, axis=1).rename(
+            n.buses.location, axis=1
         )
-        .groupby(level=0)  # to combine AC and low voltage locations
-        .mean()
+        / weights.sum()
     )
+    # --- START: Block Maintained by PyPSA-AT ---
+    # combine AC and low voltage buses at the same location
+    price = price.groupby(level=0).mean()
+    # --- END: Block Maintained by PyPSA-AT ---
 
     co2_limit = co2_limit_name("upper")
     if carrier == "co2 stored" and co2_limit in n.global_constraints.index:
         co2_price = n.global_constraints.loc[co2_limit, "mu"]
         price = price - co2_price
 
-    # If only one price is available, use it for all regions
+    # if only one price is available, use this price for all regions
     if price.size == 1:
         regions["price"] = price.values[0]
         shift = round(abs(price.values[0]) / 20, 0)
@@ -207,7 +250,7 @@ if __name__ == "__main__":
     if settings["vmax"] is not None:
         vmax = settings["vmax"]
 
-    # Map colors using colormap normalization
+    # Map colors
     norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
     cmap = plt.get_cmap(cmap)
 
@@ -218,7 +261,7 @@ if __name__ == "__main__":
         alpha=region_alpha,
     )
 
-    # Create tooltips with units
+    # Create tooltips
     regions["tooltip_html"] = (
         "<b>"
         + regions.index
@@ -228,8 +271,8 @@ if __name__ == "__main__":
         + " "
         + region_unit
     )
-
-    # Regional choropleth layer
+    # regions["tooltip_html"] = regions["price"].round(2).astype(str)
+    # Create layer
     regions_layer = pdk.Layer(
         "GeoJsonLayer",
         regions,
@@ -242,7 +285,7 @@ if __name__ == "__main__":
         auto_highlight=True,
     )
 
-    deck = n.explore(
+    map = n.explore(
         branch_components=branch_components,
         bus_size=bus_size.div(unit_conversion),
         bus_split_circle=True,
@@ -260,13 +303,15 @@ if __name__ == "__main__":
         map_style=map_style,
     )
 
-    deck.layers.insert(0, regions_layer)
+    map.layers.insert(0, regions_layer)
 
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Export with PyPSA-AT augmentations (legends, controls) if evals is available
     try:
         from evals.plots.augmentations import augment_and_export_html
 
         augment_and_export_html(
-            deck,
+            map,
             n,
             carrier,
             unit_conversion,
@@ -275,4 +320,5 @@ if __name__ == "__main__":
             snakemake.output[0],
         )
     except ImportError:
-        deck.to_html(snakemake.output[0], offline=True)
+        map.to_html(snakemake.output[0], offline=True)
+    # --- END: Block Maintained by PyPSA-AT ---

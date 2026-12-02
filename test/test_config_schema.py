@@ -6,16 +6,20 @@
 
 import difflib
 import tempfile
+from functools import reduce
 from pathlib import Path
 
 import pytest
 import yaml
 
+from scripts._helpers import get_snapshots
 from scripts.lib.validation.config import (
+    DEPRECATED_KEYS,
     find_invalid_entries,
     generate_config_defaults,
     generate_config_schema,
     generate_plotting_defaults,
+    migrate_deprecated_keys,
     normalize_config,
     validate_config,
     validate_scenarios,
@@ -47,7 +51,7 @@ def _check_file_in_sync(existing_path: Path, generate_func, file_type: str):
     """Check if a file is in sync with the generated content."""
     assert existing_path.exists(), f"{existing_path} does not exist"
 
-    existing_content = existing_path.read_text()
+    existing_content = existing_path.read_text(encoding="utf-8")
 
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=f".{file_type}", delete=False
@@ -56,7 +60,7 @@ def _check_file_in_sync(existing_path: Path, generate_func, file_type: str):
 
     try:
         generate_func(temp_path)
-        generated_content = Path(temp_path).read_text()
+        generated_content = Path(temp_path).read_text(encoding="utf-8")
     finally:
         Path(temp_path).unlink(missing_ok=True)
 
@@ -79,7 +83,6 @@ def _check_file_in_sync(existing_path: Path, generate_func, file_type: str):
         )
 
 
-@pytest.mark.skip(reason="pypsa-de config diverges from upstream Pydantic schema")
 def test_config_default_yaml_in_sync(config_file, pytestconfig):
     """Test that config/config.default.yaml is in sync with Pydantic schema."""
     fix = pytestconfig.getoption("fix")
@@ -92,7 +95,6 @@ def test_config_default_yaml_in_sync(config_file, pytestconfig):
     )
 
 
-@pytest.mark.skip(reason="pypsa-de config diverges from upstream Pydantic schema")
 def test_plotting_default_yaml_in_sync(plotting_file, pytestconfig):
     """Test that config/plotting.default.yaml is in sync with Pydantic schema."""
     fix = pytestconfig.getoption("fix")
@@ -105,7 +107,6 @@ def test_plotting_default_yaml_in_sync(plotting_file, pytestconfig):
     )
 
 
-@pytest.mark.skip(reason="pypsa-de config diverges from upstream Pydantic schema")
 def test_config_schema_json_in_sync(schema_file, pytestconfig):
     """Test that config/schema.default.json is in sync with Pydantic schema."""
     fix = pytestconfig.getoption("fix")
@@ -174,23 +175,72 @@ class TestValidateScenarios:
             validate_scenarios(self.base, {"s1": override})
 
 
+@pytest.mark.parametrize(
+    "snapshots, match",
+    [
+        ({"inclusive": "left"}, "inclusive"),
+        ({"end": "2014-01-01"}, "needs a time"),
+        ({"end": "2013-03-08"}, "needs a time"),
+        ({"start": ["2013-01-01"], "end": ["2014-01-01"]}, "needs a time"),
+    ],
+)
+def test_snapshots_reject_legacy_settings(snapshots, match):
+    with pytest.raises(ValueError, match=match):
+        validate_config({"snapshots": snapshots})
+
+
+@pytest.mark.parametrize(
+    "start, end, length",
+    [
+        ("2013-01-01", "2013-12-31 23:00", 8760),
+        ("2013-03-01", "2013-03-07 23:00", 168),
+        ("2013-01-01", "2014-01-01 00:00", 8761),
+        ("2013-03-01 06:00", "2013-03-01 17:00", 12),
+        (["2013-01-01", "2013-07-01"], ["2013-01-01 23:00", "2013-07-01 23:00"], 48),
+    ],
+)
+def test_snapshots_include_first_and_last(start, end, length):
+    config = validate_config({"snapshots": {"start": start, "end": end}})
+    assert len(get_snapshots(config.snapshots)) == length
+
+
+@pytest.mark.parametrize("tes", [True, False])
+def test_migrate_deprecated_keys(tes):
+    cfg = {"sector": {"tes": tes}}
+    with pytest.warns(FutureWarning, match="sector.tes"):
+        migrate_deprecated_keys(cfg)
+    assert cfg == {
+        "sector": {"ttes": tes, "district_heating": {"ptes": {"enable": tes}}}
+    }
+
+
+def test_migrate_deprecated_keys_ignores_current_keys():
+    cfg = {"sector": {"ttes": False}, "countries": ["DE"]}
+    migrate_deprecated_keys(cfg)
+    assert cfg == {"sector": {"ttes": False}, "countries": ["DE"]}
+
+
+@pytest.mark.parametrize("old", DEPRECATED_KEYS)
+def test_deprecated_keys_not_in_default_config(old, config_file):
+    *parents, key = old.split(".")
+    defaults = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert key not in reduce(dict.get, parents, defaults)
+
+
 def _load_config(path: str) -> dict:
-    return yaml.safe_load(Path(path).read_text()) or {}
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
 
 
+# --- START: Block Maintained by PyPSA-AT ---
 # PyPSA-AT config sections are not modelled in scripts/lib/validation/config
-# yet. The strict unknown-key check arrived with the 2026-10 PyPSA-DE merge
-# (PyPSA-Eur #2307); writing the AT schema models is postponed to a separate
-# task instead of being done in the merge PR.
+# yet; writing the AT schema models is a separate follow-up task.
 _SCHEMA_XFAILS = {
     "config.at10.yaml": pytest.mark.xfail(
         reason=(
             "Postponed: AT config keys (mods, demand, "
             "clustering.administrative.AT, industry.annual_demand_overrides, "
             "solving.constraints.limits_volume_min, ...) have no schema models "
-            "in scripts/lib/validation/config yet. The strict unknown-key check "
-            "came with the 2026-10 PyPSA-DE merge; adding the AT models is a "
-            "separate follow-up task."
+            "in scripts/lib/validation/config yet."
         ),
         raises=AssertionError,
         strict=True,
@@ -198,14 +248,17 @@ _SCHEMA_XFAILS = {
     "config.dach.yaml": pytest.mark.xfail(
         reason=(
             "Upstream PyPSA-DE test config, kept identical to PyPSA-DE: it still "
-            "uses the removed `scenario` section and "
-            "clustering.temporal.resolution_sector. Not run by AT CI; fixed "
-            "when PyPSA-DE migrates it and the next merge brings it in."
+            "uses the removed `scenario` section. Not run by AT CI."
         ),
         raises=AssertionError,
         strict=True,
     ),
 }
+_TEST_CONFIGS = [
+    pytest.param(p, marks=_SCHEMA_XFAILS[p.name]) if p.name in _SCHEMA_XFAILS else p
+    for p in sorted(Path("config/test").glob("config.*.yaml"))
+]
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 class TestFindInvalidEntries:
@@ -216,21 +269,14 @@ class TestFindInvalidEntries:
         assert set(invalid) == {
             "country",
             "clustering.cluster_network.nclusters",
-            "snapshots.inclusive",
+            "snapshots",
             "clustering.temporal.averaging",
             "conventional.fuel_price_rolling_window",
         }
 
-    @pytest.mark.parametrize(
-        "test_config",
-        [
-            pytest.param(p, marks=_SCHEMA_XFAILS[p.name])
-            if p.name in _SCHEMA_XFAILS
-            else p
-            for p in sorted(Path("config/test").glob("config.*.yaml"))
-        ],
-        ids=str,
-    )
+    # --- START: Block Maintained by PyPSA-AT ---
+    @pytest.mark.parametrize("test_config", _TEST_CONFIGS, ids=str)
+    # --- END: Block Maintained by PyPSA-AT ---
     def test_passes_valid_config(self, test_config):
         assert not find_invalid_entries(_load_config(test_config))
 
@@ -246,3 +292,29 @@ def test_config_file_is_valid(configfile):
     assert not invalid, f"Invalid config entries in {configfile}:\n" + "\n".join(
         f"  - {path}: {'; '.join(msgs)}" for path, msgs in invalid.items()
     )
+
+
+class TestLineTypes:
+    def test_default_defines_380kv(self):
+        config = validate_config({})
+        assert 380.0 in config.lines.types
+
+    def test_missing_380kv_is_rejected(self):
+        with pytest.raises(ValueError, match="380"):
+            validate_config(
+                {"lines": {"types": {220.0: "Al/St 240/40 2-bundle 220.0"}}}
+            )
+
+
+def test_removed_pypsa_eur_section_is_rejected():
+    with pytest.raises(ValueError, match="pypsa_eur"):
+        validate_config({"pypsa_eur": {"Generator": ["onwind"]}})
+
+
+def test_removed_oetc_section_is_rejected():
+    with pytest.raises(ValueError, match="oetc"):
+        validate_config({"solving": {"oetc": {"name": "pypsa-eur"}}})
+
+
+def test_empty_oetc_section_from_former_default_is_accepted():
+    validate_config({"solving": {"oetc": None}})

@@ -55,9 +55,9 @@ from typing import Literal
 
 import country_converter as coco
 import pandas as pd
+from _tyndp_helpers import interpolate_demand
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._tyndp_helpers import interpolate_demand
 
 logger = logging.getLogger(__name__)
 cc = coco.CountryConverter()

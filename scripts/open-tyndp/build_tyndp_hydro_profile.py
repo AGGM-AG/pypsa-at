@@ -21,6 +21,7 @@ import logging
 
 import pandas as pd
 import xarray as xr
+from _tyndp_helpers import safe_pyear
 from tqdm.contrib.itertools import product
 
 from scripts._helpers import (
@@ -28,7 +29,6 @@ from scripts._helpers import (
     get_snapshots,
     set_scenario_config,
 )
-from scripts._tyndp_helpers import safe_pyear
 
 logger = logging.getLogger(__name__)
 

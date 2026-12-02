@@ -7,7 +7,7 @@ import pytest
 from pypsa import Network, NetworkCollection
 
 from mods.constants import HYDRO_CARRIER_MAPPING
-from mods.utils import resolve_tyndp_locations
+from mods.utils import network_config, resolve_tyndp_locations
 from test.conftest import require_config
 
 AT_ROR_MAX = ("AT", "ror", "Generator-p_nom", "max")
@@ -26,8 +26,8 @@ def _uses_klien_ror_corridor(n: Network, year: int) -> bool:
 
     The base planning horizon always keeps its PEMMDB row.
     """
-    enabled = n.meta["mods"]["update_hydro_capacities_AT"]["enable"]
-    return enabled and year != min(n.meta["planning_horizons"])
+    enabled = network_config(n)["mods"]["update_hydro_capacities_AT"]["enable"]
+    return enabled and year != min(network_config(n)["planning_horizons"])
 
 
 def _is_at_ror_max(df: pd.DataFrame, region: str) -> pd.Series:
@@ -51,8 +51,8 @@ def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
     for year, n in nc.networks.items():
         # resolve the location mapping for the run's clustering configuration
         location_mapping = resolve_tyndp_locations(
-            n.meta["clustering"]["administrative"],
-            n.meta["mods"]["modify_nuts3_shapes"],
+            network_config(n)["clustering"]["administrative"],
+            network_config(n)["mods"]["modify_nuts3_shapes"],
         )
         PYPSA_TO_TYNDP_LOCATIONS = _reverse_dict(location_mapping)
         trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])

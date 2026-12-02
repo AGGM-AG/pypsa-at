@@ -49,7 +49,7 @@ def build_distribution_keys(
         If a model region has no Energiemosaik value.
     """
     keys = pd.DataFrame(
-        {carrier: population for carrier in NEA_BASE_LOAD_SECTORS},
+        dict.fromkeys(NEA_BASE_LOAD_SECTORS, population),
         index=population.index,
     )
     if energiemosaik is None:

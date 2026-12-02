@@ -276,11 +276,31 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
             scripts("pypsa-at/build_kfz_bestand_at.py")
 
 
+rule build_transport_pop_layout_at:
+    input:
+        clustered_pop_layout=resources("pop_layout.csv"),
+        transport_data_raw=resources("transport_data_raw_at.csv"),
+    output:
+        pop_layout=resources("pop_layout_transport_at.csv"),
+    log:
+        logs("build_transport_pop_layout_at.log"),
+    threads: 1
+    resources:
+        mem_mb=1000,
+    message:
+        "Mapping nodes with regional car stock data to their own rows"
+    script:
+        scripts("pypsa-at/build_transport_pop_layout_at.py")
+
+
 use rule build_transport_demand as build_transport_demand_at with:
     input:
         **{
             **rules.build_transport_demand.input,
             "transport_data_raw": resources("transport_data_raw_at.csv"),
+            "clustered_pop_layout": rules.build_transport_pop_layout_at.output[
+                "pop_layout"
+            ],
         },
     output:
         transport_demand=resources("transport_demand_at_unpatched.csv"),

@@ -14,9 +14,9 @@ Cleaned CSV file with all TYNDP trajectories (`p_nom_min`, `p_nom_max`) in long 
 import logging
 
 import pandas as pd
+from _tyndp_helpers import SCENARIO_DICT, map_tyndp_carrier_names
 
 from scripts._helpers import configure_logging, set_scenario_config
-from scripts._tyndp_helpers import SCENARIO_DICT, map_tyndp_carrier_names
 
 logger = logging.getLogger(__name__)
 

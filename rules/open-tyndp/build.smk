@@ -24,8 +24,17 @@ Conditional on sector coupling (either flag):
   clean_tyndp_h2_imports, build_tyndp_h2_imports, clean_tyndp_smr
 """
 
-# safe_pyear is used in _input_hydro_inflows below.
-from scripts._tyndp_helpers import safe_pyear
+# safe_pyear is used in _input_hydro_inflows below. The helpers live in the
+# hyphenated scripts/open-tyndp/ directory, which is not an importable package.
+from importlib.util import module_from_spec, spec_from_file_location
+
+_tyndp_helpers_spec = spec_from_file_location(
+    "_tyndp_helpers",
+    PROJ_DIR / "scripts" / "open-tyndp" / "_tyndp_helpers.py",
+)
+_tyndp_helpers = module_from_spec(_tyndp_helpers_spec)
+_tyndp_helpers_spec.loader.exec_module(_tyndp_helpers)
+safe_pyear = _tyndp_helpers.safe_pyear
 
 
 def _pemmdb_techs(w):

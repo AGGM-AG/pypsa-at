@@ -22,11 +22,11 @@ def sector_options():
         "EV_lower_degree_factor": 0.0,
         "EV_upper_degree_factor": 0.0,
         # Required by define_spatial
-        "biomass_transport": False,
+        "biomass_spatial": False,
+        "waste_spatial": False,
+        "hbi_relocation": False,
         "co2_spatial": False,
-        "co2_network": False,
         "gas_network": False,
-        "regional_gas_demand": False,
         "ammonia": False,
         "methanol": {
             "regional_methanol_demand": False,
