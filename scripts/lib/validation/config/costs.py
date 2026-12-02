@@ -73,17 +73,9 @@ class CostsConfig(BaseModel):
         default_factory=_FillValuesConfig,
         description="Default values if not specified for a technology in `resources/costs.csv`.",
     )
-    custom_cost_fn: str | None = Field(
+    custom_cost_fn: str | list[str] | None = Field(
         "data/custom_costs.csv",
-        description="Path to the custom costs file. None if it should not be used. Default `data/custom_costs.csv` contains minor adjustments for stabilising the optimisation results.",
-    )
-    use_list: bool | None = Field(
-        True,
-        description="Whether to use the custom_costs_fn_list config for the creation of custom costs",
-    )
-    custom_cost_fn_list: list[str] | None = Field(
-        default=["data/custom_costs.csv", "data/pypsa-de/custom_costs_nep_2023.csv"],
-        description="Path to the custom costs files. Default files contain minor adjustments for stabilising the optimisation results.",
+        description="Path or list of paths to custom costs files. Files are applied in order, so later files override earlier ones per technology and parameter. Leave empty or `[]` to disable. Default `data/custom_costs.csv` contains minor adjustments for stabilising the optimisation results.",
     )
     overwrites: dict[str, dict[str, float]] = Field(
         default_factory=dict,

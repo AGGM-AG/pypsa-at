@@ -3,14 +3,28 @@
 # SPDX-License-Identifier: MIT
 
 """
-Compose network by combining all electricity and sector components.
+Compose the network for one planning horizon from the electricity and
+sector-coupling building blocks.
+
+Starting from the clustered base network, the script adds the electricity
+components (`add_electricity`), the sector-coupling components if enabled
+(`prepare_sector_network`), applies temporal aggregation and the final
+preparation for solving (`prepare_network`), and then handles the planning
+horizon according to the foresight mode. In the first horizon of a myopic or
+perfect foresight run, existing capacities are added (`add_existing_baseyear`).
+In later myopic horizons, the optimised capacities of the previous horizon's
+solved network are carried over as brownfield (`add_brownfield`). Under
+perfect foresight, the horizon is stacked onto the previous composed network
+to form a multi-period network (`prepare_perfect_foresight`). Finally, CO2
+budget constraints and configured adjustments to costs and potentials are
+applied and the network is exported for solving.
 """
 
 import logging
 
 import pypsa
 
-# --- START: Block Maintained by PyPSA-AT ----------
+# --- START: Block Maintained by PyPSA-AT ---
 from mods import (
     modify_prenetwork as apply_pypsa_at_modifications,
 )
@@ -18,7 +32,7 @@ from mods import (
     prepare_sector_network as add_sector_components_at,
 )
 
-# --- END: Block Maintained by PyPSA-AT ----------
+# --- END: Block Maintained by PyPSA-AT ---
 from scripts._helpers import (
     configure_logging,
     load_costs,
@@ -41,13 +55,12 @@ from scripts.prepare_network import (
 from scripts.prepare_network import main as prepare_network_for_solving
 from scripts.prepare_perfect_foresight import apply_phase_outs
 from scripts.prepare_perfect_foresight import main as prepare_perfect_foresight
-from scripts.prepare_sector_network import (
-    main as add_sector_components,
-)
+from scripts.prepare_sector_network import cluster_heat_buses
+from scripts.prepare_sector_network import main as add_sector_components
 
 logger = logging.getLogger(__name__)
 
-SECTOR_RENEWABLE_CARRIERS = {"solar rooftop"}
+SECTOR_RENEWABLE_CARRIERS = {"solar rooftop", "afforestation", "biochar", "perennials"}
 
 
 if __name__ == "__main__":
@@ -63,7 +76,6 @@ if __name__ == "__main__":
     set_scenario_config(snakemake)
 
     # Extract configuration and parameters
-    config = snakemake.config
     params = snakemake.params
     inputs = snakemake.input
 
@@ -92,18 +104,21 @@ if __name__ == "__main__":
     if sector_mode:
         add_sector_components(n, inputs, params, costs, nyears, current_horizon)
 
-    apply_temporal_aggregation(n, inputs, params)
+    n = apply_temporal_aggregation(n, inputs, params)
 
-    # --- START: Block Maintained by PyPSA-AT ----------
+    # --- START: Block Maintained by PyPSA-AT ---
     # AT sector components need the aggregated snapshots, as in the former
     # prepare_sector_network step
     if sector_mode:
         add_sector_components_at(n, snakemake, costs, nyears)
-    # --- END: Block Maintained by PyPSA-AT ----------
+    # --- END: Block Maintained by PyPSA-AT ---
 
     renewable_carriers = sorted(
-        set(params.renewable_carriers)
-        | (SECTOR_RENEWABLE_CARRIERS & set(n.generators.carrier))
+        set(params.electricity["renewable_carriers"])
+        | (
+            SECTOR_RENEWABLE_CARRIERS
+            & (set(n.generators.carrier) | set(n.links.carrier))
+        )
     )
 
     if foresight != "overnight" and is_first_horizon:
@@ -113,16 +128,15 @@ if __name__ == "__main__":
                 n, str(current_horizon), renewable_carriers
             )
 
-    prepare_network_for_solving(n, inputs, params, costs, nyears, current_horizon)
+    if sector_mode and params.sector["cluster_heat_buses"]:
+        cluster_heat_buses(n)
+
+    prepare_network_for_solving(n, inputs, params, nyears, current_horizon)
 
     if foresight == "myopic" and not is_first_horizon:
         apply_brownfield(
             n, n_previous, inputs, params, current_horizon, renewable_carriers
         )
-
-    # --- START: Block Maintained by PyPSA-AT ----------
-    # PyPSA-DE modifications run inside apply_pypsa_at_modifications below
-    # --- END: Block Maintained by PyPSA-AT ----------
 
     if foresight == "perfect":
         n = prepare_perfect_foresight(n, n_previous, params, current_horizon)
@@ -136,15 +150,17 @@ if __name__ == "__main__":
     maybe_adjust_costs_and_potentials(n, adjustments["electricity"], current_horizon)
     maybe_adjust_costs_and_potentials(n, adjustments["sector"], current_horizon)
 
-    # --- START: Block Maintained by PyPSA-AT ----------
+    # --- START: Block Maintained by PyPSA-AT ---
     # PyPSA-DE, then AT modifications, as late as possible so that AT takes precedence
     apply_pypsa_at_modifications(n, snakemake)
-    # --- END: Block Maintained by PyPSA-AT ----------
+    # --- END: Block Maintained by PyPSA-AT ---
 
     sanitize_custom_columns(n)
-    sanitize_carriers(n, config)
+    sanitize_carriers(n, params.nice_names, params.tech_colors)
     sanitize_locations(n)
-    n.meta = dict(config, **dict(wildcards=dict(snakemake.wildcards)))
+    n.meta["snakemake_config"] = dict(
+        snakemake.config, wildcards=dict(snakemake.wildcards)
+    )
     if n.investment_periods.empty:
         n.consistency_check()
     else:

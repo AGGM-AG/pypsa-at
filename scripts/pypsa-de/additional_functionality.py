@@ -18,7 +18,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
 
         for carrier in limits_capacity[c.name]:
             for ct in limits_capacity[c.name][carrier]:
-                if investment_year not in limits_capacity[c.name][carrier][ct].keys():
+                if investment_year not in limits_capacity[c.name][carrier][ct]:
                     continue
 
                 limit = 1e3 * limits_capacity[c.name][carrier][ct][investment_year]
@@ -29,7 +29,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
 
                 # --- START: Block Maintained by PyPSA-AT ----------
                 # extension to support regions in constraints
-                if ct in n.meta["countries"]:
+                if ct in n.meta["snakemake_config"]["countries"]:
                     location_mask = c.static.index.str[:2] == ct
                 elif ct in n.static("Bus")["location"].unique():  # clustered regions
                     location_mask = c.static.index.str.startswith(ct)
@@ -124,7 +124,7 @@ def add_production_limits(n, investment_year, limits_production, sense="maximum"
 
     for carrier in limits_production["Link"]:
         for ct in limits_production["Link"][carrier]:
-            if investment_year not in limits_production["Link"][carrier][ct].keys():
+            if investment_year not in limits_production["Link"][carrier][ct]:
                 continue
 
             limit = 1e6 * limits_production["Link"][carrier][ct][investment_year]
@@ -221,7 +221,7 @@ def add_power_limits(n, investment_year, limits_power_max):
         return aux_pos, aux_neg
 
     for ct in limits_power_max:
-        if investment_year not in limits_power_max[ct].keys():
+        if investment_year not in limits_power_max[ct]:
             continue
 
         lim = 1e3 * limits_power_max[ct][investment_year]  # in MW
@@ -891,7 +891,7 @@ def add_decentral_heat_budgets(n, decentral_heat_budgets, investment_year):
             )
             continue
 
-        if investment_year not in budget_dict["DE"].keys():
+        if investment_year not in budget_dict["DE"]:
             logger.warning(
                 f"No decentral {asset_type} budget for {investment_year} found in the config file. Skipping."
             )

@@ -145,7 +145,6 @@ def build_biogas_chp_links(
             "efficiency": efficiency,
             # NB: costs are per MWel, Link capacities are per MW of biogas input
             "capital_cost": costs.at[COST_KEY, "capital_cost"] * efficiency,
-            "onight_cost": costs.at[COST_KEY, "investment"] * efficiency,
             "marginal_cost": costs.at[COST_KEY, "VOM"] * efficiency,
             "build_year": grouping_year.astype(int),
             "lifetime": aggregated["lifetime"].to_numpy(),

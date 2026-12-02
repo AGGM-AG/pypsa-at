@@ -5,7 +5,8 @@
 """
 PyPSA-AT patch to the compose_network rule.
 
-Upstream composes the network in a single rule. The AT inputs and params of
+Upstream composes the network in a single rule; PyPSA-DE extends it as
+``compose_network_de`` (rules/pypsa-de/modifications.smk). The AT inputs and params of
 the former ``prepare_sector_network_at``, ``add_existing_baseyear_at`` and
 ``modify_prenetwork_at`` overrides are merged into it here. The AT hooks in
 ``scripts/compose_network.py`` consume them.
@@ -13,8 +14,8 @@ the former ``prepare_sector_network_at``, ``add_existing_baseyear_at`` and
 
 
 def get_compose_inputs_at(w):
-    """Upstream compose inputs plus the AT replacements and additions."""
-    inputs = get_compose_inputs(w)
+    """PyPSA-DE compose inputs plus the AT replacements and additions."""
+    inputs = get_compose_inputs_de(w)
 
     # former prepare_sector_network_at: AT replacements of upstream inputs
     if config_provider("demand", "transport", "use_nea_demand")(w):
@@ -93,6 +94,7 @@ def get_compose_inputs_at(w):
             "mods/demand/electricity.py",
             "mods/demand/heat_demand.py",
             "mods/demand/industrial_demand.py",
+            "mods/demand/transport.py",
             "mods/constants.py",
             "mods/utils.py",
         ],
@@ -100,11 +102,11 @@ def get_compose_inputs_at(w):
     return inputs
 
 
-use rule compose_network as compose_network_at with:
+use rule compose_network_de as compose_network_at with:
     input:
         unpack(get_compose_inputs_at),
     params:
-        **rules.compose_network.params,
+        **rules.compose_network_de.params,
         # former prepare_sector_network_at
         consider_efficiency_classes=config_provider(
             "clustering", "consider_efficiency_classes"
@@ -114,6 +116,8 @@ use rule compose_network as compose_network_at with:
         carrier_to_load_mapping=config_provider("demand", "carrier_to_load_mapping"),
         annual_demand_overrides=config_provider("industry", "annual_demand_overrides"),
         update_hydro_capacities_AT=config_provider("mods", "update_hydro_capacities_AT"),
+        aviation_demand_factor=config_provider("mods", "aviation_demand_factor"),
+        bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),
         # former modify_prenetwork_at
         klien_potential_limits_technologies=config_provider(
             "mods", "klien_potential_limits", "technologies"
@@ -143,4 +147,4 @@ use rule compose_network as compose_network_at with:
         ),
 
 
-ruleorder: compose_network_at > compose_network
+ruleorder: compose_network_at > compose_network_de > compose_network

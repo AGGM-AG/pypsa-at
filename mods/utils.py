@@ -198,7 +198,7 @@ def attach_resource_to_network_meta(
     if not hasattr(n, "meta"):
         raise AttributeError("Network is missing meta attribute!")
 
-    if "resources" not in n.meta.keys():
+    if "resources" not in n.meta:
         n.meta["resources"] = {}
 
     existing_keys = set(n.meta["resources"].keys())
@@ -217,6 +217,27 @@ def attach_resource_to_network_meta(
 
     n.meta["resources"] |= dct
     logger.info(f"Attached {dct.keys()} to network meta.")
+
+
+def network_config(n: Network) -> dict:
+    """
+    Return the workflow configuration stored with a network.
+
+    PyPSA-Eur >= v2026.11 stores the configuration (with the wildcards) under
+    ``n.meta["snakemake_config"]``; older networks store it in ``n.meta``
+    itself. ``n.meta["resources"]`` stays at the top level in both cases.
+
+    Parameters
+    ----------
+    n
+        A composed or solved network.
+
+    Returns
+    -------
+    :
+        The configuration dictionary.
+    """
+    return n.meta.get("snakemake_config", n.meta)
 
 
 def attach_resources_to_network_meta(n: Network, snakemake: Snakemake) -> None:
@@ -248,8 +269,11 @@ def attach_resources_to_network_meta(n: Network, snakemake: Snakemake) -> None:
             .xs(energy_year, level="year")
             .to_dict(orient="tight")
         ),
-        "co2_totals": lambda path: pd.read_csv(path, index_col=0).to_dict(
-            orient="tight"
+        # one row per country: the 1990 baseline of the national CO2 budgets
+        "co2_totals": lambda path: (
+            pd.read_csv(path, index_col=[0, 1])
+            .xs(1990, level="year")
+            .to_dict(orient="tight")
         ),
         "aggm_gas_pipeline_data": lambda path: pd.read_csv(path, index_col=0).to_dict(),
         "inflow_data": lambda path: (
@@ -274,9 +298,9 @@ def attach_resources_to_network_meta(n: Network, snakemake: Snakemake) -> None:
     for name, file in resources.items():
         path = Path(file)
         suffix = path.suffix
-        if name in filename_readers.keys():
+        if name in filename_readers:
             attach_resource_to_network_meta(n, {name: filename_readers[name](path)})
-        elif suffix in suffix_readers.keys():
+        elif suffix in suffix_readers:
             attach_resource_to_network_meta(n, {name: suffix_readers[suffix](path)})
         else:
             logger.warning(

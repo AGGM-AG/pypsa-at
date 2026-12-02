@@ -74,6 +74,7 @@ existing_capacities:
   grouping_years_power: [1900, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025]
   grouping_years_heat: [1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2024] # heat grouping years >= baseyear will be ignored
   fill_value_gas_chp_lifetime: 40 # if no explicit lifetime is given use 40 years. The number was chosen s.t. the existing capacities in 2020 match with statistics.
+  solar_rooftop_ratio: 0.6 # moved from config.default.yaml (upstream: 0.5)
 
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#countries
@@ -83,8 +84,7 @@ countries: ['AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'FR', 'GB', 'LU', 'NL', 'NO', 'P
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#snapshots
 snapshots:
   start: "2013-01-01"
-  end: "2014-01-01"
-  inclusive: 'left'
+  end: "2013-12-31 23:00"
 
 atlite:
   default_cutout: europe-2013-sarah3-era5
@@ -300,23 +300,6 @@ sector:
       2040: 0.5
       2045: 0.75
       2050: 1.0
-    subnodes:
-      enable: false
-      nlargest: 40
-      census_areas:
-        enable: true
-        min_district_heating_share: 0.01
-        processing:
-          min_area: [10000, 100000, 0, 1000000]
-          buffer_factor: [0.01, 0.05, 0.05, 0]
-      limit_ptes_potential:
-        enable: true
-        limit_mother_nodes: true
-        excluder_resolution: 10
-        osm_landcover_codes: [21, 23, 32, 33]
-        max_groundwater_depth: -10
-        min_area: 10000
-        default_capacity: 4500
   heat_vent:
     urban central: true
     urban decentral: true
@@ -334,7 +317,6 @@ sector:
   regional_oil_demand: true  #set to true if regional CO2 constraints needed
   regional_coal_demand: true  #set to true if regional CO2 constraints needed
   gas_network: false
-  regional_gas_demand: true
   regional_co2_sequestration_potential:
     enable: false
   co2_sequestration_potential: # Oriented towards PIK-BIOMIP estimates 
@@ -396,14 +378,7 @@ industry:
   # 15 Mt HVC production (from IDEES) -> 6 Mt Plastikabfälle,
   # To substitute for other waste, assume all Plastikabfall is used energetically whereas in reality ~40% is recycled
   # see https://github.com/PyPSA/pypsa-ariadne/pull/292
-  HVC_environment_sequestration_fraction:
-    2020: 0.6
-    2025: 0.6
-    2030: 0.6
-    2035: 0.6
-    2040: 0.6
-    2045: 0.6
-    2050: 0.6
+  HVC_environment_sequestration_fraction: 0.6
   waste_to_energy: true
   waste_to_energy_cc: true
 
@@ -411,6 +386,9 @@ industry:
 solving:
   runtime: 12h
   mem_mb: 70000 #30000 is OK for 22 nodes, 365H; 140000 for 22 nodes 3H; 400000 for 44 nodes 3H
+  solver_options:
+    gurobi-default:
+      threads: 16 # moved from config.default.yaml (upstream: 32)
   options:
     transmission_losses:
       mode: "secants"
@@ -661,6 +639,11 @@ solving:
 plotting:
   tech_colors:
     load: "#111100"
+    # moved from config/plotting.default.yaml (carriers of the German CHP brownfield)
+    biogas CHP: "#92d46c"
+    urban central lignite CHP: "#8d5e56"
+    urban central coal CHP: "#8d5e56"
+    biomass to liquid CC: "#32DDD2"
     H2 pipeline (Kernnetz): '#6b3161'
     renewable oil: '#c9c9c9'
     urban central H2 retrofit CHP: '#ff0000'
@@ -694,23 +677,6 @@ electricity:
     force: 2045
     cost_factor: 0.15 # repurposing cost of OCGT gas to H2 in % investment cost in EUR/MW source: Christidis et al (2023) - H2-Ready-Gaskraftwerke, Table 3 https://reiner-lemoine-institut.de/wp-content/uploads/2023/11/RLI-Studie-H2-ready_DE.pdf
     efficiency_loss: 0.05
-
-pypsa_eur:
-  Bus:
-  - AC
-  Link:
-  - DC
-  Generator:
-  - onwind
-  - offwind-ac
-  - offwind-dc
-  - solar-hsat
-  - solar
-  - ror
-  StorageUnit:
-  - PHS
-  - hydro
-  Store: []
 
 must_run:
   2025:
@@ -748,9 +714,6 @@ data:
   ariadne_database_internal:
     source: primary
     version: latest
-  ariadne_template:
-    source: archive
-    version: latest
   open_mastr:
     source: archive
     version: latest
@@ -759,7 +722,7 @@ data:
     version: latest
   costs:
     source: primary
-    version: latest
+    version: v0.14.0-2020-v2 # PyPSA-DE cost calibration; was "latest" before PyPSA-Eur added v0.15/v0.16
   powerplants:
     source: primary
     version: latest

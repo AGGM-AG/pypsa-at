@@ -48,12 +48,6 @@ def unravel_gas_import_and_production(
     """
     config = snakemake.config
     gas_generators = n.static("Generator").query("carrier == 'gas'")
-    if gas_generators.empty and config["gas_compression_losses"]:
-        logger.debug(
-            "Skipping unravel gas generators because "
-            "industry.gas_compression_losses is set."
-        )
-        return
 
     if not config["mods"]["unravel_natural_gas_imports"]["enable"]:
         logger.debug(

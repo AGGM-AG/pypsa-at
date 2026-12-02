@@ -839,15 +839,14 @@ class SankeyChart:
         )
 
         # rename losses carrier to shorten the display table by summarizing to bus_carrier
-        to_bus_carrier = {
-            c: bc
-            for c, bc in zip(
+        to_bus_carrier = dict(
+            zip(
                 losses.index.get_level_values("carrier"),
                 losses.index.get_level_values("bus_carrier").map(
                     lambda x: x.replace(" losses", "")
                 ),
             )
-        }
+        )
         to_groups = {bus_carrier: k for k, v in GROUPS.items() for bus_carrier in v}
         losses = (
             losses.pipe(rename_aggregate, to_bus_carrier)
@@ -875,7 +874,7 @@ class SankeyChart:
         )
         for node in self.nodes.index:
             # skip left and right border nodes because they are never balanced
-            if not any([s in node for s in checks]):
+            if not any(s in node for s in checks):
                 continue
 
             node_in = filter_by(self.flows, source=node)

@@ -30,6 +30,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from _tyndp_helpers import (
+    convert_units,
+    map_tyndp_carrier_names,
+    safe_pyear,
+)
 from tqdm import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
 
@@ -37,11 +42,6 @@ from scripts._helpers import (
     configure_logging,
     get_snapshots,
     set_scenario_config,
-)
-from scripts._tyndp_helpers import (
-    convert_units,
-    map_tyndp_carrier_names,
-    safe_pyear,
 )
 
 # for compatibility with future pandas downcasting behaviour
@@ -137,7 +137,7 @@ def read_pemmdb_data(
     except Exception as e:
         raise Exception(
             f"Error reading PEMMDB data at {node} for climate year {cyear} and planning year {pyear}: {e}"
-        )
+        ) from e
 
 
 def _drop_duplicate_price_bands(
@@ -1002,7 +1002,7 @@ def process_pemmdb_capacities(
     except Exception as e:
         raise Exception(
             f"Error while processing capacities for {pemmdb_tech_sheet} at {node} for climate year {cyear} and planning year {pyear}: {e}"
-        )
+        ) from e
 
 
 def _validate_profiles(df):
@@ -1128,7 +1128,7 @@ def process_pemmdb_profiles(
     except Exception as e:
         raise Exception(
             f"Error reading PEMMDB profiles for '{pemmdb_tech_sheet}' at {node} for climate year {cyear} and planning year {pyear}: {e}"
-        )
+        ) from e
 
 
 def process_pemmdb_data(

@@ -12,6 +12,7 @@ import logging
 
 import numpy as np
 import pandas as pd
+from _tyndp_helpers import SCENARIO_DICT
 
 from scripts._helpers import (
     configure_logging,
@@ -19,7 +20,6 @@ from scripts._helpers import (
     get_snapshots,
     set_scenario_config,
 )
-from scripts._tyndp_helpers import SCENARIO_DICT
 
 logger = logging.getLogger(__name__)
 

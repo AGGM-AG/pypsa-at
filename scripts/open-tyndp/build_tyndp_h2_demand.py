@@ -53,16 +53,16 @@ import logging
 from pathlib import Path
 
 import pandas as pd
+from _tyndp_helpers import (
+    align_demand_to_snapshots,
+    check_cyear,
+    interpolate_demand,
+)
 
 from scripts._helpers import (
     configure_logging,
     get_snapshots,
     set_scenario_config,
-)
-from scripts._tyndp_helpers import (
-    align_demand_to_snapshots,
-    check_cyear,
-    interpolate_demand,
 )
 
 logger = logging.getLogger(__name__)

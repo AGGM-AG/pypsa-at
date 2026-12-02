@@ -10,7 +10,7 @@ import pytest
 import xarray as xr
 from pypsa import Network
 
-from mods.utils import inflow_turbine_weights
+from mods.utils import inflow_turbine_weights, network_config
 from test.conftest import require_config
 
 _NON_RETIRING_HYDRO_CARRIERS = [
@@ -31,7 +31,7 @@ def test_hydro_capacity_never_decreases(nc):
     ``add_brownfield``, so a decrease of at most that size is allowed.
     """
     threshold = max(
-        n.meta["existing_capacities"]["threshold_capacity"]
+        network_config(n)["existing_capacities"]["threshold_capacity"]
         for _, n in nc.networks.items()
     )
     # optimal capacity: the existing fleet plus the vintages actually built;
@@ -305,7 +305,7 @@ class TestRorVintages:
         assert vintage["p_nom_extendable"]
         assert vintage["lifetime"] == ROR_VINTAGE_LIFETIME
         assert vintage["build_year"] == 2030
-        assert vintage["capital_cost"] == 5.0 and vintage["onight_cost"] == 50.0
+        assert vintage["capital_cost"] == 5.0
         assert vintage["efficiency"] == 0.9
         # the fleet is untouched
         assert n.generators.at["AT130 ror", "p_nom"] == 100.0

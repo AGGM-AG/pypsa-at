@@ -558,7 +558,10 @@ def get_heat_loss_factor(nc: NetworkCollection) -> int:
     The heat loss factor for district heating networks.
     """
     heat_loss_factors = {
-        n.meta["sector"]["district_heating"]["district_heating_loss"] for n in nc
+        n.meta.get("snakemake_config", n.meta)["sector"]["district_heating"][
+            "district_heating_loss"
+        ]
+        for n in nc
     }
     assert len(heat_loss_factors) == 1, "Varying loss factors are not supported."
     return heat_loss_factors.pop()

@@ -56,93 +56,6 @@ rule build_egon_data:
         scripts("pypsa-de/build_egon_data.py")
 
 
-rule prepare_district_heating_subnodes:
-    input:
-        heating_technologies_nuts3=resources("heating_technologies_nuts3.geojson"),
-        onshore_regions=resources("onshore_regions.geojson"),
-        fernwaermeatlas="data/fernwaermeatlas/fernwaermeatlas.xlsx",
-        cities="data/fernwaermeatlas/cities_geolocations.geojson",
-        lau_regions=rules.retrieve_lau_regions.output["zip"],
-        census=storage(
-            "https://www.destatis.de/static/DE/zensus/gitterdaten/Zensus2022_Heizungsart.zip",
-            keep_local=True,
-        ),
-        osm_land_cover=storage(
-            "https://heidata.uni-heidelberg.de/api/access/datafile/23053?format=original&gbrecs=true",
-            keep_local=True,
-        ),
-        natura=ancient("data/bundle/natura/natura.tiff"),
-        groundwater_depth=storage(
-            "http://thredds-gfnl.usc.es/thredds/fileServer/GLOBALWTDFTP/annualmeans/EURASIA_WTD_annualmean.nc",
-            keep_local=True,
-        ),
-    output:
-        district_heating_subnodes=resources("district_heating_subnodes.geojson"),
-        onshore_regions_extended=resources("onshore_regions_extended.geojson"),
-        onshore_regions_restricted=resources("onshore_regions_restricted.geojson"),
-    resources:
-        mem_mb=20000,
-    params:
-        district_heating=config_provider("sector", "district_heating"),
-        baseyear=config_provider("planning_horizons", 0),
-    script:
-        scripts("pypsa-de/prepare_district_heating_subnodes.py")
-
-
-rule extend_existing_heating_distribution:
-    input:
-        existing_heating_distribution=resources(
-            f"existing_heating_distribution_{config['planning_horizons'][0]}.csv"
-        ),
-        subnodes=resources("district_heating_subnodes.geojson"),
-    output:
-        existing_heating_distribution_extended=resources(
-            f"existing_heating_distribution_extended_{config['planning_horizons'][0]}.csv"
-        ),
-        district_heating_subnodes_selected=resources(
-            "district_heating_subnodes_selected.geojson"
-        ),
-    params:
-        nlargest=config_provider("sector", "district_heating", "subnodes", "nlargest"),
-    script:
-        scripts("pypsa-de/extend_existing_heating_distribution.py")
-
-
-rule add_district_heating_subnodes:
-    input:
-        unpack(input_heat_source_power),
-        network=resources("networks/composed_{horizon}.nc"),
-        subnodes=resources("district_heating_subnodes.geojson"),
-        nuts3=resources("nuts3_shapes.geojson"),
-        onshore_regions=resources("onshore_regions.geojson"),
-        fernwaermeatlas="data/fernwaermeatlas/fernwaermeatlas.xlsx",
-        cities="data/fernwaermeatlas/cities_geolocations.geojson",
-        cop_profiles=resources("cop_profiles_{horizon}.nc"),
-        direct_heat_source_utilisation_profiles=resources(
-            "direct_heat_source_utilisation_profiles_{horizon}.nc"
-        ),
-        lau_regions=rules.retrieve_lau_regions.output["zip"],
-    output:
-        network=resources("networks/composed_with_subnodes_{horizon}.nc"),
-    resources:
-        mem_mb=10000,
-    params:
-        district_heating=config_provider("sector", "district_heating"),
-        sector=config_provider("sector"),
-        heat_pump_sources=config_provider(
-            "sector", "heat_pump_sources", "urban central"
-        ),
-        heat_utilisation_potentials=config_provider(
-            "sector", "district_heating", "heat_utilisation_potentials"
-        ),
-        direct_utilisation_heat_sources=config_provider(
-            "sector", "district_heating", "direct_utilisation_heat_sources"
-        ),
-        adjustments=config_provider("adjustments", "sector"),
-    script:
-        scripts("pypsa-de/add_district_heating_subnodes.py")
-
-
 ruleorder: modify_district_heat_share > build_district_heat_share
 
 
@@ -189,21 +102,12 @@ rule build_existing_chp_de:
             keep_local=True,
         ),
         regions=resources("onshore_regions.geojson"),
-        district_heating_subnodes=lambda w: (
-            resources("district_heating_subnodes.geojson")
-            if config_provider("sector", "district_heating", "subnodes", "enable")(w)
-            else []
-        ),
     output:
         german_chp=resources("german_chp.csv"),
     log:
         logs("build_existing_chp_de.log"),
     resources:
         mem_mb=4000,
-    params:
-        district_heating_subnodes=config_provider(
-            "sector", "district_heating", "subnodes"
-        ),
     script:
         scripts("pypsa-de/build_existing_chp_de.py")
 
@@ -272,3 +176,189 @@ rule cluster_wasserstoff_kernnetz:
         kernnetz=config_provider("wasserstoff_kernnetz"),
     script:
         scripts("pypsa-de/cluster_wasserstoff_kernnetz.py")
+
+
+# PyPSA-DE wiring into PyPSA-Eur rules. PyPSA-DE used to patch these rules in
+# place; here every change is a `use rule ... as ..._de` override, so the
+# PyPSA-Eur rule files stay untouched. PyPSA-AT builds on the `_de` rules.
+
+
+rule modify_industry_sector_ratios:
+    input:
+        industry_sector_ratios=resources("industry_sector_ratios.csv"),
+        idees=rules.retrieve_jrc_idees.output["directory"],
+    output:
+        industry_sector_ratios=resources("industry_sector_ratios-modified.csv"),
+    log:
+        logs("modify_industry_sector_ratios.log"),
+    resources:
+        mem_mb=1000,
+    params:
+        industry=config_provider(
+            "industry",
+            subset=[
+                "reference_year",
+                "steam_biomass_fraction",
+                "steam_hydrogen_fraction",
+                "steam_electricity_fraction",
+            ],
+        ),
+    script:
+        scripts("pypsa-de/modify_industry_sector_ratios.py")
+
+
+use rule build_industry_sector_ratios_intermediate as build_industry_sector_ratios_intermediate_de with:
+    input:
+        **{
+            **rules.build_industry_sector_ratios_intermediate.input,
+            "industry_sector_ratios": rules.modify_industry_sector_ratios.output[
+                "industry_sector_ratios"
+            ],
+        },
+
+
+ruleorder: build_industry_sector_ratios_intermediate_de > build_industry_sector_ratios_intermediate
+
+
+use rule build_industrial_production_per_node as build_industrial_production_per_node_de with:
+    input:
+        **{
+            **rules.build_industrial_production_per_node.input,
+            "industrial_production_per_country_tomorrow": resources(
+                "industrial_production_per_country_tomorrow_{horizon}-modified.csv"
+            ),
+        },
+
+
+ruleorder: build_industrial_production_per_node_de > build_industrial_production_per_node
+
+
+use rule build_existing_heating_distribution as build_existing_heating_distribution_de with:
+    input:
+        **{
+            **rules.build_existing_heating_distribution.input,
+            "existing_heating": rules.modify_existing_heating.output[
+                "existing_heating"
+            ],
+        },
+
+
+ruleorder: build_existing_heating_distribution_de > build_existing_heating_distribution
+
+
+def get_compose_inputs_de(w):
+    """PyPSA-Eur compose inputs plus the PyPSA-DE inputs of modify_prenetwork."""
+    inputs = get_compose_inputs(w)
+    sector = config_provider("sector")(w)
+    if not sector["enabled"]:
+        return inputs
+
+    horizon = int(w.horizon)
+    uba_industry = sector["industry"] and horizon in config_provider(
+        "pypsa-de", "uba_for_industry", "enable"
+    )(w)
+    inputs.update(
+        district_heat_share=rules.modify_district_heat_share.output[
+            "district_heat_share"
+        ],
+        german_chps=rules.build_existing_chp_de.output["german_chp"],
+        modified_mobility_data=(
+            resources(f"modified_mobility_data_{horizon}.csv")
+            if sector["transport"]
+            else []
+        ),
+        industrial_demand_2025=(
+            resources("industrial_energy_demand_2025.csv") if sector["industry"] else []
+        ),
+        industrial_production_per_country_tomorrow=(
+            resources(
+                f"industrial_production_per_country_tomorrow_{horizon}-modified.csv"
+            )
+            if uba_industry
+            else []
+        ),
+        industry_sector_ratios=(
+            resources(f"industry_sector_ratios_{horizon}.csv") if uba_industry else []
+        ),
+        new_industrial_energy_demand=(
+            "data/pypsa-de/UBA_Projektionsbericht2025_Abbildung31_MWMS.csv"
+            if uba_industry
+            else []
+        ),
+        onshore_regions=resources("onshore_regions.geojson"),
+        regions_offshore=resources("offshore_regions.geojson"),
+        offshore_connection_points="data/pypsa-de/offshore_connection_points.csv",
+        wkn=(
+            rules.cluster_wasserstoff_kernnetz.output.clustered_h2_network
+            if config_provider("wasserstoff_kernnetz", "enable")(w)
+            else []
+        ),
+    )
+    inputs["code_dependencies"] = inputs["code_dependencies"] + [
+        "scripts/pypsa-de/modify_prenetwork.py"
+    ]
+    return inputs
+
+
+use rule compose_network as compose_network_de with:
+    input:
+        unpack(get_compose_inputs_de),
+    params:
+        **rules.compose_network.params,
+        planning_horizons=config_provider("planning_horizons"),
+        efuel_export_ban=config_provider("solving", "constraints", "efuel_export_ban"),
+        enable_kernnetz=config_provider("wasserstoff_kernnetz", "enable"),
+        pypsa_de_enabled=config_provider("pypsa-de", "enable"),
+        technology_occurrence=config_provider("first_technology_occurrence"),
+        fossil_boiler_ban=config_provider("new_decentral_fossil_boiler_ban"),
+        coal_ban=config_provider("coal_generation_ban"),
+        nuclear_ban=config_provider("nuclear_generation_ban"),
+        H2_transmission_efficiency=config_provider(
+            "sector", "transmission_efficiency", "H2 pipeline"
+        ),
+        H2_retrofit=config_provider("sector", "H2_retrofit"),
+        transmission_costs=config_provider("costs", "transmission"),
+        must_run=config_provider("must_run"),
+        H2_plants=config_provider("electricity", "H2_plants"),
+        onshore_nep_force=config_provider("onshore_nep_force"),
+        offshore_nep_force=config_provider("offshore_nep_force"),
+        shipping_methanol_efficiency=config_provider(
+            "sector", "shipping_methanol_efficiency"
+        ),
+        shipping_oil_efficiency=config_provider("sector", "shipping_oil_efficiency"),
+        shipping_methanol_share=config_provider("sector", "shipping_methanol_share"),
+        scale_capacity=config_provider("scale_capacity"),
+        bev_charge_rate=config_provider("sector", "bev_charge_rate"),
+        bev_energy=config_provider("sector", "bev_energy"),
+        bev_dsm_availability=config_provider("sector", "bev_dsm_availability"),
+        uba_for_industry=config_provider("pypsa-de", "uba_for_industry", "enable"),
+        scale_industry_non_energy=config_provider(
+            "pypsa-de", "uba_for_industry", "scale_non_energy"
+        ),
+        limit_cross_border_flows_ac=config_provider(
+            "pypsa-de", "limit_cross_border_flows_ac"
+        ),
+        space_heat_DE_factor=config_provider("pypsa-de", "reduce_space_heat_DE_factor"),
+        space_heat_EU_factor=config_provider(
+            "sector", "reduce_space_heat_exogenously_factor"
+        ),
+        deactivate_early_transmission_expansion=config_provider(
+            "pypsa-de", "deactivate_early_transmission_expansion"
+        ),
+
+
+ruleorder: compose_network_de > compose_network
+
+
+use rule solve_network as solve_network_de with:
+    input:
+        **rules.solve_network.input,
+        energy_totals=resources("energy_totals.csv"),
+        co2_totals_name=resources("co2_totals.csv"),
+    params:
+        **rules.solve_network.params,
+        n_clusters=config_provider("clustering", "cluster_network", "n_clusters"),
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
+
+
+ruleorder: solve_network_de > solve_network

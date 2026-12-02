@@ -24,6 +24,10 @@ from mods.demand.electricity import (
 )
 from mods.demand.heat_demand import apply_heat_demand
 from mods.demand.industrial_demand import apply_industrial_demand_profiles
+from mods.demand.transport import (
+    apply_aviation_demand_factor,
+    apply_bev_dsm_start_year,
+)
 from mods.network.biogas import add_existing_biogas_chp_at
 from mods.network.biomass import apply_ch_biomass_split
 from mods.network.electricity import apply_tyndp_transmission_lower_bounds
@@ -114,6 +118,8 @@ def prepare_sector_network(
     base_load_load_splitting(n, pop_weighted_energy_totals)
     apply_annual_demand_overrides(n, snakemake)
     apply_industrial_demand_profiles(n, snakemake)
+    apply_aviation_demand_factor(n, snakemake)
+    apply_bev_dsm_start_year(n, snakemake)
 
 
 def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:

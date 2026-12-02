@@ -12,10 +12,15 @@ import pandas as pd
 import pypsa
 import pytest
 import yaml
+
+# --- START: Block Maintained by PyPSA-AT ---
 from pypsa import NetworkCollection
 
 from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
+from mods.utils import network_config
+
+# --- END: Block Maintained by PyPSA-AT ---
 
 
 @pytest.fixture(scope="function")
@@ -169,6 +174,7 @@ def italy_shape(download_natural_earth, tmpdir):
     yield italy_shape_file_path
 
 
+# --- START: Block Maintained by PyPSA-AT ---
 _ABSENT = object()
 
 
@@ -208,7 +214,7 @@ def run_resources_path(n, root: pathlib.Path) -> pathlib.Path:
     :
         The resources folder of the run that produced ``n``.
     """
-    run = n.meta["run"]
+    run = network_config(n)["run"]
     return root / "resources" / run["prefix"] / run["name"][0]
 
 
@@ -243,7 +249,9 @@ def require_config(nc, *keys, **condition):
             "require_config requires exactly one keyword condition, e.g. enable=False"
         )
 
-    entries = {year: _get_config(n.meta, keys) for year, n in nc.networks.items()}
+    entries = {
+        year: _get_config(network_config(n), keys) for year, n in nc.networks.items()
+    }
 
     key_repr = ".".join(keys)
 
@@ -310,11 +318,15 @@ def nc(result_path: pathlib.Path) -> NetworkCollection:
     return read_networks(result_path)
 
 
-def pytest_addoption(parser) -> None:
-    """Register command line arguments."""
+# --- END: Block Maintained by PyPSA-AT ---
+
+
+def pytest_addoption(parser):
+    # --- START: Block Maintained by PyPSA-AT ---
     parser.addoption(
         "--result-path", action="store", help="Path to the ESM results folder."
     )
+    # --- END: Block Maintained by PyPSA-AT ---
     parser.addoption(
         "--fix",
         action="store_true",
@@ -329,6 +341,7 @@ def pytest_addoption(parser) -> None:
     )
 
 
+# --- START: Block Maintained by PyPSA-AT ---
 def pytest_configure(config):
     """Register custom markers."""
     config.addinivalue_line(
@@ -347,4 +360,9 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(scope="session")
 def is_testrun(nc) -> bool:
-    return any(n.meta["run"]["prefix"] == "test-sector-myopic-at10" for n in nc)
+    return any(
+        network_config(n)["run"]["prefix"] == "test-sector-myopic-at10" for n in nc
+    )
+
+
+# --- END: Block Maintained by PyPSA-AT ---

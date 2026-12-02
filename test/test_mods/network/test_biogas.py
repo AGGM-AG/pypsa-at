@@ -164,7 +164,6 @@ class TestBuildBiogasChpLinks:
         efficiency = costs.at[COST_KEY, "efficiency"]
 
         assert (links["capital_cost"] == 1000.0 * efficiency).all()
-        assert (links["onight_cost"] == 500000.0 * efficiency).all()
         assert (links["marginal_cost"] == 4.0 * efficiency).all()
 
     def test_links_are_not_reversed_legs(self, links):

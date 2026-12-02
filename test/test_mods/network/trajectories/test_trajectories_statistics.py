@@ -7,7 +7,7 @@
 import pandas as pd
 import pytest
 
-from mods.utils import resolve_tyndp_locations
+from mods.utils import network_config, resolve_tyndp_locations
 from test.conftest import require_config
 
 _CARRIER_TO_KLIEN_FILE = {
@@ -43,7 +43,7 @@ def test_klien_potentials(nc, project_root, is_testrun):
         pytest.skip("klien_potential_limits.technologies is empty — nothing to verify.")
 
     # KLIEN column and file paths are global config — identical across planning horizons
-    meta = nc["2030"].meta
+    meta = network_config(nc["2030"])
     meta_data = meta["data"]["klien_potentials"]
     col = _klien_scenario_column(meta)
     klien_by_carrier = {
@@ -119,7 +119,7 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
     """
     cfg = require_config(nc, "mods", "PEMMDB_trajectories", enable=False)
 
-    meta = nc["2030"].meta
+    meta = network_config(nc["2030"])
     planning_horizons = meta["planning_horizons"]
     carrier_port_0 = ["H2 Electrolysis", "onwind", "solar rooftop"]
     carrier_port_1 = ["battery discharger", "home battery discharger", "nuclear"]
@@ -139,8 +139,8 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
 
     # rename to pypsa-at location names, resolved for the run's clustering
     location_mapping = resolve_tyndp_locations(
-        nc["2030"].meta["clustering"]["administrative"],
-        nc["2030"].meta["mods"]["modify_nuts3_shapes"],
+        network_config(nc["2030"])["clustering"]["administrative"],
+        network_config(nc["2030"])["mods"]["modify_nuts3_shapes"],
     )
     expect = expect.rename(index=location_mapping, level="location")
 

@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: gas-power-plants-brownfield-update
+  prefix: upstream-merge-v2026p11p1
   name:
   - AT_KN2040
   scenarios:
@@ -23,8 +23,6 @@ run:
     - industry_sector_ratios
     - build_industry_sector_ratios   # This is necessary to save build_industry_sector_ratios_data.log in the correct folder
     - modify_existing_heating
-    - build_custom_cost_at
-    - custom_cost_at.csv
   default_target_rule: all_at
 
 countries: ['AL', 'AT', 'BA', 'BE', 'BG', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'ME', 'MK', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS', 'SE', 'SI', 'SK', 'XK']
@@ -70,11 +68,10 @@ first_technology_occurrence:
     H2 pipeline retrofitted: 2030
 
 costs:
-  use_list: true       # Whether to use the file custom_cost_fn or combine files from custom_cost_fn_list
-  custom_cost_fn: data/custom_costs.csv
-  custom_cost_fn_list:  # List is combined into one cost file, keeping only the first occurrence of each entry.
-  - data/custom_costs.csv
+  custom_cost_fn:  # applied in order, later files override earlier ones
   - data/pypsa-de/custom_costs_nep_2023.csv
+  - data/custom_costs.csv
+  - data/pypsa-at/custom_costs.csv  # AT additions (methane pyrolysis plasma, CO2 dense phase compression)
 
 existing_capacities:
   threshold_capacity: 2 # reduce threshold capacity for all carriers to better support
@@ -124,7 +121,7 @@ sector:
     years_of_storage: 25
   co2_network: true
   # CO2 pipelines carry dense-phase CO2: compression costs and electricity are counted
-  # (cost entry "CO2 dense phase compression" in data/custom_costs.csv until technology-data >= v0.15.0)
+  # (cost entry "CO2 dense phase compression" in data/pypsa-at/custom_costs.csv until technology-data >= v0.15.0)
   co2_network_liquefaction: true
   imports:  # this is for renewable gas/H2/methanol/oil imports
     enable: true
@@ -153,25 +150,7 @@ sector:
     CO2 pipeline:
       efficiency_per_1000km: 1
 
-  # PyPSA-DE KN2045_Mix scenario settings
-  aviation_demand_factor:
-    2020: 1.0
-    2025: 1.096
-    2030: 1.1816
-    2035: 1.2048
-    2040: 1.2285
-    2045: 1.1193
-    2050: 1.0157
-
 industry:
-  # gas compression seems incompatible with gas network. Pipelines connect
-  # gas buses. However, Generators in '{node} gas primary' buses introduce gas
-  # energy at local nodes, which is then compressed to the local gas bus.
-  # As a result, gas is not transported via pipelines.
-  # Note that gas compression AC withdrawal still is implemented. Losses are
-  # for methane to the atmosphere.
-  gas_compression_losses: 0  # 0.04
-
   # PyPSA-DE KN2045_Mix scenario settings
   St_primary_fraction:
     2020: 0.7023
@@ -224,6 +203,9 @@ demand:
     apply_at_demand: true
 
 data:
+  powerplants:
+    source: primary
+    version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
     version: 0.3-at
@@ -261,8 +243,11 @@ data:
     source: primary
     version: 2022-03
 
-pypsa_eur:
-  StorageUnit: []
+renewable:
+  hydro:
+    # PyPSA-AT builds PHS and hydro storage itself (mods/network/hydro.py).
+    # Replaces the former `pypsa_eur: StorageUnit: []` (section removed upstream).
+    carriers: [ror]
 
 solving:
   options:
@@ -330,6 +315,26 @@ solving:
       Seed: 123
 
 mods:
+
+  # Year-dependent aviation demand factor (PyPSA-DE KN2045_Mix scenario
+  # settings). Upstream `sector.aviation_demand_factor` only takes a scalar;
+  # this mod scales the "kerosene for aviation" loads per planning horizon.
+  aviation_demand_factor:
+    enable: true
+    factor:
+      2020: 1.0
+      2025: 1.096
+      2030: 1.1816
+      2035: 1.2048
+      2040: 1.2285
+      2045: 1.1193
+      2050: 1.0157
+
+  # BEV demand-side management starts in this year; EV battery stores are
+  # removed for earlier planning horizons (upstream `sector.bev_dsm` is a bool).
+  bev_dsm_start_year:
+    enable: true
+    year: 2030
 
   # AT10 or NUTS3 administrative clustering
   modify_nuts3_shapes: AT35DE5

@@ -33,6 +33,7 @@ from mods.network.gas import (
     restore_asymmetric_pipeline_capacities,
     retrofit_start_year,
 )
+from mods.utils import network_config
 from test.conftest import require_config
 
 GAS_NETWORK_COLUMNS = [
@@ -1863,7 +1864,7 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
         """First solved horizon after the threshold year."""
         mods = require_config(nc, "mods")
         threshold = int(mods["threshold_year_for_gas_grid_expansion"])
-        horizons = sorted(y for y in nc.networks.keys() if int(y) > threshold)
+        horizons = sorted(y for y in nc.networks.index if int(y) > threshold)
         if not horizons:
             pytest.skip(f"No planning horizon past the threshold year {threshold}.")
         return nc.networks[horizons[0]]
@@ -1926,7 +1927,10 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
         """Solved horizons before the retrofit start, in the retrofit window and with carry-over."""
         mods = require_config(nc, "mods", modify_brownfield_gas_network_AT=False)
         threshold = int(mods["threshold_year_for_gas_grid_expansion"])
-        starts = {year: retrofit_start_year(n.meta) for year, n in nc.networks.items()}
+        starts = {
+            year: retrofit_start_year(network_config(n))
+            for year, n in nc.networks.items()
+        }
         assert len(set(starts.values())) == 1, (
             f"Retrofit start year differs across networks: {starts}"
         )

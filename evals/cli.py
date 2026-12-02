@@ -187,7 +187,8 @@ def run_eval(
     # would otherwise remove "resources" from the live network object, breaking
     # downstream views that access nc[year].meta["resources"] directly).
     _first_year = nc.index[0]
-    merged_meta = copy.deepcopy(nc[_first_year].meta)
+    _meta = nc[_first_year].meta
+    merged_meta = copy.deepcopy(_meta.get("snakemake_config", _meta))
     merged_meta["wildcards"]["planning_horizons"] = nc.index.tolist()
     # additional resources are not used in the dashboard and bloat the runs.json file
     merged_meta.pop("resources", None)

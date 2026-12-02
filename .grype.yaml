@@ -15,6 +15,14 @@ ignore:
   package: {name: zip, type: rust-crate}
 - vulnerability: CVE-2026-115909
   package: {name: zip, type: rust-crate}
+  # --- Temporary: JupyterLab XSS when pasting notebook cells (GHSA-6966-vjj6-99xv), fixed in
+  # Drop once the conda tsam package no longer pins notebook <=7.6.2.
+- vulnerability: CVE-2026-102831
+  package: {name: notebook}
+  # --- Permanent: CVE-2022-46175 is the npm json5 prototype pollution. The environment has
+  # the unrelated Python `json5` parser (dependency of jupyterlab_server), matched by name.
+- vulnerability: CVE-2022-46175
+  package: {name: json5}
   # --- Permanent: conda packages carry no ecosystem, so grype matches them by bare name
   # against npm and RubyGems advisories (e.g. "Malware in networkx" for npm:networkx).
   # The environment contains no JavaScript or Ruby packages, so these are name collisions.

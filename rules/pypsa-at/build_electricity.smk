@@ -11,17 +11,6 @@ costs, capacity trajectories).
 """
 
 
-use rule process_cost_data as process_cost_data_at with:
-    input:
-        **{
-            **rules.process_cost_data.input,
-            "custom_costs": resources("custom_cost_at.csv"),
-        },
-
-
-ruleorder: process_cost_data_at > process_cost_data
-
-
 # powerplantmatching 0.8.x tags the large German lignite condensing units
 # Set="CHP", which the inherited PyPSA-DE powerplants_filter then drops. See
 # scripts/pypsa-at/patch_powerplants_set_at.py for the full rationale.
@@ -527,28 +516,6 @@ rule build_electricity_base_load_at:
         "Building the Austrian base electricity load table from NEA and regional keys"
     script:
         scripts("pypsa-at/build_electricity_base_load_at.py")
-
-
-rule build_custom_cost_at:
-    input:
-        custom_cost_files=branch(
-            config_provider("costs", "use_list"),
-            config_provider("costs", "custom_cost_fn_list"),
-            lambda w: [config_provider("costs", "custom_cost_fn")(w)],
-        ),
-    output:
-        custom_cost_fn=resources("custom_cost_at.csv"),
-    log:
-        logs("build_custom_cost_at.log"),
-    benchmark:
-        benchmarks("build_custom_cost_at")
-    threads: 1
-    resources:
-        mem_mb=4000,
-    params:
-        costs=config_provider("costs"),
-    script:
-        scripts("pypsa-at/build_custom_cost_at.py")
 
 
 rule build_tyndp_trajectories:

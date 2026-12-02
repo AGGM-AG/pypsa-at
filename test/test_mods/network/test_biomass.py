@@ -14,6 +14,7 @@ from mods.network.biomass import (
     assert_upstream_ch_exemption,
     split_ch_solid_biomass,
 )
+from mods.utils import network_config
 
 
 @pytest.mark.AT
@@ -33,8 +34,8 @@ def test_ch_solid_biomass_follows_share_schedule(nc):
     not necessarily add up to one.
     """
     for n in nc:
-        year = n.meta["wildcards"]["horizon"]
-        biomass = n.meta["biomass"]
+        year = network_config(n)["wildcards"]["horizon"]
+        biomass = network_config(n)["biomass"]
         share_sustainable = biomass["share_sustainable_potential_available"][year]
         share_unsustainable = biomass["share_unsustainable_use_retained"][year]
 

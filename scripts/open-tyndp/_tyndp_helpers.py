@@ -6,9 +6,10 @@
 Open-TYNDP helpers vendored into PyPSA-AT.
 
 These functions originate from ``open-tyndp/scripts/_helpers.py``. They are kept
-in this dedicated module (rather than the upstream ``scripts/_helpers.py``) so
-the upstream PyPSA-Eur file stays pristine. Import them via
-``from scripts._tyndp_helpers import ...``.
+in this dedicated module next to the Open-TYNDP scripts (rather than the upstream
+``scripts/_helpers.py``) so the PyPSA-Eur files stay pristine. Snakemake puts the
+script directory on ``sys.path`` (``pytest.ini`` does the same for tests), so
+import them via ``from _tyndp_helpers import ...``.
 """
 
 import logging
@@ -43,7 +44,7 @@ def make_index(
 
 def safe_pyear(
     year: int | str,
-    available_years: list[int] = [2030, 2040, 2050],
+    available_years: list[int] = [2030, 2040, 2050],  # noqa: B006 (vendored)
     source: str = "TYNDP",
     verbose: bool = True,
 ) -> int:

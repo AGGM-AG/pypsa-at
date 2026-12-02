@@ -9,6 +9,8 @@ import logging
 import pandas as pd
 import pypsa
 
+from mods.utils import network_config
+
 logger = logging.getLogger(__name__)
 
 
@@ -176,11 +178,11 @@ def _add_net_zero_electricity_production_constraint(n: pypsa.Network, country: s
     rhs = []  # variable demand terms, subtracted from lhs at assembly
     weightings = n.snapshot_weightings.generators
     electricity_buses = n.buses[n.buses.carrier.isin(["AC", "low voltage"])].index
-    carrier_hydro = set(n.meta["renewable"]["hydro"]["carriers"])
+    carrier_hydro = set(network_config(n)["renewable"]["hydro"]["carriers"])
     # solar rooftop is only added if distribution-grid is used
-    carrier_res = set(n.meta["renewable"]) | {"solar rooftop"}
+    carrier_res = set(network_config(n)["renewable"]) | {"solar rooftop"}
     renewables = sorted(carrier_res | carrier_hydro)  # noqa
-    green_fuels = n.meta["mods"]["net_zero_electricity"]["fuels"]  # noqa
+    green_fuels = network_config(n)["mods"]["net_zero_electricity"]["fuels"]  # noqa
     output_ports = (1, 2, 3, 4)
 
     # Pre-filter all components to country scope once to prevent duplication
@@ -565,7 +567,7 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
     bus0_carrier = links["bus0"].map(n.buses["carrier"])
 
     # LHS: domestic green H2 producers (bus0 carrier in configured allowlist)
-    h2_sources = n.meta["mods"]["net_zero_electricity"]["h2_sources"]  # noqa
+    h2_sources = network_config(n)["mods"]["net_zero_electricity"]["h2_sources"]  # noqa
     bus0_in_h2_sources = bus0_carrier.isin(h2_sources)  # noqa
     green_h2_idx = links.query("bus1 in @h2_buses & @bus0_in_h2_sources").index
 
@@ -615,7 +617,7 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
     # methanolisation). These links carry H2 on bus0 and output another
     # green fuel covered by the constraint stack (gas / methanol / biomass).
     # H2 flow at bus0 == Link-p (no efficiency multiplier).
-    green_fuel_carriers = n.meta["mods"]["net_zero_electricity"]["fuels"]
+    green_fuel_carriers = network_config(n)["mods"]["net_zero_electricity"]["fuels"]
     other_fuels = [c for c in green_fuel_carriers if c != "H2"]
     h2_to_fuel = pd.Index([], dtype=object)
     for fuel_carrier in other_fuels:  # noqa

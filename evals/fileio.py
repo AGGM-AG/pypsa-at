@@ -274,7 +274,7 @@ class Exporter:
         self.defaults.database_plot_type = view_config["database_plot_type"]
         self.defaults.database_bus_carrier = view_config["database_bus_carrier"]
         self.defaults.database_specifier = view_config["database_specifier"]
-        if "global_override" in view_config.keys():
+        if "global_override" in view_config:
             vars(self.defaults).update(view_config["global_override"])
 
     @cached_property

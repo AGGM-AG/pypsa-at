@@ -9,7 +9,36 @@ import logging
 import pandas as pd
 import pypsa
 
+from mods.utils import network_config
+
 logger = logging.getLogger(__name__)
+
+
+def co2_emissions_1990(co2_totals_file: str, options: dict) -> pd.Series:
+    """
+    Return the 1990 CO2 emissions per country of the modelled sectors.
+
+    PyPSA-Eur >= v2026.11 writes ``co2_totals.csv`` with one row per
+    (country, year). International aviation and navigation count when
+    industry is modelled, as before PyPSA-Eur v2026.11.
+
+    Parameters
+    ----------
+    co2_totals_file
+        Path to ``co2_totals.csv`` in MtCO2.
+    options
+        The ``sector`` configuration.
+
+    Returns
+    -------
+    :
+        Emissions in MtCO2 per country.
+    """
+    from scripts.prepare_sector_network import determine_emission_sectors
+
+    co2_totals = pd.read_csv(co2_totals_file, index_col=[0, 1]).xs(1990, level="year")
+    sectors = determine_emission_sectors(options, international_bunkers=True)
+    return co2_totals[sectors].sum(axis=1)
 
 
 def constraint_national_co2_budgets(
@@ -51,13 +80,13 @@ def constraint_national_co2_budgets(
     nyears = nhours / 8760
     MtCO2_to_tCO2 = 1e6
 
-    co2_totals = pd.read_csv(snakemake.input.co2_totals_name, index_col=0).mul(
-        MtCO2_to_tCO2
+    # PyPSA-Eur >= v2026.11 writes one row per (country, year); the national
+    # budgets are relative to 1990.
+    co2_total_totals = (
+        co2_emissions_1990(snakemake.input.co2_totals_name, network_config(n)["sector"])
+        * MtCO2_to_tCO2
+        * nyears
     )
-    from scripts.prepare_sector_network import determine_emission_sectors
-
-    sectors = determine_emission_sectors(n.meta["sector"])
-    co2_total_totals = co2_totals[sectors].sum(axis=1) * nyears
 
     for ct, budget in national_co2_budgets.items():
         limit = co2_total_totals[ct] * budget[investment_year]
