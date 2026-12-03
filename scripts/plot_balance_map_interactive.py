@@ -152,11 +152,7 @@ if __name__ == "__main__":
         ).rename({"name": "carrier"})
 
         # --- START: Block Maintained by PyPSA-AT ---
-        # Show AC and low-voltage (distribution grid) balances together per
-        # location; the level is renamed to "bus" for the code below.
-        if carrier == "AC" and n.meta["sector"].get(
-            "electricity_distribution_grid", False
-        ):
+        if carrier == "AC" and (n.buses.carrier == "low voltage").any():
             carrier = [carrier, "low voltage"]
 
         ### Pie charts
