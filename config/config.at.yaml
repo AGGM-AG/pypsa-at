@@ -245,8 +245,7 @@ data:
 
 renewable:
   hydro:
-    # PyPSA-AT builds PHS and hydro storage itself (mods/network/hydro.py).
-    # Replaces the former `pypsa_eur: StorageUnit: []` (section removed upstream).
+    # PyPSA-AT builds PHS and hydro storage itself
     carriers: [ror]
 
 solving:

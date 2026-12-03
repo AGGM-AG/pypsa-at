@@ -111,7 +111,7 @@ def add_phs_hydro(
     is_base_year = year == min(snakemake.params.planning_horizons)
 
     if "hydro" in renewable_carriers:
-        if "PHS" in carriers and not phs.empty:
+        if not phs.empty:
             # fill missing max hours to params value and
             # assume no natural inflow due to lack of data
             max_hours = p["PHS_max_hours"]
@@ -194,7 +194,7 @@ def add_phs_hydro(
                 p_nom_extendable=False,
             )
 
-        if "hydro" in carriers and not hydro.empty:
+        if not hydro.empty:
             hydro_max_hours = p.get("hydro_max_hours")
             max_hours = p["PHS_max_hours"]
             if snakemake.input.hydro_capacities is None:
