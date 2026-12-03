@@ -96,6 +96,8 @@ localrules:
 
 wildcard_constraints:
     horizon=r"[0-9]{4}",
+    # scenario names never contain "/": keeps {run} out of resource subfolders
+    run=r"[^/]+",
 
 
 include: "rules/common.smk"

@@ -105,12 +105,16 @@ The AT orchestrators `prepare_sector_network` and `modify_prenetwork` from
 
 ### Wildcard Constraints
 
-The only global wildcard constraint is defined at the top of `Snakefile` (not in config):
+The global wildcard constraints are defined at the top of `Snakefile` (not in config):
 
 ```python
 wildcard_constraints:
     horizon=r"[0-9]{4}",    # planning horizon, e.g. 2030, 2040, 2050
+    run=r"[^/]+",           # scenario name; never matches into resource subfolders
 ```
+
+AT outputs that would collide with an upstream filename pattern go into a
+subfolder (e.g. `resources("nuts3/profile_{technology}.nc")`), not a name variant.
 
 **Never add new wildcards** If you think you need one, you probably don't. 
 Exhaust all alternatives first and discuss with the team before introducing any new wildcard.
