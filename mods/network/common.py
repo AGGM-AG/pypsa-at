@@ -288,8 +288,9 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
     Raises
     ------
     RuntimeError
-        If expected edge cases could not be found, or if neither
-        temporal averaging nor segmentation is configured.
+        If expected edge cases could not be found, if negative Loads
+        (other than ``process emissions``) remain after clipping, or if
+        neither temporal averaging nor segmentation is configured.
 
     """
     cfg = snakemake.config
@@ -315,6 +316,17 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
         negatives = idx[n.loads.loc[idx, "p_set"] < 0]
         if negatives.empty:
             raise RuntimeError(f"Expected negative '{carrier}' Loads.")
+        n.loads.loc[negatives, "p_set"] = 0
+
+    def _clip_negative_h2_for_industry() -> None:
+        idx = n.loads.index[n.loads["carrier"] == "H2 for industry"]
+        negatives = idx[n.loads.loc[idx, "p_set"] < 0]
+        if negatives.empty:
+            return
+        logger.warning(
+            f"Clipping negative 'H2 for industry' Loads in {investment_year}: "
+            f"{n.loads.loc[negatives, 'p_set'].round(3).to_dict()} MW."
+        )
         n.loads.loc[negatives, "p_set"] = 0
 
     def _clip_electricity(location: str) -> None:
@@ -346,10 +358,25 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
         )
         p_set[negatives] = p_set[negatives].clip(lower=0)
 
+    def _raise_on_negative_loads() -> None:
+        # process emissions are negative Loads on CO2 buses by design (upstream)
+        static = n.loads.index[
+            (n.loads["p_set"] < 0) & (n.loads["carrier"] != "process emissions")
+        ]
+        p_set = n.loads_t["p_set"]
+        varying = p_set.columns[p_set.lt(0).any()]
+        if negatives := sorted(static.union(varying)):
+            raise RuntimeError(
+                f"Negative Loads left after clipping in {investment_year}: "
+                f"{negatives}. Add the edge case to "
+                "clip_negative_loads_for_edge_cases."
+            )
+
     # In the reduced at10 test network a few "H2 for industry" negative
     if cfg["run"]["prefix"] == "test-sector-myopic-at10":
         if investment_year < 2030:
             _clip_static("H2 for industry")
+        _raise_on_negative_loads()
         return  # skip any other clipping
 
     # Segment boundaries follow the input data, so the locations with
@@ -361,8 +388,8 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
     if resolution == 365 and clustering.startswith("AT35"):
         _clip_electricity("AT126")
 
-    # For 120H runs IT1 always has negative electricity Loads
-    if resolution == 120:
+    # For 120H and 365H runs IT1 always has negative electricity Loads
+    if resolution in (120, 365):
         _clip_electricity("IT1")
 
     if resolution == 3:
@@ -373,6 +400,7 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
         for loc in ("AT126", "IT1", "IT2"):
             _clip_electricity(loc)
 
-    # Edge case: runs contain negative H2 for industry Loads until including 2030
-    if investment_year <= 2030:
-        _clip_static("H2 for industry")
+    # Chlorine by-product hydrogen makes "H2 for industry" Loads
+    _clip_negative_h2_for_industry()
+
+    _raise_on_negative_loads()
