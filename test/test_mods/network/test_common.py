@@ -164,10 +164,12 @@ def _clipping_snakemake(
 
 
 def test_clipping_skips_austrian_loads_with_base_load_override():
+    """AT126 is not clipped, so the remaining negative Load raises."""
     n = _network_with_negative_loads()
-    clip_negative_loads_for_edge_cases(n, _clipping_snakemake(base_load_enabled=True))
-    assert n.loads_t.p_set["AT126 electricity for residential"].min() == -5.0
-    assert n.loads_t.p_set["IT1 electricity for residential"].min() == 0.0
+    with pytest.raises(RuntimeError, match=r"\['AT126 electricity for residential'\]"):
+        clip_negative_loads_for_edge_cases(
+            n, _clipping_snakemake(base_load_enabled=True)
+        )
 
 
 def test_clipping_applies_to_austrian_loads_without_base_load_override():
@@ -194,12 +196,12 @@ def test_clipping_segmented_clips_all_negative_loads():
 
 
 def test_clipping_segmented_skips_austrian_loads_with_base_load_override():
+    """AT126 is not clipped, so the remaining negative Load raises."""
     n = _network_with_negative_loads()
-    clip_negative_loads_for_edge_cases(
-        n, _clipping_snakemake(base_load_enabled=True, segmentation=2920)
-    )
-    assert n.loads_t.p_set["AT126 electricity for residential"].min() == -5.0
-    assert n.loads_t.p_set["IT1 electricity for residential"].min() == 0.0
+    with pytest.raises(RuntimeError, match=r"\['AT126 electricity for residential'\]"):
+        clip_negative_loads_for_edge_cases(
+            n, _clipping_snakemake(base_load_enabled=True, segmentation=2920)
+        )
 
 
 def test_clipping_raises_without_averaging_or_segmentation():
