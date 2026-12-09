@@ -243,6 +243,12 @@ data:
     source: primary
     version: 2022-03
 
+wasserstoff_kernnetz:
+  # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
+  # automated downloads: fnb-gas.de drops connections from datacenter IP
+  # ranges, so the existence check of the storage() inputs fails in CI.
+  enable: false
+
 renewable:
   hydro:
     # PyPSA-AT builds PHS and hydro storage itself

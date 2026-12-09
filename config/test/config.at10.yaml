@@ -87,3 +87,8 @@ solving:
 
 mods:
   modify_nuts3_shapes: AT10DE5
+
+wasserstoff_kernnetz:
+  # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
+  # automated downloads (see config/config.at.yaml).
+  enable: false
