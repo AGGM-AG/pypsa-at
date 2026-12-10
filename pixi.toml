@@ -206,6 +206,7 @@ frozendict = ">=2.4.7"
 marimo = ">=0.20.2"
 openssl = ">=3.6.1"
 libcurl = ">=8.19.0"
+python-calamine = ">=0.10.0"
 
 [environments]
 doc = {features = ["doc"], no-default-feature = true }
