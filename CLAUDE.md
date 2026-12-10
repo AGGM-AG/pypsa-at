@@ -64,8 +64,18 @@ variant passed via `--configfile`; it is not part of the default stack.
 
 Every new feature section in `config/config.at.yaml` (e.g. a block under `mods:`) carries
 a boolean `enable` key as its first entry. The Python orchestrator in `mods/` guards on it
-and returns early when `false` — the Snakemake DAG must not depend on it. New features
-default to `enable: true`.
+and returns early when `false`. New features default to `enable: true`.
+
+If a toggle also decides whether a rule's inputs are needed at all (a download or an
+expensive build step), drop those inputs from the DAG as PyPSA-Eur does, so a disabled
+feature triggers no downloads and no extra rules:
+
+- Toggles that can differ between scenarios: `branch(config_provider(...), then=...)` in
+  the rule's `input:` (e.g. `gadm` in `build_wasserstoff_kernnetz_at`). The condition is
+  resolved per scenario.
+- Settings that are the same for every scenario, such as a dataset's `source`: a
+  module-level `if` around the rule definition (e.g. `if NEA_AT["source"] == "primary":`).
+  A module-level `if` only sees the base config, never scenario overrides.
 
 ## Workflow & DAG Phases
 
@@ -282,12 +292,19 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 - Branch naming: feat/, fix/, chore/, docs/
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments
-- Add a short entry to `CHANGELOG.AT.md` (Keep a Changelog format) for user-visible changes.
-  Skip the entry if there are no behavioral changes (e.g. refactoring, file relocations,
-  dataset registry housekeeping, tooling, docs)
+- Keep `CHANGELOG.AT.md` (Keep a Changelog format) slim until the stable 1.0 release (MVP).
+  Add a short entry only for significant model changes:
+  - new functionality (new features, rules, or config options users work with)
+  - changes that alter model results noticeably (e.g. disabling the H2 Kernnetz)
+  - changes to inputs: new or replaced datasets, or config changes users must follow
+
+  Skip the entry for everything else, e.g. small fixes, refactoring, performance work,
+  file relocations, dataset registry housekeeping, tooling, CI, and docs. When unsure,
+  leave it out.
 - Fill in `.github/pull_request_template.md`; its checklist is the source of truth:
-  tested locally, code and workflow changes documented, changelog entry for added logic only, 
-  AI-generated content marked, data-source instructions followed for new datasets
+  tested locally, code and workflow changes documented, changelog entry for significant
+  model changes only, AI-generated content marked, data-source instructions followed for
+  new datasets
 - `pre-commit` runs ruff, ruff-format, codespell, snakefmt, yaml formatting, and no commits to main branch
 
 ## Conventions & Key Patterns
@@ -300,7 +317,9 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 - Import one orchestrator function from `mods/` per Python script in `scripts/pypsa-at/`
 - Let the Snakemake workflow fail early on missing input (do not catch exceptions to raise warnings, just fail)
 - Prefer f-strings over %s whenever possible, especially during logging
-- Keep Snakemake simple: implement guard logic in Python scripts (The DAG should not depend on the config).
+- Keep Snakemake simple: implement guard logic that changes behaviour in Python scripts.
+  Let the DAG depend on the config only to leave out inputs and rules a run does not need
+  (see "Feature toggles").
 
 ## Data Versions
 
