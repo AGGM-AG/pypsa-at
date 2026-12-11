@@ -83,8 +83,7 @@ def extract_inflow_totals_tyndp(
         country_code = parts[1]
         inflow_data[country_code] = {}
 
-        # calamine reads the workbooks several times faster than openpyxl;
-        # ExcelFile opens each workbook only once for all sheets.
+        # calamine ready xlsx faster and replaces error cells with NaN
         with pd.ExcelFile(excel_file, engine="calamine") as workbook:
             dfs = pd.read_excel(
                 workbook,
