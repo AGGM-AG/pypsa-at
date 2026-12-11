@@ -177,14 +177,10 @@ industry:
 
   annual_demand_overrides:
     enable: true
-    target_years: [2025] # years to overwrite
-    source_years:
-      2025: 2024  # mapping from target years to years in NEA data
+    target_years: [2025] # years to overwrite with the NEA data of the same year
     source_category: Produzierender Bereich # include only industrial production for now
 
 demand:
-  source_years:
-    2025: 2024  # mapping from target years to years in NEA data
   carrier_to_load_mapping:
     industry:
       electricity: industry electricity
@@ -449,9 +445,8 @@ mods:
     tol: 0.1  # slack applied to upper/lower capacity bounds (MW / MWh)
 
   # Austrian base electricity load (households, services, agriculture, rail).
-  # The NEA electricity of the source year (demand.source_years of the first
-  # planning horizon) is distributed to the model regions and scaled per
-  # planning horizon. See docs-at/explanations/data-flows/electricity-base-load.md
+  # The NEA electricity of the first planning horizon's year is distributed to
+  # the model regions and scaled per planning horizon. See docs-at/explanations/data-flows/electricity-base-load.md
   electricity_base_load:
     enable: true
     distribution_key: energiemosaik  # energiemosaik (CC BY-NC-SA download) | population

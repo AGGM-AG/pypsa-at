@@ -2,6 +2,7 @@ import json
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 import recalibrate_heat_demand_at as module
 
 recalibrate = module.recalibrate_heat_demand
@@ -21,7 +22,7 @@ def test_recalibrate_heat_demand_matches_nea_by_nuts2():
     nea = pd.DataFrame(
         {
             "NUTS-2 Code": ["AT11", "AT11"],
-            "year": [2024, 2024],
+            "year": [2025, 2025],
             "Bereich": ["Private Haushalte"] * 2,
             "Nutzenergiekategorie": ["Raumklima und Warmwasser"] * 2,
             "Energieträger": ["Fernwärme", "Erdgas"],
@@ -33,7 +34,6 @@ def test_recalibrate_heat_demand_matches_nea_by_nuts2():
         nea,
         heat_demand,
         pd.Series({"AT111": "AT11", "AT112": "AT11"}),
-        {2025: 2024},
         2025,
     )
 
@@ -196,7 +196,7 @@ def test_main_writes_recalibrated_heat_demand(tmp_path):
     pd.DataFrame(
         {
             "NUTS-2 Code": ["AT11"] * 4,
-            "year": [2024] * 4,
+            "year": [2025] * 4,
             "Bereich": [
                 "Private Haushalte",
                 "Private Haushalte",
@@ -240,7 +240,6 @@ def test_main_writes_recalibrated_heat_demand(tmp_path):
         ),
         params=SimpleNamespace(
             modify_nuts3_shapes="AT35DE5",
-            source_years={2025: 2024},
             planning_horizons=[2025],
             cluster_heat_buses=False,
         ),
@@ -283,3 +282,20 @@ def test_main_writes_recalibrated_heat_demand(tmp_path):
         result_urban_fraction,
         expected_urban_fraction,
     )
+
+
+def test_recalibrate_heat_demand_fails_without_nea_year():
+    heat_demand = pd.DataFrame({"region": ["AT111"], "year": [2030], "value": [1.0]})
+    nea = pd.DataFrame(
+        {
+            "NUTS-2 Code": ["AT11"],
+            "year": [2025],
+            "Bereich": ["Private Haushalte"],
+            "Nutzenergiekategorie": ["Raumklima und Warmwasser"],
+            "Energieträger": ["Erdgas"],
+            "value_TWh": [0.1],
+        }
+    )
+
+    with pytest.raises(ValueError, match="heat demand for 2030"):
+        recalibrate(nea, heat_demand, pd.Series({"AT111": "AT11"}), 2030)

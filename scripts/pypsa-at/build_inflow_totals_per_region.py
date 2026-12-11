@@ -83,9 +83,18 @@ def extract_inflow_totals_tyndp(
         country_code = parts[1]
         inflow_data[country_code] = {}
 
-        dfs = pd.read_excel(
-            excel_file, sheet_name=year_dependent_sheets, header=1, index_col=[0, 1, 2]
-        )
+        # calamine ready xlsx faster and replaces error cells with NaN
+        with pd.ExcelFile(excel_file, engine="calamine") as workbook:
+            dfs = pd.read_excel(
+                workbook,
+                sheet_name=year_dependent_sheets,
+                header=1,
+                index_col=[0, 1, 2],
+            )
+            # Extract MarketNodeInfo
+            df_market = pd.read_excel(
+                workbook, sheet_name="MarketNodeInfo", header=5, index_col=0
+            )
 
         # Process year-dependent sheets
         for sheet_name, df in dfs.items():
@@ -97,10 +106,6 @@ def extract_inflow_totals_tyndp(
             # Extract values from year column for matching rows
             total = inflow[year].sum()
             inflow_data[country_code][sheet_name] = total
-        # Extract MarketNodeInfo
-        df_market = pd.read_excel(
-            excel_file, sheet_name="MarketNodeInfo", header=5, index_col=0
-        )
         df_market.columns = [country_code]
         market_info_data.append(df_market.T)
 

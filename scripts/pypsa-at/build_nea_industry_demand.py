@@ -29,8 +29,8 @@ SECTOR_DISTRIBUTION_KEYS = {
     "Fahrzeugbau": "Other non-classified",
     "Holzverarbeitung": "Other non-classified",
     "Maschinenbau": "Other non-classified",
-    "Nahrungs- und Genußmittel, Tabak": "Other non-classified",
-    "Sonst. Produzierender Bereich": "Other non-classified",
+    "Nahrungs- und Genussmittel, Tabak": "Other non-classified",
+    "Sonstiger Produzierender Bereich": "Other non-classified",
     "Steine und Erden, Glas": "Other non-classified",
     "Textil und Leder": "Other non-classified",
 }
@@ -119,7 +119,6 @@ def build_demand(
     nea: pd.DataFrame,
     distribution_keys: pd.DataFrame,
     target_years: list[int],
-    source_years: dict,
     source_category: str,
 ) -> pd.DataFrame:
     """
@@ -132,9 +131,7 @@ def build_demand(
     distribution_keys
         Regional industrial and population distribution keys.
     target_years
-        Model years to create.
-    source_years
-        Mapping from model years to NEA source years.
+        Model years to create from the NEA data of the same year.
     source_category
         NEA category to include in the output.
 
@@ -142,6 +139,11 @@ def build_demand(
     -------
     :
         Annual demand totals by year, region, sector, and carrier.
+
+    Raises
+    ------
+    ValueError
+        If the NEA data has no rows for a target year.
     """
     nea = nea.loc[nea["Kategorie"].eq(source_category)].copy()
     nea["carrier"] = nea["Energieträger"].map(CARRIER_MAPPING)
@@ -152,8 +154,12 @@ def build_demand(
 
     totals = []
     for target_year in target_years:
-        source_year = source_years[target_year]
-        source = nea[nea["year"].eq(source_year)]
+        source = nea[nea["year"].eq(target_year)]
+        if source.empty:
+            raise ValueError(
+                f"The NEA dataset has no '{source_category}' data for {target_year}. "
+                f"Available NEA years: {sorted(nea['year'].unique())}."
+            )
         parent_totals = (
             source.groupby(
                 [
@@ -197,7 +203,6 @@ def main(snakemake: Snakemake) -> None:
         pd.read_csv(snakemake.input.nea_at),
         pd.read_csv(snakemake.input.industrial_distribution_key, index_col=0),
         [int(year) for year in snakemake.params.target_years],
-        snakemake.params.source_years,
         snakemake.params.source_category,
     )
     result.to_csv(snakemake.output.industrial_demand_overrides, index=False)

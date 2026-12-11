@@ -109,11 +109,9 @@ def transform_nea_to_km(
     return nea_filtered.groupby(["NUTS-2 Code"], as_index=False)["value"].sum()
 
 
-def filter_nea(
-    nea_at: pd.DataFrame, base_year: int, source_years: dict[int, int]
-) -> pd.DataFrame:
+def filter_nea(nea_at: pd.DataFrame, base_year: int) -> pd.DataFrame:
     """
-    Filter Nutzenergieanalyse (nea) data to the configured source year and road transport data
+    Filter Nutzenergieanalyse (nea) data to the base year and road transport data
 
     Parameters
     ----------
@@ -121,9 +119,6 @@ def filter_nea(
         Full nea at dataset
     base_year
         Model base year, i.e. the first planning horizon
-    source_years
-        Mapping from model base years to NEA source years from the
-        ``demand: source_years:`` configuration
 
     Returns
     -------
@@ -133,18 +128,10 @@ def filter_nea(
     Raises
     ------
     ValueError
-        If no NEA source year is configured for ``base_year`` or the NEA
-        dataset contains no road transport demand for the source year.
+        If the NEA dataset contains no road transport demand for ``base_year``.
     """
-    try:
-        year = source_years[base_year]
-    except KeyError as err:
-        raise ValueError(
-            f"No NEA source year configured for base year {base_year}. "
-            f"Add it to 'demand: source_years:' (configured: {source_years})."
-        ) from err
     nea_filtered = nea_at[
-        (nea_at["year"] == year)
+        (nea_at["year"] == base_year)
         & (nea_at["Bereich"] == "Sonstiger Landverkehr")
         & (nea_at["Nutzenergiekategorie"] == "Verkehr")
     ].copy()
@@ -155,8 +142,8 @@ def filter_nea(
     nea_filtered = nea_filtered[nea_filtered["value"] != 0]
     if nea_filtered.empty:
         raise ValueError(
-            f"The NEA dataset contains no road transport demand for source year "
-            f"{year}. Available NEA years: {sorted(nea_at['year'].unique())}."
+            f"The NEA dataset contains no road transport demand for "
+            f"{base_year}. Available NEA years: {sorted(nea_at['year'].unique())}."
         )
     return nea_filtered
 
@@ -248,9 +235,7 @@ def main(snakemake: Snakemake) -> None:
     )
     transport_demand_long = transform_timeseries_to_long(transport_demand)
     nea_at = pd.read_csv(snakemake.input.nea_at)
-    nea_filtered = filter_nea(
-        nea_at, snakemake.params.planning_horizons[0], snakemake.params.source_years
-    )
+    nea_filtered = filter_nea(nea_at, snakemake.params.planning_horizons[0])
     nea_transformed = transform_nea_to_km(snakemake, nea_filtered)
     transport_demand_patched = apply_nea(transport_demand_long, nea_transformed)
     transport_demand_patched.to_csv(snakemake.output.transport_demand_patched)

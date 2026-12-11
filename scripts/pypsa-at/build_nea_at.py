@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 REMOVE_COLUMNS = ["Nutzenergiekategorien insgesamt"]
 
 REMOVE_ROWS = [
-    "Sonstige ET",
+    "Sonstige Energieträger",
     "Energieträger insgesamt",
-    "Anteil der Nutzenergiekategorie in %",
+    "Anteil der Nutzenergiekategorie – in Prozent",
 ]
 
 SKIP_SECTORS = [
@@ -36,7 +36,8 @@ SKIP_SECTORS = [
     "Sonstige Wirtschaftsbereiche insgesamt",
 ]
 
-SKIP_SHEETS = ["Deckblatt"]
+# cover and contents sheets are skipped
+YEAR_SHEET = re.compile(r"NEA_(\d{4})")
 
 SECTOR_TO_CATEGORY = {
     "Eisen- und Stahlerzeugung": "Produzierender Bereich",
@@ -46,12 +47,12 @@ SECTOR_TO_CATEGORY = {
     "Fahrzeugbau": "Produzierender Bereich",
     "Maschinenbau": "Produzierender Bereich",
     "Bergbau": "Produzierender Bereich",
-    "Nahrungs- und Genußmittel, Tabak": "Produzierender Bereich",
+    "Nahrungs- und Genussmittel, Tabak": "Produzierender Bereich",
     "Papier und Druck": "Produzierender Bereich",
     "Holzverarbeitung": "Produzierender Bereich",
     "Bau": "Produzierender Bereich",
     "Textil und Leder": "Produzierender Bereich",
-    "Sonst. Produzierender Bereich": "Produzierender Bereich",
+    "Sonstiger Produzierender Bereich": "Produzierender Bereich",
     "Eisenbahn": "Transport",
     "Sonstiger Landverkehr": "Transport",
     "Transport in Rohrfernleitungen": "Transport",
@@ -127,7 +128,7 @@ def read_workbook(path: str | Path, bundesland: str) -> list[pd.DataFrame]:
     # calamine reads the ODS files about 100x faster than odfpy and returns
     # error cells (#DIV/0!) as NaN, so they need no cleaning beforehand.
     with pd.ExcelFile(path, engine="calamine") as workbook:
-        sheet_names = [sn for sn in workbook.sheet_names if sn not in SKIP_SHEETS]
+        sheet_names = [sn for sn in workbook.sheet_names if YEAR_SHEET.fullmatch(sn)]
         sheets = pd.read_excel(
             workbook,
             sheet_name=sheet_names,
@@ -137,7 +138,7 @@ def read_workbook(path: str | Path, bundesland: str) -> list[pd.DataFrame]:
 
     workbook_data = []
     for sheet_name, table in sheets.items():
-        year = int(sheet_name[4:])
+        year = int(YEAR_SHEET.fullmatch(sheet_name).group(1))
         table = table.apply(lambda column: column.map(clean_text))
 
         # Find header rows

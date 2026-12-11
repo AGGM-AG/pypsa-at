@@ -498,7 +498,6 @@ rule build_electricity_base_load_at:
         mem_mb=2000,
     params:
         planning_horizons=config_provider("planning_horizons"),
-        source_years=config_provider("demand", "source_years"),
         distribution_key=config_provider(
             "mods", "electricity_base_load", "distribution_key"
         ),
