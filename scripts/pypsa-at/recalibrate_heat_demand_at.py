@@ -29,7 +29,6 @@ def recalibrate_heat_demand(
     nea: pd.DataFrame,
     heat_demand: pd.DataFrame,
     region_to_nuts2: pd.Series,
-    source_years: dict[int, int],
     base_year: int,
 ) -> pd.DataFrame:
     """
@@ -43,22 +42,29 @@ def recalibrate_heat_demand(
         Unsplit regional heat-demand data in MWh.
     region_to_nuts2
         Mapping from NUTS3 region codes to NUTS2 codes.
-    source_years
-        Mapping from target years to NEA source years.
     base_year
-        Heat-demand year used to calculate the scaling factors.
+        Heat-demand and NEA year used to calculate the scaling factors.
 
     Returns
     -------
     :
         Recalibrated demand by year, NUTS-2 region, region, sector, and
         heating type.
+
+    Raises
+    ------
+    ValueError
+        If the NEA data has no household or service heat demand for ``base_year``.
     """
     nea = nea.loc[
-        nea["year"].eq(source_years[base_year])
+        nea["year"].eq(base_year)
         & nea["Bereich"].isin(SECTORS.keys())
         & nea["Nutzenergiekategorie"].isin(USES)
     ].copy()
+    if nea.empty:
+        raise ValueError(
+            f"The NEA dataset has no household or service heat demand for {base_year}."
+        )
     nea["heating"] = (
         nea["Energieträger"].eq("Fernwärme").map({True: "central", False: "decentral"})
     )
@@ -306,7 +312,6 @@ def main(snakemake: Snakemake) -> None:
         pd.read_csv(snakemake.input.nea_at),
         pd.read_csv(snakemake.input.heat_demand),
         region_to_nuts2,
-        snakemake.params.source_years,
         base_year=snakemake.params.planning_horizons[0],
     )
     urban_fraction = pd.concat(

@@ -34,17 +34,17 @@ def input_dataframe():
             header,
             ["Strom", 3600, 7200, 10800, 14400, 18000, 21600, 25200, 100800],
             ["Erdgas", ".", 1800, 3600, 5400, 7200, 9000, 10800, 37800],
-            ["Sonstige ET", *([3600] * 7), 25200],
+            ["Sonstige Energieträger", *([3600] * 7), 25200],
             ["Energieträger insgesamt", *([3600] * 7), 25200],
-            ["Anteil der Nutzenergiekategorie in %", *([10] * 7), 70],
+            ["Anteil der Nutzenergiekategorie – in Prozent", *([10] * 7), 70],
             footer,
             ["Eisenbahn", *blank],
             header,
             ["Diesel", 7200, 14400, 21600, 28800, 36000, 43200, 50400, 201600],
             ["Strom", 3600, 7200, 10800, 14400, 18000, 21600, 25200, 100800],
-            ["Sonstige ET", *([3600] * 7), 25200],
+            ["Sonstige Energieträger", *([3600] * 7), 25200],
             ["Energieträger insgesamt", *([3600] * 7), 25200],
-            ["Anteil der Nutzenergiekategorie in %", *([10] * 7), 70],
+            ["Anteil der Nutzenergiekategorie – in Prozent", *([10] * 7), 70],
             footer,
             footer,
         ]
@@ -58,7 +58,7 @@ def workbook(tmp_path, input_dataframe):
     with pd.ExcelWriter(path, engine="odf") as writer:
         pd.DataFrame([["Must be skipped"]]).to_excel(
             writer,
-            sheet_name="Deckblatt",
+            sheet_name="Inhalt",
             header=False,
             index=False,
         )

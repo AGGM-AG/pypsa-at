@@ -68,8 +68,8 @@ had to be clipped before the solve.
 
 ## AT-Specific Processing
 
-- **NEA targets.** The NEA statistics year that represents the first modelled year
-  (2024 for 2025; configured under `demand.source_years`) is the source year. Its
+- **NEA targets.** The NEA statistics year equal to the first modelled year (2025) is
+  the source year. Its
   electricity of the NEA sectors is summed per Bundesland:
   private households and services become `electricity for residential` and
   `electricity for services`, agriculture becomes `agriculture electricity` and railways

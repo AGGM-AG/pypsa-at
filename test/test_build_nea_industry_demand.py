@@ -15,7 +15,7 @@ def nea():
         [
             {
                 "NUTS-2 Code": "AT11",
-                "year": 2024,
+                "year": 2025,
                 "Kategorie": "Produzierender Bereich",
                 "Bereich": "Chemie und Petrochemie",
                 "Nutzenergiekategorie": "Standmotoren",
@@ -24,7 +24,7 @@ def nea():
             },
             {
                 "NUTS-2 Code": "AT11",
-                "year": 2024,
+                "year": 2025,
                 "Kategorie": "Produzierender Bereich",
                 "Bereich": "Bau",
                 "Nutzenergiekategorie": "Standmotoren",
@@ -33,7 +33,7 @@ def nea():
             },
             {
                 "NUTS-2 Code": "AT13",
-                "year": 2024,
+                "year": 2025,
                 "Kategorie": "Sonstige Wirtschaftsbereiche",
                 "Bereich": "Private Haushalte",
                 "Nutzenergiekategorie": "Standmotoren",
@@ -42,7 +42,7 @@ def nea():
             },
             {
                 "NUTS-2 Code": "AT13",
-                "year": 2024,
+                "year": 2025,
                 "Kategorie": "Produzierender Bereich",
                 "Bereich": "Private Haushalte",
                 "Nutzenergiekategorie": "Standmotoren",
@@ -78,17 +78,19 @@ def expected():
     )
 
 
-def test_build_demand_uses_source_year_proxy_and_conserves_parent_totals(
-    nea, distribution_keys, expected
-):
+def test_build_demand_conserves_parent_totals(nea, distribution_keys, expected):
     """Use sector keys and population fallback while conserving parent totals."""
 
     result = bni.build_demand(
         nea,
         distribution_keys,
         [2025],
-        {2025: 2024},
         "Produzierender Bereich",
     )
 
     pd.testing.assert_frame_equal(result, expected)
+
+
+def test_build_demand_fails_without_nea_year(nea, distribution_keys):
+    with pytest.raises(ValueError, match="no 'Produzierender Bereich' data for 2030"):
+        bni.build_demand(nea, distribution_keys, [2030], "Produzierender Bereich")

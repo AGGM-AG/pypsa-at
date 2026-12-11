@@ -243,29 +243,12 @@ def test_filter_nea():
     result = transport.filter_nea(
         nea_input,
         base_year=2020,
-        source_years={2020: 2020},
     )
 
     pd.testing.assert_frame_equal(result, expected)
 
 
-def test_filter_nea_missing_source_year():
-    nea_input = pd.DataFrame(
-        {
-            "year": [2020],
-            "Bereich": ["Sonstiger Landverkehr"],
-            "Nutzenergiekategorie": ["Verkehr"],
-            "NUTS-2 Code": ["AT11"],
-            "Energieträger": ["Benzin"],
-            "value_TWh": [1.0],
-        }
-    )
-
-    with pytest.raises(ValueError, match="No NEA source year configured"):
-        transport.filter_nea(nea_input, base_year=2030, source_years={2020: 2020})
-
-
-def test_filter_nea_no_data_for_source_year():
+def test_filter_nea_no_data_for_base_year():
     nea_input = pd.DataFrame(
         {
             "year": [2020],
@@ -278,7 +261,7 @@ def test_filter_nea_no_data_for_source_year():
     )
 
     with pytest.raises(ValueError, match="no road transport demand"):
-        transport.filter_nea(nea_input, base_year=2020, source_years={2020: 2018})
+        transport.filter_nea(nea_input, base_year=2030)
 
 
 def test_transform_nea_to_km(snakemake_for_transformation):
@@ -466,7 +449,6 @@ def test_main(
         ),
         params=SimpleNamespace(
             planning_horizons=[2020],
-            source_years={2020: 2020},
             sector=sector_options,
         ),
         output=SimpleNamespace(

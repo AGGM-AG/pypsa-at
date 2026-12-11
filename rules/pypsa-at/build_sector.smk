@@ -27,9 +27,6 @@ rule build_industrial_demand_overrides_at:
         target_years=config_provider(
             "industry", "annual_demand_overrides", "target_years"
         ),
-        source_years=config_provider(
-            "industry", "annual_demand_overrides", "source_years"
-        ),
         source_category=config_provider(
             "industry", "annual_demand_overrides", "source_category"
         ),
@@ -219,7 +216,6 @@ rule recalibrate_heat_demand_at:
     resources:
         mem_mb=2000,
     params:
-        source_years=config_provider("demand", "source_years"),
         planning_horizons=config_provider("planning_horizons"),
         cluster_heat_buses=config_provider("sector", "cluster_heat_buses"),
         modify_nuts3_shapes=config_provider("mods", "modify_nuts3_shapes"),
@@ -369,7 +365,6 @@ rule patch_transport_demand_at:
         mem_mb=2000,
     params:
         planning_horizons=config_provider("planning_horizons"),
-        source_years=config_provider("demand", "source_years"),
         sector=config_provider("sector"),
     message:
         "Patching transport demand using Statistik Austria Nutzenergieanalyse"

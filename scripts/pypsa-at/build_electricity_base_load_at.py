@@ -80,20 +80,11 @@ def main(snakemake: Snakemake) -> None:
     Raises
     ------
     ValueError
-        If no NEA source year is configured for the first planning horizon
+        If the NEA data has no electricity for the first planning horizon
         or the distribution key is unknown.
     """
     base_year = snakemake.params.planning_horizons[0]
-    source_years = snakemake.params.source_years
-    try:
-        source_year = source_years[base_year]
-    except KeyError as err:
-        raise ValueError(
-            f"No NEA source year configured for base year {base_year}. "
-            f"Add it to 'demand: source_years:' (configured: {source_years})."
-        ) from err
-
-    targets = nea_base_load_targets(pd.read_csv(snakemake.input.nea_at), source_year)
+    targets = nea_base_load_targets(pd.read_csv(snakemake.input.nea_at), base_year)
 
     keys = pd.read_csv(snakemake.input.industrial_distribution_key, index_col=0)
     population = keys.loc[keys.index.str.startswith("AT"), "population"]
@@ -120,7 +111,7 @@ def main(snakemake: Snakemake) -> None:
     )
     table.to_csv(snakemake.output.electricity_base_load, index=False)
     logger.info(
-        f"Wrote the base load table for NEA {source_year} with {distribution_key} keys "
+        f"Wrote the base load table for NEA {base_year} with {distribution_key} keys "
         f"[TWh]:\n{table.groupby('carrier')['value_TWh'].sum().round(3)}"
     )
 
