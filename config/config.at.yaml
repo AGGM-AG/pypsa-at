@@ -310,7 +310,7 @@ solving:
     # Deviations from the IPX set on main, both needed by HiPO:
     # - user_*_scale (main: none): without scaling HiPO stagnates after five
     #   iterations on the 24H 2025 model. With user_bound_scale -13 the
-    #   primal-dual gap stalled at about 5.5e-4; -8 is the current trial.
+    #   primal-dual gap stalled at about 5.5e-4; -10 is the current trial.
     # - optimality_tolerance (main: HiGHS default 1e-7): HiPO only stops at
     #   ipm_optimality_tolerance if both are set; keep them equal.
     highs-default:
@@ -325,7 +325,7 @@ solving:
       large_matrix_value: 1.0e+9
       ipm_optimality_tolerance: 1.0e-4
       optimality_tolerance: 1.0e-4
-      user_bound_scale: -8
+      user_bound_scale: -10
       user_objective_scale: -1
     "highs-hipo":
       solver: "hipo"
@@ -339,7 +339,7 @@ solving:
       large_matrix_value: 1.0e+9
       ipm_optimality_tolerance: 1.0e-4
       optimality_tolerance: 1.0e-4
-      user_bound_scale: -8
+      user_bound_scale: -10
       user_objective_scale: -1
     gurobi-default:
       Seed: 123
