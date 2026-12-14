@@ -308,12 +308,11 @@ solving:
       threads: 0
       solver: "ipx"
       random_seed: 123
-    # An empty mapping keeps the upstream "highs-hipo" defaults. Do not leave the
-    # key without a value: YAML reads that as null, which replaces the defaults.
-    "highs-hipo": {}
-    # scaling the LP stabilizes upstream HiPO; disabled for the TZ-HiGHS benchmark
-    # user_bound_scale: -13
-    # user_objective_scale: -1
+    "highs-hipo":
+      # Scaling the LP stabilizes HiPO. Without it TZ-HiGHS HiPO stagnates on
+      # the 24H model and restarts with IPX.
+      user_bound_scale: -13
+      user_objective_scale: -1
     gurobi-default:
       Seed: 123
 
