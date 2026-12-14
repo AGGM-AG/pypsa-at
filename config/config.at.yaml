@@ -310,8 +310,8 @@ solving:
       random_seed: 123
     "highs-hipo":
       # scaling the LP stabilizes HiPO
-      user_bound_scale: -13
-      user_objective_scale: -1
+      # user_bound_scale: -13
+      # user_objective_scale: -1
     gurobi-default:
       Seed: 123
 
