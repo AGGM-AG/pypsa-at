@@ -313,6 +313,10 @@ solving:
       # the 24H model and restarts with IPX.
       user_bound_scale: -13
       user_objective_scale: -1
+      # HiPO stalls at a primal-dual gap of about 5e-4 on the 24H model and then
+      # restarts with IPX. It only stops earlier if both tolerances are loosened.
+      ipm_optimality_tolerance: 1.0e-3
+      optimality_tolerance: 1.0e-3
     gurobi-default:
       Seed: 123
 
