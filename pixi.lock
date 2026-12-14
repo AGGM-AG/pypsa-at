@@ -113,7 +113,6 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hdf5-2.2.0-nompi_hdbb200c_101.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hicolor-icon-theme-0.17-hfc2019e_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-1.15.1-np2py312h748b537_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-extras-1.16.0-np2py312h744e686_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/httptools-0.9.0-py312h5cc1888_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/icu-78.3-py310h44b86e0_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/immutables-0.21-py312h5cc1888_3.conda
@@ -736,6 +735,8 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zict-3.0.0-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/gurobi/linux-64/gurobi-14.0.0-py312_0.conda
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/fb/d3/da0d35c82cd70471ebd2135bc85ff07acb2f7cab952425cf1275f10e5ece/mkdocs_badges-0.6.0-py3-none-any.whl
   dev:
     channels:
@@ -843,7 +844,6 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hdf5-2.2.0-nompi_hdbb200c_101.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hicolor-icon-theme-0.17-hfc2019e_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-1.15.1-np2py312h748b537_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-extras-1.16.0-np2py312h744e686_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/httptools-0.9.0-py312h5cc1888_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/icu-78.3-py310h44b86e0_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/immutables-0.21-py312h5cc1888_3.conda
@@ -1461,6 +1461,8 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zict-3.0.0-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/gurobi/linux-64/gurobi-14.0.0-py312_0.conda
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/fb/d3/da0d35c82cd70471ebd2135bc85ff07acb2f7cab952425cf1275f10e5ece/mkdocs_badges-0.6.0-py3-none-any.whl
   doc:
     channels:
@@ -1706,7 +1708,6 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hdf5-2.2.0-nompi_hdbb200c_101.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/hicolor-icon-theme-0.17-hfc2019e_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-1.15.1-np2py312h748b537_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-extras-1.16.0-np2py312h744e686_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/httptools-0.9.0-py312h5cc1888_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/icu-78.3-py310h44b86e0_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/immutables-0.21-py312h5cc1888_3.conda
@@ -2329,6 +2330,8 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zict-3.0.0-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/gurobi/linux-64/gurobi-14.0.0-py312_0.conda
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/fb/d3/da0d35c82cd70471ebd2135bc85ff07acb2f7cab952425cf1275f10e5ece/mkdocs_badges-0.6.0-py3-none-any.whl
 packages:
 - conda: https://conda.anaconda.org/bioconda/noarch/snakemake-executor-plugin-cluster-generic-1.0.9-pyhdfd78af_0.tar.bz2
@@ -4135,23 +4138,6 @@ packages:
   run_exports: {}
   size: 4753775
   timestamp: 1793340805528
-- conda: https://conda.anaconda.org/conda-forge/linux-64/highspy-extras-1.16.0-np2py312h744e686_1.conda
-  sha256: ddce92aca148f4765ef22375c624fab7a25bc8fbb5e3272363808ed1fee5bc92
-  md5: df0c6a22b5684e64e842de3f2cda4213
-  depends:
-  - python
-  - numpy
-  - libgcc >=15
-  - __glibc >=2.17,<3.0.a0
-  - libstdcxx >=15
-  - python_abi 3.12.* *_cp312
-  - libopenblas >=0.3.34,<1.0a0
-  license: Apache-2.0 AND BSD-3-Clause
-  purls:
-  - pkg:pypi/highspy-extras?source=hash-mapping
-  run_exports: {}
-  size: 76931
-  timestamp: 1794945440004
 - conda: https://conda.anaconda.org/conda-forge/linux-64/httptools-0.9.0-py312h5cc1888_2.conda
   sha256: f77f548375d8125c7454ff8efeeda8d6b4ea089fb039ed4e9c853e57cc8bad72
   md5: 21c6f07e8c5564e946657cca16cfb828
@@ -14887,6 +14873,22 @@ packages:
   license: LicenseRef-Gurobi-Proprietary
   size: 51503952
   timestamp: 1793707992697
+- pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+  name: tz-highspy
+  version: 1.0.0+highs1.16.0
+  requires_dist:
+  - numpy
+  - typing-extensions ; python_full_version < '3.10'
+  - pytest ; extra == 'test'
+  - numpy ; extra == 'test'
+  - tz-highspy-extras==1.0.0+highs1.16.0 ; extra == 'extras'
+  requires_python: '>=3.9'
+- pypi: direct+https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+  name: tz-highspy-extras
+  version: 1.0.0+highs1.16.0
+  requires_dist:
+  - pytest ; extra == 'test'
+  requires_python: '>=3.9'
 - pypi: https://files.pythonhosted.org/packages/23/c3/dcf098d687f1f31c97b9c3869809fa2cdb6598039299167f6dfe0cf0c3a5/pandas-3.1.1-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
   name: pandas
   version: 3.1.1

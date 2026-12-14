@@ -90,8 +90,7 @@ geopy = ">=2.4.1"
 glpk = ">=5.0"
 graphviz = ">=12.2.1"
 gurobi = ">=12.0.3"
-highspy = ">=1.15.1"
-highspy-extras = ">=1.15.1"
+highspy = ">=1.15.1"  # still pulled in by conda pypsa and tsam; overlaid by tz-highspy, see [pypi-dependencies]
 holidays = ">=0.87"
 ipython = ">=9.7.0"
 jpype1 = ">=1.6.0"
@@ -218,3 +217,13 @@ default = {features = ["pypsa-at", "test", "dev"]}
 [pypi-dependencies]
 mkdocs-badges = ">=0.5.2"
 snakemake-logger-plugin-pypsa = ">=0.1.0"
+# --- START: Block Maintained by PyPSA-AT ----------
+# Benchmark of the TZ-HiGHS fork (https://github.com/transition-zero/TZ-HiGHS).
+# The wheels are only published as GitHub release assets. They install the
+# `highspy` and `highspy_extras` import packages and thereby replace the files
+# of the conda `highspy` package, which conda `pypsa` and `tsam` still require.
+# pixi installs conda packages first and PyPI packages second, so a freshly
+# built environment imports TZ-HiGHS. The conda `highspy-extras` is dropped.
+tz-highspy = { url = "https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl" }
+tz-highspy-extras = { url = "https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl" }
+# --- END: Block Maintained by PyPSA-AT ----------
