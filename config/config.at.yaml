@@ -304,19 +304,43 @@ solving:
     options: highs-default
   solver_options:
     # https://ergo-code.github.io/HiGHS/dev/options/definitions/
+    # TZ-HiGHS benchmark: "highs-default" (IPX) and "highs-hipo" (HiPO) are
+    # identical except for `solver`, so their run times are comparable. Keep
+    # every other key in sync between the two sets.
+    # Deviations from the IPX set on main, both needed by HiPO:
+    # - user_*_scale (main: none): without scaling HiPO stagnates after five
+    #   iterations on the 24H 2025 model. With user_bound_scale -13 the
+    #   primal-dual gap stalled at about 5.5e-4; -8 is the current trial.
+    # - optimality_tolerance (main: HiGHS default 1e-7): HiPO only stops at
+    #   ipm_optimality_tolerance if both are set; keep them equal.
     highs-default:
-      threads: 0
       solver: "ipx"
+      threads: 0
+      parallel: "on"
+      run_crossover: "off"
       random_seed: 123
-    "highs-hipo":
-      # Scaling the LP stabilizes HiPO. Without it TZ-HiGHS HiPO stagnates on
-      # the 24H model and restarts with IPX.
-      user_bound_scale: -13
+      primal_feasibility_tolerance: 1.0e-5
+      dual_feasibility_tolerance: 1.0e-5
+      small_matrix_value: 1.0e-6
+      large_matrix_value: 1.0e+9
+      ipm_optimality_tolerance: 1.0e-4
+      optimality_tolerance: 1.0e-4
+      user_bound_scale: -8
       user_objective_scale: -1
-      # HiPO stalls at a primal-dual gap of about 5e-4 on the 24H model and then
-      # restarts with IPX. It only stops earlier if both tolerances are loosened.
-      ipm_optimality_tolerance: 1.0e-3
-      optimality_tolerance: 1.0e-3
+    "highs-hipo":
+      solver: "hipo"
+      threads: 0
+      parallel: "on"
+      run_crossover: "off"
+      random_seed: 123
+      primal_feasibility_tolerance: 1.0e-5
+      dual_feasibility_tolerance: 1.0e-5
+      small_matrix_value: 1.0e-6
+      large_matrix_value: 1.0e+9
+      ipm_optimality_tolerance: 1.0e-4
+      optimality_tolerance: 1.0e-4
+      user_bound_scale: -8
+      user_objective_scale: -1
     gurobi-default:
       Seed: 123
 
