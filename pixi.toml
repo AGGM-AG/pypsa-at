@@ -36,7 +36,6 @@ logs, resources, benchmarks, results, and .snakemake directories except \
     esac'
 """
 
-# --- START: Block Maintained by PyPSA-AT ----------
 update-dags = """
 	dot -c && \
 	bash -c 'snakemake all_at --rulegraph --forceall \
@@ -63,7 +62,6 @@ sync-locks = """
 # thresholds of the zizmor CI gate (.github/workflows/zizmor.yaml) and runs
 # offline so no GitHub token is needed.
 zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
-# --- END: Block Maintained by PyPSA-AT ----------
 
 [dependencies]
 # Add additional packages only to pypsa-at specific section
@@ -217,7 +215,6 @@ default = {features = ["pypsa-at", "test", "dev"]}
 [pypi-dependencies]
 mkdocs-badges = ">=0.5.2"
 snakemake-logger-plugin-pypsa = ">=0.1.0"
-# --- START: Block Maintained by PyPSA-AT ----------
 # Benchmark of the TZ-HiGHS fork (https://github.com/transition-zero/TZ-HiGHS).
 # The wheels are only published as GitHub release assets. They install the
 # `highspy` and `highspy_extras` import packages and thereby replace the files
@@ -226,4 +223,3 @@ snakemake-logger-plugin-pypsa = ">=0.1.0"
 # built environment imports TZ-HiGHS. The conda `highspy-extras` is dropped.
 tz-highspy = { url = "https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy-1.0.0%2Bhighs1.16.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl" }
 tz-highspy-extras = { url = "https://github.com/transition-zero/TZ-HiGHS/releases/download/v1.0.0/tz_highspy_extras-1.0.0%2Bhighs1.16.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl" }
-# --- END: Block Maintained by PyPSA-AT ----------
