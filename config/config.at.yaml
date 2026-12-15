@@ -255,6 +255,9 @@ solving:
   mem_mb: 250000
   options:
     custom_extra_functionality: "../scripts/pypsa-at/additional_functionality.py"
+    # Hand the model to the solver in memory instead of through an LP file. At 24H,
+    # HiPO's 2030 factorisation needed 1.6 to 3 times more flops via the LP file.
+    io_api: direct
   # The default CO2 budget uses the KSG targets, and the non CO2 emissions from the REMIND model in the KN2045_Mix scenario
   constraints:
     co2_budget_national:
