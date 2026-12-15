@@ -251,6 +251,8 @@ renewable:
     carriers: [ror]
 
 solving:
+  # TZ-HiGHS benchmark: the 2030 HiPO factorisation alone needs about 66 GB at 24H
+  mem_mb: 250000
   options:
     custom_extra_functionality: "../scripts/pypsa-at/additional_functionality.py"
   # The default CO2 budget uses the KSG targets, and the non CO2 emissions from the REMIND model in the KN2045_Mix scenario
@@ -464,7 +466,7 @@ mods:
 
   # force country level yearly netted electricity autarky
   net_zero_electricity:
-    enable: true
+    enable: false
     fuels: ["gas", "H2", "solid biomass", "methanol"]  # green electricity production may be produced from these carriers
     h2_sources: ["AC", "low voltage", "solid biomass"]  # green hydrogen may be produced from these carriers
     AT: "2030"  # start year: constraints will be added from including this year onwards
