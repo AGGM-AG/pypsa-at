@@ -215,6 +215,7 @@ rule build_tyndp_transmission_trajectories:
     input:
         invest_grid=rules.retrieve_open_tyndp.output.invest_grid,
         elec_reference_grid=rules.retrieve_open_tyndp.output.elec_reference_grid,
+        code_files=at_code(scripts("pypsa-at/build_tyndp_transmission_trajectories.py")),
     output:
         tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
     log:

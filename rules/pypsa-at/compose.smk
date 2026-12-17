@@ -79,25 +79,7 @@ def get_compose_inputs_at(w):
             if config_provider("mods", "electricity_base_load", "enable")(w)
             else []
         ),
-        code_files=[
-            "mods/network/biogas.py",
-            "mods/network/common.py",
-            "mods/network/electricity.py",
-            "mods/network/gas.py",
-            "mods/network/h2.py",
-            "mods/network/hydro.py",
-            "mods/network/onwind.py",
-            "mods/network/potentials.py",
-            "mods/network/trajectories.py",
-            "mods/constraints/trajectories.py",
-            "mods/demand/annual.py",
-            "mods/demand/electricity.py",
-            "mods/demand/heat_demand.py",
-            "mods/demand/industrial_demand.py",
-            "mods/demand/transport.py",
-            "mods/constants.py",
-            "mods/utils.py",
-        ],
+        code_files=at_code(scripts("compose_network.py")),
     )
     return inputs
 
@@ -138,6 +120,10 @@ use rule compose_network_de as compose_network_at with:
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
         apply_at_heat_demand=config_provider("demand", "heat", "apply_at_demand"),
+        # read by mods (F-WF-07-REQ-02)
+        mods=config_provider("mods"),
+        biomass=config_provider("biomass"),
+        run_prefix=config_provider("run", "prefix"),
         add_biogas_to_power_plants_AT=config_provider(
             "mods", "existing_capacities", "add_biogas_to_power_plants_AT"
         ),

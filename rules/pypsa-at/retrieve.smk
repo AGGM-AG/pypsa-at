@@ -112,6 +112,8 @@ if NEA_AT["source"] == "primary":
 if ANLAGENREGISTER["source"] == "build":
 
     rule retrieve_anlagenregister_at:
+        input:
+            code_files=at_code(scripts("pypsa-at/retrieve_anlagenregister_at.py")),
         output:
             plants=f"{ANLAGENREGISTER['folder']}/anlagenregister_plants.csv",
         log:

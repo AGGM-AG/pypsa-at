@@ -47,7 +47,7 @@ def _snakemake(tmp_path, year_share: float = 1.0) -> SimpleNamespace:
     path = tmp_path / "industrial_demand_profiles.csv"
     profiles.to_csv(path, index=False)
     return SimpleNamespace(
-        config={"industry": {"demand_profiles": {"enable": True}}},
+        params=SimpleNamespace(industry={"demand_profiles": {"enable": True}}),
         input=SimpleNamespace(industrial_demand_profiles=str(path)),
         wildcards=SimpleNamespace(horizon="2030"),
     )

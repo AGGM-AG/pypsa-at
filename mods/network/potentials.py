@@ -203,7 +203,7 @@ def apply_klien_potential_limits(n: pypsa.Network, snakemake: Snakemake) -> None
     # network's clustering resolution. For AT10 clusterings this collapses
     # NUTS3 -> NUTS2 (potentials are additive); for AT35 the NUTS3 regions are
     # kept as-is.
-    clustering = snakemake.config["mods"]["modify_nuts3_shapes"]
+    clustering = snakemake.params.custom_clustering
     paths = {
         "buildings": snakemake.input.nuts3_buildings,
         "ground": snakemake.input.nuts3_ground,

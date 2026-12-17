@@ -91,6 +91,7 @@ rule modify_brownfield_gas_network_at:
         brownfield_gas_network_AT35=("data/pypsa-at/AGGM_gas_network_base_AT35.csv"),
         regions_onshore=resources("onshore_regions.geojson"),
         regions_offshore=resources("offshore_regions.geojson"),
+        code_files=at_code(scripts("pypsa-at/modify_brownfield_gas_network_at.py")),
     output:
         clustered_gas_network=resources("gas_network_clustered.csv"),
     log:
@@ -249,6 +250,7 @@ if NEA_AT["source"] == "primary":
     rule build_nea_at:
         input:
             **{b: f"{NEA_AT['folder']}/NEA{b}Daten.ods" for b in BUNDESLAENDER},
+            code_files=at_code(scripts("pypsa-at/build_nea_at.py")),
         output:
             nea_at=resources("nea_at.csv"),
         log:
@@ -354,6 +356,7 @@ rule patch_transport_demand_at:
         nea_at=resources("nea_at.csv"),
         temp_air_total=resources("temp_air_total.nc"),
         clustered_pop_layout=resources("pop_layout.csv"),
+        code_files=at_code(scripts("pypsa-at/patch_transport_demand_at.py")),
     output:
         transport_demand_patched=resources("transport_demand_at.csv"),
     log:

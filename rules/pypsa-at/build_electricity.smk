@@ -157,6 +157,9 @@ rule build_renewable_profiles_onwind_klien_at:
         klien_wind=branch(
             use_klien_onwind, f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv", []
         ),
+        code_files=at_code(
+            scripts("pypsa-at/build_renewable_profiles_onwind_klien_at.py")
+        ),
     output:
         profile=resources("profile_{technology}.nc"),
     log:
@@ -222,6 +225,8 @@ if OSM_DATASET["source"] == "build":
         resources:
             # Matches clean_osm_data, which parses the same raw JSON files.
             mem_mb=4000,
+        params:
+            voltages=config_provider("electricity", "voltages"),
         message:
             "Filtering built OSM network for AT: removing cross-border lines below 220 kV and recovering OSM operators"
         script:
@@ -292,6 +297,7 @@ rule filter_osm_lines_at:
         buses=osm_at_component("buses"),
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         electricity_network_overrides="data/pypsa-at/electricity_network_overrides.csv",
+        code_files=at_code(scripts("pypsa-at/filter_osm_lines_at.py")),
     output:
         lines=resources("osm/model/lines.csv"),
         buses=resources("osm/model/buses.csv"),
@@ -373,6 +379,7 @@ use rule build_nuts3_shapes as build_nuts3_shapes_at with:
 rule modify_nuts3_shapes_at:
     input:
         nuts3_shapes=resources("nuts3_shapes-raw.geojson"),
+        code_files=at_code(scripts("pypsa-at/modify_nuts3_shapes_at.py")),
     output:
         nuts3_shapes=resources("nuts3_shapes.geojson"),
     log:
@@ -414,6 +421,7 @@ rule overwrite_powerplants_at:
         anlagenregister_nuts3=f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
         gas_overrides="data/pypsa-at/gas_powerplant_overrides_AT.csv",
         gas_targets=resources("gas_calibration_targets_AT.csv"),
+        code_files=at_code(scripts("pypsa-at/overwrite_powerplants.py")),
     output:
         powerplants=resources("powerplants.csv"),
         biogas_plants=resources("biogas_plants_at.csv"),
@@ -477,10 +485,7 @@ rule build_electricity_base_load_at:
             f"{ENERGIEMOSAIK_AT['folder']}/Energiemosaik_Datenpaket_AT.zip",
             [],
         ),
-        code_files=[
-            "mods/demand/electricity.py",
-            "mods/clustering/utils.py",
-        ],
+        code_files=at_code(scripts("pypsa-at/build_electricity_base_load_at.py")),
     output:
         electricity_base_load=resources("electricity_base_load_at.csv"),
     log:
@@ -555,6 +560,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
             hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
             hydro_inflow_targets=resources("hydro_inflow_targets.csv"),
             costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
+            code_files=at_code(scripts("pypsa-at/build_inflow_totals_per_region_at.py")),
         output:
             totals=resources("inflow_totals_per_region.csv"),
         log:
@@ -663,13 +669,11 @@ rule build_klien_hydro_trajectory_at:
 rule build_capacity_trajectories_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
-        code_files=[
-            "mods/constants.py",
-            "scripts/_helpers.py",
-        ],
         powerplants=resources("powerplants.csv"),
         klien_ror_trajectory=resources("klien_ror_trajectory.csv"),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
+        code_files=at_code(scripts("pypsa-at/build_capacity_trajectories_at.py"))
+        + ["scripts/_helpers.py"],
     output:
         trajectories=resources("trajectories.csv"),
     log:
@@ -745,6 +749,7 @@ rule build_onwind_brownfield_at:
             f"costs_{config_provider('planning_horizons',0)(w)}_processed.csv"
         ),
         at_regions=resources("statistik_at_regions.csv"),
+        code_files=at_code(scripts("pypsa-at/build_onwind_brownfield_at.py")),
     output:
         wind_brownfield=resources("onwind_brownfield_at.csv"),
     log:

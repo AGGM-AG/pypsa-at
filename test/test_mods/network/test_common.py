@@ -149,16 +149,14 @@ def _clipping_snakemake(
     if segmentation:
         averaging = False
     return SimpleNamespace(
-        config={
-            "run": {"prefix": "unit-test"},
-            "clustering": {
+        params=SimpleNamespace(
+            run_prefix="unit-test",
+            clustering={
                 "temporal": {"averaging": averaging, "segmentation": segmentation}
             },
-            "mods": {
-                "modify_nuts3_shapes": "AT35DE5",
-                "electricity_base_load": {"enable": base_load_enabled},
-            },
-        },
+            custom_clustering="AT35DE5",
+            mods={"electricity_base_load": {"enable": base_load_enabled}},
+        ),
         wildcards=SimpleNamespace(horizon="2040"),
     )
 

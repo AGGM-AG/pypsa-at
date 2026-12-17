@@ -230,7 +230,7 @@ def apply_tyndp_transmission_lower_bounds(
       raised if the relevant ``s_max_pu`` or ``p_max_pu`` sum is zero.
     """
     pyear = int(snakemake.wildcards.horizon)
-    if pyear not in snakemake.config["mods"]["tyndp_lower_bounds"]["years"]:
+    if pyear not in snakemake.params.mods["tyndp_lower_bounds"]["years"]:
         return
 
     tyndp_traj = pd.read_csv(snakemake.input.tyndp_transmission_trajectories)

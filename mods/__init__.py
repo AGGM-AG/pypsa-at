@@ -2,38 +2,45 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""All used modifications for PyPSA-AT."""
+"""
+All used modifications for PyPSA-AT.
 
-from mods.clustering.custom import apply_custom_clustering
-from mods.constants import TYNDP_TO_PYPSA_LOCATION_TRANSMISSION
-from mods.constraints.co2_budget import constraint_national_co2_budgets
-from mods.constraints.eag import constraint_net_zero_electricity
-from mods.constraints.production import constraint_production_targets
-from mods.constraints.tyndp import (
-    constraint_combined_solar_trajectories,
-    constraint_ntc_flow_limits,
-)
-from mods.demand.annual import apply_annual_demand_overrides
-from mods.demand.electricity import apply_electricity_base_load
-from mods.demand.industrial_demand import apply_industrial_demand_profiles
-from mods.network.common import (
-    modify_prenetwork,
-    prepare_sector_network,
-)
-from mods.network.osm_lines import filter_inter_regional_lines
+The names are loaded lazily (PEP 562): ``from mods import X`` imports only the
+submodule that defines ``X``. A rule therefore loads, and declares as code
+input, only the modules it uses, so a change to one module reruns only the
+rules that load it (F-WF-07). The ``Snakefile`` helper ``at_code`` reads
+``_SUBMODULES`` to follow these imports.
+"""
 
-__all__ = [
-    "TYNDP_TO_PYPSA_LOCATION_TRANSMISSION",
-    "apply_custom_clustering",
-    "apply_annual_demand_overrides",
-    "apply_electricity_base_load",
-    "apply_industrial_demand_profiles",
-    "constraint_combined_solar_trajectories",
-    "constraint_national_co2_budgets",
-    "constraint_net_zero_electricity",
-    "constraint_ntc_flow_limits",
-    "constraint_production_targets",
-    "filter_inter_regional_lines",
-    "modify_prenetwork",
-    "prepare_sector_network",
-]
+from importlib import import_module
+
+# public name -> submodule that defines it
+_SUBMODULES = {
+    "TYNDP_TO_PYPSA_LOCATION_TRANSMISSION": "mods.constants",
+    "apply_annual_demand_overrides": "mods.demand.annual",
+    "apply_custom_clustering": "mods.clustering.custom",
+    "apply_electricity_base_load": "mods.demand.electricity",
+    "apply_industrial_demand_profiles": "mods.demand.industrial_demand",
+    "constraint_combined_solar_trajectories": "mods.constraints.tyndp",
+    "constraint_national_co2_budgets": "mods.constraints.co2_budget",
+    "constraint_net_zero_electricity": "mods.constraints.eag",
+    "constraint_ntc_flow_limits": "mods.constraints.tyndp",
+    "constraint_production_targets": "mods.constraints.production",
+    "filter_inter_regional_lines": "mods.network.osm_lines",
+    "modify_prenetwork": "mods.network.common",
+    "prepare_sector_network": "mods.network.common",
+}
+
+__all__ = sorted(_SUBMODULES)
+
+
+def __getattr__(name: str):
+    if name not in _SUBMODULES:
+        raise AttributeError(f"module 'mods' has no attribute {name!r}")
+    value = getattr(import_module(_SUBMODULES[name]), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

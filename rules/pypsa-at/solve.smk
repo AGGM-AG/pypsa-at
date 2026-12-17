@@ -32,6 +32,12 @@ RESOURCE_META = {
 INPUT_META = ["energy_totals", "trajectories"]
 
 
+def solve_code_at(w):
+    """AT code of the solve, the custom extra functionality included (F-WF-07)."""
+    extra = input_custom_extra_functionality(w)
+    return at_code(scripts("solve_network.py"), *([extra] if extra else []))
+
+
 use rule solve_network_de as solve_network_at with:
     input:
         **rules.solve_network_de.input,
@@ -40,9 +46,7 @@ use rule solve_network_de as solve_network_at with:
         tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
         trajectories=resources("trajectories.csv"),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
-        code_files=[
-            "mods/utils.py",
-        ],
+        code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,
         apply_trajectories=config_provider("mods", "trajectories", "apply_trajectories"),
@@ -59,6 +63,8 @@ use rule solve_network_de as solve_network_at with:
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        # read by the mods constraints (F-WF-07-REQ-02)
+        mods=config_provider("mods"),
 
 
 ruleorder: solve_network_at > solve_network_de > solve_network

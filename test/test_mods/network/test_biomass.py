@@ -230,13 +230,13 @@ class TestApplyChBiomassSplit:
     @staticmethod
     def snakemake(year: int) -> SimpleNamespace:
         return SimpleNamespace(
-            config={
-                "biomass": {
+            params=SimpleNamespace(
+                biomass={
                     # The config keeps integer year keys, unlike n.meta.
                     "share_sustainable_potential_available": {2025: 0, 2030: 0.33},
                     "share_unsustainable_use_retained": {2025: 1, 2030: 0.66},
                 }
-            },
+            ),
             wildcards=SimpleNamespace(horizon=str(year)),
         )
 

@@ -135,7 +135,7 @@ The AT orchestrators `prepare_sector_network` and `modify_prenetwork` from
   counterpart. New AT rules go into the file of the phase whose upstream rules they
   replace or feed; do not add AT files without an upstream counterpart
 - `rules/pypsa-at/collect.smk` — defines `rule all_at`, the `default_target` of the workflow
-- `mods/` is a package tree, not flat modules: `mods/__init__.py` (re-exports every
+- `mods/` is a package tree, not flat modules: `mods/__init__.py` (lazily re-exports every
   orchestrator), `mods/clustering/`, `mods/constraints/`, `mods/demand/`, `mods/network/`,
   plus `mods/constants.py` and `mods/utils.py`
 - `evals/cli.py` — entry point behind `pixi run evals`
@@ -245,7 +245,7 @@ Before writing any code:
 When adding Austrian-specific network modifications:
 
 1. Add business logic to `mods/`. Separate complex logic in functions and collect them in one orchestrator.
-2. Register orchestrator in `mods/__init__.py`
+2. Register orchestrator in `_SUBMODULES` of `mods/__init__.py`
 3. Call it from the relevant script. Changes to the composed network belong in the existing
    `prepare_sector_network` or `modify_prenetwork` orchestrators, which
    `scripts/compose_network.py` already calls inside a PyPSA-AT block. Do not add new hooks
@@ -364,6 +364,11 @@ To add or bump a dataset: add a row to `data/versions.csv` (both `primary` and
 
 - Tests marked with `AT` require the ``--result-path`` argument to load solved networks
 - `mods` subpackages are imported through `mods/__init__.py` re-exports — a new
-  orchestrator is invisible to `scripts/` until it is added to `__all__` there
+  orchestrator is invisible to `scripts/` until it is added to `_SUBMODULES` there.
+  The re-exports load lazily, so `from mods import X` loads only the module of `X`
+- A rule whose script loads AT code (`mods/`, `scripts/pypsa-at/`, `evals/`) declares it
+  with `code_files=at_code(scripts("..."))` in `input:`; Snakemake then reruns the rule
+  when that code changes. AT code reads configuration only through rule params, never
+  `snakemake.config`. `test/test_rerun_triggers.py` checks both (F-WF-07)
 - Scripts under `scripts/pypsa-at/` live in a hyphenated directory (not a valid Python
   package name); `pytest.ini`'s `pythonpath` is what makes them importable in tests

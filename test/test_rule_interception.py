@@ -23,7 +23,6 @@ plugin skips its remote checks.
 
 import json
 import re
-import subprocess
 import sys
 from collections.abc import Callable
 from functools import cache
@@ -32,7 +31,8 @@ from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+from test.workflow_graph import ROOT, built_workflow, run_graph_module
+
 AT_RULE_DIR = "rules/pypsa-at"
 TARGET = "all_at"
 
@@ -189,38 +189,7 @@ def _upstream_rules_of(at_rule: str) -> list[str]:
 
 def _build_graph(configfiles: list[str]) -> dict[str, Any]:
     """Build the ``all_at`` graph and summarise it (runs in the subprocess)."""
-    from snakemake.api import SnakemakeApi
-    from snakemake.settings.types import (
-        ConfigSettings,
-        DAGSettings,
-        OutputSettings,
-        ResourceSettings,
-        StorageSettings,
-    )
-    from snakemake_interface_common.plugin_registry.plugin import TaggedSettings
-    from snakemake_interface_storage_plugins.registry import StoragePluginRegistry
-
-    # The API does not read plugin settings from environment variables.
-    http_plugin = StoragePluginRegistry().get_plugin("cached-http")
-    http_settings = TaggedSettings()
-    http_settings.register_settings(http_plugin.settings_cls(skip_remote_checks=True))
-
-    with SnakemakeApi(OutputSettings()) as api:
-        workflow_api = api.workflow(
-            resource_settings=ResourceSettings(),
-            config_settings=ConfigSettings(configfiles=[Path(f) for f in configfiles]),
-            storage_settings=StorageSettings(),
-            storage_provider_settings={"cached-http": http_settings},
-            snakefile=ROOT / "Snakefile",
-            workdir=ROOT,
-        )
-        workflow_api.dag(DAGSettings(targets={TARGET}, forceall=True))
-        workflow = workflow_api._workflow
-        workflow._prepare_dag(
-            forceall=True, ignore_incomplete=True, lock_warn_only=True
-        )
-        workflow._build_dag()
-
+    with built_workflow(configfiles, TARGET) as workflow:
         at_rules = _at_rules()
         upstream_rules = [r for r in workflow.rules if r.name not in at_rules]
 
@@ -278,16 +247,7 @@ def _build_graph(configfiles: list[str]) -> dict[str, Any]:
 
 @cache
 def _graph(name: str) -> dict[str, Any]:
-    result = subprocess.run(
-        [sys.executable, __file__, *CONFIGS[name]],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        pytest.fail(f"Building the {TARGET} graph failed:\n{result.stderr[-3000:]}")
-    return json.loads(result.stdout.splitlines()[-1])
+    return run_graph_module("test.test_rule_interception", CONFIGS[name])
 
 
 @pytest.fixture(scope="session", params=list(CONFIGS))
