@@ -90,8 +90,8 @@ geopy = ">=2.4.1"
 glpk = ">=5.0"
 graphviz = ">=12.2.1"
 gurobi = ">=12.0.3"
-highspy = ">=1.15.1"
-highspy-extras = ">=1.15.1"
+highspy = ">=1.15.1,<1.16"  # keep in step with highspy-extras; tsam caps highspy at 1.15.1
+highspy-extras = ">=1.15.1,<1.16"  # same minor as highspy, else highspy loses its Python files
 holidays = ">=0.87"
 ipython = ">=9.7.0"
 jpype1 = ">=1.6.0"
