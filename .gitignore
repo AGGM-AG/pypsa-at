@@ -88,7 +88,11 @@ dev/*
 
 # ai coding tools
 CLAUDE.md
-.claude/
+.claude/*
+# PyPSA-AT: the specifications skill is versioned together with specs/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/specifications/
 .github/copilot-instructions.md
 CLAUDE.local.md
 .envrc

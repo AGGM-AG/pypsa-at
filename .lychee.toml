@@ -49,7 +49,11 @@ exclude = [
 ]
 
 # Release notes are an immutable historical record whose links rot over time.
-exclude_path = ["doc/release_notes.md"]
+# --- START: Block Maintained by PyPSA-AT ---
+# The specs cite sources with a retrieval date, so a dead link there is no
+# defect. Upstream value: ["doc/release_notes.md"]
+exclude_path = ["doc/release_notes.md", '(^|/)specs/.*\.md$']
+# --- END: Block Maintained by PyPSA-AT ---
 
 timeout = 30
 max_retries = 5

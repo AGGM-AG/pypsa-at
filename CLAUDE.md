@@ -18,6 +18,8 @@ Grid Management AG).
 | `evals/`                                  | Postprocessing solved networks      |
 | `scripts/pypsa-at/`                       | AT-specific scripts                 |
 | `test/`                                   | Tests (see *Writing Tests*)         |
+| `specs/`                                  | Requirements (see *Specs and Code Stay in Sync*) |
+| `.claude/skills/specifications/`          | Skill for writing requirements      |
 | `docs-at/`, `mkdocs.yml`                  | AT documentation                    |
 | `data/versions.csv`                       | Dataset version registry            |
 | `Snakefile`                               | Root entry point (ok to edit)       |
@@ -36,6 +38,32 @@ Edits in upstream files encapsulate PyPSA-AT code with inline comments:
 ...  # ← critical hotfixes in upstream file
 # --- END: Block Maintained by PyPSA-AT ---
 ```
+
+## Specs and Code Stay in Sync
+
+`specs/` describes the target state of PyPSA-AT: features in `specs/FEATURE-MAP.md`, requirements
+in `specs/domains/*.md`, terms in `specs/GLOSSARY.md`. Every feature in the code has its
+counterpart in the specs.
+
+Before you implement a new feature or change the behaviour of an existing one, look it up in the
+feature map and read its requirements. Then:
+
+- **The specs cover it:** implement it as specified. Prove every MUST criterion the way its tag
+  says, for example [T] by a test.
+- **The specs do not cover it:** add the requirement, and a feature row if none fits, with the
+  `specifications` skill. The user approves the requirement before you write code. Specs and code
+  go into the same pull request.
+- **The code has to differ from the specs,** or a requirement is unclear or cannot be met: stop and
+  ask the user. Never reinterpret a requirement or adapt it to the code silently.
+- **You remove or replace a specified behaviour:** update its requirement in the same pull request.
+
+Bug fixes, refactoring and tooling that leave the specified behaviour unchanged need no change in
+the specs.
+
+**Before every release,** compare specs and code in both directions: every feature in the code has a
+requirement, and every `implemented` feature meets its MUST criteria. Report deviations to the
+user, who decides whether code or specs change. Update the status column of
+`specs/FEATURE-MAP.md` in this step only, not per pull request.
 
 ---
 
