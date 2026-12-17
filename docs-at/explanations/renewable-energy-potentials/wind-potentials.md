@@ -66,8 +66,8 @@ The study provides a single GeoJSON file at municipality level for wind:
 |---------------------------|----------------------|
 | `wind_EEPOT_W23.geojson`  | Onshore wind power   |
 
-This file is fetched and processed by the `build_klien_potentials_at` rule
-(`scripts/pypsa-at/build_klien_potentials_at.py`). The output CSVs (`nuts3_wind.csv`, `at10_wind.csv`) contain
+This file is fetched and processed by the `build_klien_potentials` rule
+(`scripts/pypsa-at/build_klien_potentials.py`). The output CSVs (`nuts3_wind.csv`, `at10_wind.csv`) contain
 one row per region and one column per scenario combination.
 
 ## Carrier Mapping
