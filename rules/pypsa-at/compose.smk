@@ -69,7 +69,10 @@ use rule compose_network_de as compose_network_at with:
         inflow=resources("inflow_per_region.nc"),
         hydro_capacities=ancient("data/hydro_capacities.csv"),
         trajectories=resources("trajectories.csv"),
-        klien_ror_trajectory=resources("klien_ror_trajectory.csv"),
+        klien_ror_trajectory=branch(
+            config_provider("mods", "update_hydro_capacities_AT", "enable"),
+            then=resources("klien_ror_trajectory.csv"),
+        ),
         industrial_demand_profiles=branch(
             config_provider("industry", "demand_profiles", "enable"),
             then=resources("industrial_demand_profiles.csv"),

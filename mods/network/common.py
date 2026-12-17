@@ -356,6 +356,20 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
         )
         p_set[negatives] = p_set[negatives].clip(lower=0)
 
+    def _clip_austrian_road_electricity() -> None:
+        is_at = n.loads.index.str.startswith("AT")
+        is_road = n.loads["carrier"].eq("electricity for road")
+        p_set = n.loads_t["p_set"]
+        columns = p_set.columns.intersection(n.loads.index[is_at & is_road])
+        negatives = columns[p_set[columns].lt(0).any()]
+        if negatives.empty:
+            return
+        logger.warning(
+            f"Clipping negative Austrian 'electricity for road' Loads in "
+            f"{investment_year}: {negatives.tolist()}."
+        )
+        p_set[negatives] = p_set[negatives].clip(lower=0)
+
     def _raise_on_negative_loads() -> None:
         # process emissions are negative Loads on CO2 buses by design (upstream)
         static = n.loads.index[
@@ -400,5 +414,11 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
 
     # Chlorine by-product hydrogen makes "H2 for industry" Loads
     _clip_negative_h2_for_industry()
+
+    # The rebuilt Austrian base load skips "electricity for road", which stays
+    # when the NEA transport demand is off. Provisional clip; the clean
+    # handling of negative Loads is a separate topic.
+    if skip_at:
+        _clip_austrian_road_electricity()
 
     _raise_on_negative_loads()

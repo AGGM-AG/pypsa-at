@@ -558,7 +558,10 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
         input:
             powerplants=resources("powerplants.csv"),
             hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
-            hydro_inflow_targets=resources("hydro_inflow_targets.csv"),
+            hydro_inflow_targets=branch(
+                config_provider("mods", "update_hydro_capacities_AT", "enable"),
+                resources("hydro_inflow_targets.csv"),
+            ),
             costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
             code_files=at_code(scripts("pypsa-at/build_inflow_totals_per_region_at.py")),
         output:
@@ -582,6 +585,9 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
             drop_leap_day=config_provider("enable", "drop_leap_day"),
             admin_levels=config_provider("clustering", "administrative"),
             custom_clustering=custom_clustering_at,
+            update_hydro_capacities_AT=config_provider(
+                "mods", "update_hydro_capacities_AT", "enable"
+            ),
         message:
             "Building hydropower inflow totals per region"
         script:
@@ -626,9 +632,6 @@ rule build_hydro_inflow_targets_at:
     resources:
         mem_mb=4000,
     params:
-        update_hydro_capacities_AT=config_provider(
-            "mods", "update_hydro_capacities_AT", "enable"
-        ),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
     message:
@@ -653,9 +656,6 @@ rule build_klien_hydro_trajectory_at:
         mem_mb=2000,
     params:
         planning_horizons=config_provider("planning_horizons"),
-        update_hydro_capacities_AT=config_provider(
-            "mods", "update_hydro_capacities_AT", "enable"
-        ),
         klien_ambition=config_provider("mods", "klien_potential_limits", "ambition"),
         klien_climate_scenario=config_provider(
             "mods", "klien_potential_limits", "climate_scenario"
@@ -670,7 +670,10 @@ rule build_capacity_trajectories_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
         powerplants=resources("powerplants.csv"),
-        klien_ror_trajectory=resources("klien_ror_trajectory.csv"),
+        klien_ror_trajectory=branch(
+            config_provider("mods", "update_hydro_capacities_AT", "enable"),
+            resources("klien_ror_trajectory.csv"),
+        ),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
         code_files=at_code(scripts("pypsa-at/build_capacity_trajectories_at.py"))
         + ["scripts/_helpers.py"],

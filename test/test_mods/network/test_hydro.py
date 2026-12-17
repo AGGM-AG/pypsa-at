@@ -279,6 +279,7 @@ class TestRorVintages:
             input=SimpleNamespace(
                 trajectories=str(trajectories), klien_ror_trajectory=str(klien)
             ),
+            params=SimpleNamespace(update_hydro_capacities_AT={"enable": True}),
         )
 
     def _costs(self):

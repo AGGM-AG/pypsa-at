@@ -73,6 +73,8 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_transport_pop_layout_at": {"use_nea_demand"},
     "patch_transport_demand_at": {"use_nea_demand"},
     "build_tyndp_trajectories_at": {"PEMMDB_trajectories"},
+    "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},
+    "build_klien_hydro_trajectory_at": {"update_hydro_capacities_AT"},
     "build_nea_at": {
         "annual_demand_overrides",
         "apply_at_demand",
@@ -110,6 +112,16 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("solve_network_at", "heat_demand_nea_at"): "apply_at_demand",
     ("solve_network_at", "electricity_base_load_at"): "electricity_base_load",
     ("solve_network_at", "transport_data_at"): "use_nea_demand",
+    ("solve_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    (
+        "build_capacity_trajectories_at",
+        "klien_ror_trajectory",
+    ): "update_hydro_capacities_AT",
+    (
+        "build_inflow_totals_per_region_at",
+        "hydro_inflow_targets",
+    ): "update_hydro_capacities_AT",
 }
 
 # Consumers of toggle-dependent inputs: (file, function, input, guard) where
@@ -117,6 +129,24 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
 # tests. Inputs of solve_network_at that only enter the run metadata
 # (resource_meta, filtered by value) have no consumer here.
 CONSUMERS: list[tuple[str, str, str, str]] = [
+    (
+        "mods/network/hydro.py",
+        "add_ror_vintages",
+        "klien_ror_trajectory",
+        "update_hydro_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/build_capacity_trajectories_at.py",
+        "apply_klien_hydro_buildout_at",
+        "klien_ror_trajectory",
+        "update_hydro_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/build_inflow_totals_per_region_at.py",
+        "<module>",
+        "hydro_inflow_targets",
+        "update_hydro_capacities_AT",
+    ),
     (
         "mods/demand/industrial_demand.py",
         "apply_industrial_demand_profiles",
@@ -408,14 +438,20 @@ def test_consumer_reads_the_same_toggle(
     """
     source = (ROOT / path).read_text()
     tree = ast.parse(source)
-    node = next(
-        n
-        for n in ast.walk(tree)
-        if isinstance(n, ast.FunctionDef) and n.name == function
+    # "<module>": the script reads its inputs at module level
+    node = (
+        tree
+        if function == "<module>"
+        else next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and n.name == function
+        )
     )
     reads = [n.lineno for n in ast.walk(node) if _reads_input(n, input_name)]
     assert reads, f"{function} does not read snakemake.input.{input_name}"
-    head = "\n".join(source.splitlines()[node.lineno - 1 : min(reads) - 1])
+    start = getattr(node, "lineno", 1)
+    head = "\n".join(source.splitlines()[start - 1 : min(reads) - 1])
 
     def returns_early(n: ast.If) -> bool:
         return n.lineno < min(reads) and any(isinstance(b, ast.Return) for b in n.body)

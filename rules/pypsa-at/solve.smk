@@ -13,7 +13,10 @@ RESOURCE_META = {
     "open_tyndp_hydro": f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
     "powerplants": resources("powerplants.csv"),
     "onwind_brownfield": resources("onwind_brownfield_at.csv"),
-    "klien_ror_trajectory": resources("klien_ror_trajectory.csv"),
+    "klien_ror_trajectory": branch(
+        config_provider("mods", "update_hydro_capacities_AT", "enable"),
+        resources("klien_ror_trajectory.csv"),
+    ),
     "aggm_gas_pipeline_data": resources("gas_network_clustered.csv"),
     "industrial_demand_profiles": branch(
         config_provider("industry", "demand_profiles", "enable"),

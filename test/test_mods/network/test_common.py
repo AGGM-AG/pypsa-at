@@ -170,6 +170,21 @@ def test_clipping_skips_austrian_loads_with_base_load_override():
         )
 
 
+def test_clipping_clips_austrian_road_electricity_with_base_load_override():
+    """The base load rebuild skips road; its negative hours are clipped."""
+    n = _network_with_negative_loads()
+    n.loads_t.p_set["AT126 electricity for residential"] = 1.0
+    n.add(
+        "Load",
+        "AT126 electricity for road",
+        bus="AT126 low voltage",
+        carrier="electricity for road",
+        p_set=pd.Series([2.0, -1.0, 2.0], index=n.snapshots),
+    )
+    clip_negative_loads_for_edge_cases(n, _clipping_snakemake(base_load_enabled=True))
+    assert (n.loads_t.p_set >= 0).all().all()
+
+
 def test_clipping_applies_to_austrian_loads_without_base_load_override():
     n = _network_with_negative_loads()
     clip_negative_loads_for_edge_cases(n, _clipping_snakemake(base_load_enabled=False))
