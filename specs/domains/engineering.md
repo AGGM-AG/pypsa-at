@@ -46,7 +46,7 @@
 | [F-EQ-18-REQ-01](#f-eq-18-req-01--no-deprecation-warnings-triggered-by-pypsa-at-code) | No deprecation warnings triggered by PyPSA-AT code. |
 | [F-EQ-19-REQ-01](#f-eq-19-req-01--pull-requests-disclose-ai-use) | Pull requests disclose AI use. |
 | [F-EQ-19-REQ-02](#f-eq-19-req-02--the-documentation-explains-how-ai-is-used-for-coding) | The documentation explains how AI is used for coding. |
-| [F-EQ-19-REQ-03](#f-eq-19-req-03--claudemd-and-reviewmd-are-the-only-agent-instructions) | `CLAUDE.md` and `REVIEW.md` are the only agent instructions. |
+| [F-EQ-19-REQ-03](#f-eq-19-req-03--claudemd-reviewmd-and-the-specifications-skill-are-the-only-agent-instructions) | `CLAUDE.md`, `REVIEW.md` and the specifications skill are the only agent instructions. |
 | [F-EQ-20-REQ-01](#f-eq-20-req-01--comments-state-why) | Comments state why. |
 | [F-EQ-20-REQ-02](#f-eq-20-req-02--readable-row-filters-with-dataframequery) | Readable row filters with `DataFrame.query`. |
 | [F-EQ-20-REQ-03](#f-eq-20-req-03--network-statistics-through-the-pypsa-statistics-api) | Network statistics through the `pypsa` statistics API. |
@@ -1317,7 +1317,7 @@ AI-assisted changes are reviewed, and how pull requests disclose it.
 
 **Benefit / effort.** Low: outsiders can judge the code and its review. Low: one page.
 
-### F-EQ-19-REQ-03 — `CLAUDE.md` and `REVIEW.md` are the only agent instructions
+### F-EQ-19-REQ-03 — `CLAUDE.md`, `REVIEW.md` and the specifications skill are the only agent instructions
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
@@ -1327,13 +1327,15 @@ AI-assisted changes are reviewed, and how pull requests disclose it.
 agent instructions, so that the agent does not follow outdated rules.
 
 **Description.** For the MVP the repository holds no agent instruction files other than
-`CLAUDE.md` and `REVIEW.md`. Both contradict no requirement of this specification. The
+`CLAUDE.md`, `REVIEW.md` and the specifications skill (`.claude/skills/specifications/`). They
+contradict no requirement of this specification. The
 outdated agent files, such as `.claude/agents/*.md`, are removed.
 
 **Acceptance criteria.**
-1. The repository contains no agent instruction files except `CLAUDE.md` and `REVIEW.md`. [I]
-2. `CLAUDE.md` and `REVIEW.md` contain no statement that contradicts a requirement of this
-   specification. [I]
+1. The repository contains no agent instruction files except `CLAUDE.md`, `REVIEW.md` and
+   `.claude/skills/specifications/`. [I]
+2. `CLAUDE.md`, `REVIEW.md` and the specifications skill contain no statement that contradicts a
+   requirement of this specification. [I]
 
 **External dependencies and stakeholders.** WF (workflow contract in `CLAUDE.md`,
 [F-WF-14-REQ-02](workflow.md#f-wf-14-req-02--contributor-instructions-state-the-workflow-contract)).
@@ -1573,8 +1575,8 @@ log check in CI.
   not, and PyPSA-AT development does not wait for upstream fixes ([F-EQ-18-REQ-01](#f-eq-18-req-01--no-deprecation-warnings-triggered-by-pypsa-at-code)).
 - **Removing disabled upstream CI workflows.** Reason: upstream merges add them again; disabled
   in GitHub is enough.
-- **Agent files other than `CLAUDE.md` and `REVIEW.md` for the MVP.** Reason: one current set of
-  agent instructions; outdated agent files are removed ([F-EQ-19-REQ-03](#f-eq-19-req-03--claudemd-and-reviewmd-are-the-only-agent-instructions)).
+- **Agent files other than `CLAUDE.md`, `REVIEW.md` and the specifications skill for the MVP.** Reason: one current set of
+  agent instructions; outdated agent files are removed ([F-EQ-19-REQ-03](#f-eq-19-req-03--claudemd-reviewmd-and-the-specifications-skill-are-the-only-agent-instructions)).
 - **A long-lived `develop` branch (enhanced git flow).** Reason: it cannot patch old releases
   and needs force pushes to `main` ([F-EQ-15-REQ-01](#f-eq-15-req-01--one-main-branch-release-tags-and-patch-branches)).
 - **A coverage threshold in the MVP.** Reason: coverage is reported only ([F-EQ-01-REQ-07](#f-eq-01-req-07--unit-test-coverage-is-reported)).

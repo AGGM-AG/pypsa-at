@@ -628,7 +628,7 @@ automated check finds unmarked edits ([F-EQ-08](FEATURE-MAP.md#f-eq-08)). AT-tri
 fail CI; upstream-triggered ones are ignored ([F-EQ-18](FEATURE-MAP.md#f-eq-18)).
 
 ### 11.6 Review criteria, conventions and naming
-*Intent:* `REVIEW.md` plus the spec checklist; `CLAUDE.md` and `REVIEW.md` are the only agent
+*Intent:* `REVIEW.md` plus the spec checklist; `CLAUDE.md`, `REVIEW.md` and the specifications skill are the only agent
 instructions ([F-EQ-19](FEATURE-MAP.md#f-eq-19)); coding conventions: comments state why, `DataFrame.query`, the `pypsa`
 statistics API, the expressions API for constraints, fail-loud configuration access, low
 complexity, imports from `mods` only through `mods.__all__` ([F-EQ-20](FEATURE-MAP.md#f-eq-20)); dedup targets ([F-EQ-06](FEATURE-MAP.md#f-eq-06));
