@@ -82,17 +82,17 @@ The custom clustering is applied before PyPSA-Eur's network simplification in
 two Snakemake rules:
 
 ```
-retrieve_osm_archive  →  build_osm_network  →  modify_nuts3_shapes  →  simplify_network  →  cluster_network
+retrieve_osm_archive  →  build_osm_network  →  modify_nuts3_shapes_at  →  simplify_network  →  cluster_network
 ```
 
-### `modify_nuts3_shapes`
+### `modify_nuts3_shapes_at`
 
 This rule reads the raw NUTS3 GeoJSON file and reassigns region codes in the
 `level1`/`level2`/`level3` columns. The actual implementation lives in
 [`mods.clustering.apply_custom_clustering`](../../reference/mods/clustering.md)
 so that it is importable and testable independently of Snakemake.
 
-The Snakemake script at `scripts/pypsa-at/modify_nuts3_shapes.py` is a thin
+The Snakemake script at `scripts/pypsa-at/modify_nuts3_shapes_at.py` is a thin
 wrapper that reads the input shapefile, calls the mods function, and writes the
 result:
 

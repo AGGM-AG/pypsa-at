@@ -81,15 +81,15 @@ The KLIEN potentials are accessed in one of two modes, controlled by `data.klien
 
 | Mode      | Rule                      | Behaviour                                                         |
 |-----------|---------------------------|-------------------------------------------------------------------|
-| `build`   | `build_klien_potentials`  | Downloads raw GeoJSON files and runs area-weighted aggregation    |
-| `archive` | `retrieve_klien_potentials` | Downloads pre-aggregated CSVs directly                          |
+| `build`   | `build_klien_potentials_at` | Downloads raw GeoJSON files and runs area-weighted aggregation    |
+| `archive` | `retrieve_klien_potentials_at` | Downloads pre-aggregated CSVs directly                          |
 
 Both modes produce identical output files in `data/klien_potentials/{source}/{version}/`.
 
 ## Data Processing: Spatial Aggregation
 
-When `source: build`, the rule `build_klien_potentials`
-(`scripts/pypsa-at/build_klien_potentials.py`) aggregates municipality-level GeoJSONs to NUTS3 and AT10 regions
+When `source: build`, the rule `build_klien_potentials_at`
+(`scripts/pypsa-at/build_klien_potentials_at.py`) aggregates municipality-level GeoJSONs to NUTS3 and AT10 regions
 using an area-weighted overlay approach:
 
 1. **Reprojection**: Both the municipality GeoDataFrame and the NUTS3 shapes are reprojected to EPSG:3035

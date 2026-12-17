@@ -21,7 +21,7 @@ For a NUTS2 run (ten Austrian regions), `aggregate_gas_pipeline_corridors_to_nut
 
 Only those two AT clusterings are supported; any other raises an error in the rule. 
 
-## Rule `modify_brownfield_gas_network_AT` 
+## Rule `modify_brownfield_gas_network_at` 
 To overwrite the original dataset for Austrian regions, a new rule was introduced. It is built between the existing rules `cluster_gas_network` and `prepare_sector_network`. The new rule takes the output of the clustering rule, modifies it, and returns its output to `prepare_sector_network`. If the config setting for modification of the Austrian brownfield is disabled, the rule is still called, but only passes the input through, preserving the original workflow. 
 
 ## In `config.at.yaml` 

@@ -29,7 +29,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "modify_nuts3_shapes",
+            "modify_nuts3_shapes_at",
             run="AT_KN2040",
         )
 
@@ -44,7 +44,7 @@ if __name__ == "__main__":
     if clustering_mode != "administrative":
         raise ValueError(
             f"Unexpected clustering mode: '{clustering_mode}'. "
-            f"Only 'administrative' is supported by modify_nuts3_shapes."
+            f"Only 'administrative' is supported by modify_nuts3_shapes_at."
         )
 
     admin_levels = snakemake.params["admin_levels"]

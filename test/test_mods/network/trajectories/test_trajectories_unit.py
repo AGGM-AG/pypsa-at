@@ -10,7 +10,7 @@ import geopandas as gpd
 import pandas as pd
 import pypsa
 import pytest
-from build_klien_potentials import (
+from build_klien_potentials_at import (
     map_to_nuts3_weighted,
     process_potential_file,
 )
@@ -431,7 +431,7 @@ def test_nuclear_brownfield_exceeding_trajectory_clamps_to_zero():
 
 
 # ---------------------------------------------------------------------------
-# KLIEN regional potential mapping (scripts/pypsa-at/build_klien_potentials.py)
+# KLIEN regional potential mapping (scripts/pypsa-at/build_klien_potentials_at.py)
 # ---------------------------------------------------------------------------
 
 

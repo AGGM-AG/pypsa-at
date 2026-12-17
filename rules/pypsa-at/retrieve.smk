@@ -24,7 +24,7 @@ BUNDESLAENDER = list(NUTS2_CODES.keys())
 
 if KLIEN_POTENTIALS["source"] == "build":
 
-    rule build_klien_potentials:
+    rule build_klien_potentials_at:
         input:
             nuts3_shapes=resources("nuts3_shapes.geojson"),
             pv_buildings=storage(
@@ -42,16 +42,16 @@ if KLIEN_POTENTIALS["source"] == "build":
             nuts3_ground=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
             nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
         log:
-            logs_shared("build_klien_potentials.log"),
+            logs_shared("build_klien_potentials_at.log"),
         threads: 1
         resources:
             mem_mb=2000,
         message:
             "Building aggregated KLIEN potentials (PV + wind) from KLIEN GeoJSON sources"
         script:
-            scripts("pypsa-at/build_klien_potentials.py")
+            scripts("pypsa-at/build_klien_potentials_at.py")
 
-    rule retrieve_klien_hydro_pathway:
+    rule retrieve_klien_hydro_pathway_at:
         input:
             csv=storage(f"{KLIEN_POTENTIALS['url']}/hydro/Hydro_EEPOT.csv"),
             geojson=storage(f"{KLIEN_POTENTIALS['url']}/hydro/hydro_EEPOT_W23.geojson"),
@@ -66,7 +66,7 @@ if KLIEN_POTENTIALS["source"] == "build":
 
 elif KLIEN_POTENTIALS["source"] == "archive":
 
-    rule retrieve_klien_potentials:
+    rule retrieve_klien_potentials_at:
         input:
             nuts3_buildings=storage(f"{KLIEN_POTENTIALS['url']}/nuts3_pv_buildings.csv"),
             nuts3_ground=storage(f"{KLIEN_POTENTIALS['url']}/nuts3_pv_ground.csv"),
@@ -82,7 +82,7 @@ elif KLIEN_POTENTIALS["source"] == "archive":
             hydro_pathway=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.csv",
             hydro_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
         log:
-            logs_shared("retrieve_klien_potentials.log"),
+            logs_shared("retrieve_klien_potentials_at.log"),
         message:
             "Retrieving pre-aggregated KLIEN potentials (PV, wind, hydro) from archive"
         run:
@@ -159,7 +159,7 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
 
 if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
 
-    rule retrieve_statistik_at_regions:
+    rule retrieve_statistik_at_regions_at:
         input:
             ods=storage(STATISTIK_AT_REGIONS["url"]),
         output:
@@ -178,7 +178,7 @@ if ECONTROL["source"] in ["primary", "archive"]:
         "bilanz": "1811609/BStGes-JR1_Bilanz.xlsx",
     }
 
-    rule retrieve_econtrol:
+    rule retrieve_econtrol_at:
         input:
             **{
                 key: storage(

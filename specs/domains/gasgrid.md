@@ -927,7 +927,7 @@ reported next to the model length. Its cost follows
    model length. [M]
 
 **Rationale and sources.** Today the lengths of one node pair differ by carrier. Gas uses region
-centroids times 1.25 (`cluster_gas_network.py`, AT `modify_brownfield_gas_network_AT.py`). New hydrogen and CO2 pipelines use the upstream corridors between bus coordinates
+centroids times 1.25 (`cluster_gas_network.py`, AT `modify_brownfield_gas_network_at.py`). New hydrogen and CO2 pipelines use the upstream corridors between bus coordinates
 times `lines.length_factor` 1.25 (`build_transmission_topology.py`), and where both exist the
 upstream corridor wins over the gas corridor (`prepare_sector_network.py`). Hydrogen
 retrofits take the gas length. Projects with their own route length would sit next to existing

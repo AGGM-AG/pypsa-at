@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 if __name__ == "__main__":
     if "snakemake" not in globals():
         snakemake = mock_snakemake(
-            "build_inflows_per_region",
+            "build_inflows_per_region_at",
             # configfiles="config/test/config.at10.yaml",
             run="AT_KN2040",
         )

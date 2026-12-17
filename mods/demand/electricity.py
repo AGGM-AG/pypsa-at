@@ -317,7 +317,7 @@ def municipality_regions(register: pd.DataFrame, nuts3_regions: bool) -> pd.Seri
     Parameters
     ----------
     register
-        Statistik Austria municipality register (``build_statistik_at_regions``
+        Statistik Austria municipality register (``build_statistik_at_regions_at``
         output) with ``municipality_code`` and ``nuts3_code`` columns.
     nuts3_regions
         ``True`` if the Austrian model regions are NUTS3 regions, ``False``

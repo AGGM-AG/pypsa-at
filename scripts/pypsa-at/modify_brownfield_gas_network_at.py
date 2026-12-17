@@ -254,7 +254,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "modify_brownfield_gas_network_AT",
+            "modify_brownfield_gas_network_at",
             horizon="2020",
             run="AT_KN2040",
         )

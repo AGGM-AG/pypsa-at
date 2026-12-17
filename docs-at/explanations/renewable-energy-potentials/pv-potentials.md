@@ -57,8 +57,8 @@ The study provides three GeoJSON files at municipality level, each containing `C
 | `pv_ground_mounted_sealed_EEPOT_W23.geojson`   | Ground-mounted, sealed surfaces  |
 | `pv_ground_mounted_unsealed_EEPOT_W23.geojson` | Ground-mounted, unsealed surfaces|
 
-These files are fetched and processed by the `build_klien_potentials` rule
-(`scripts/pypsa-at/build_klien_potentials.py`). The sealed and unsealed ground-mounted files are summed
+These files are fetched and processed by the `build_klien_potentials_at` rule
+(`scripts/pypsa-at/build_klien_potentials_at.py`). The sealed and unsealed ground-mounted files are summed
 element-wise to form the combined ground-mounted output (`nuts3_pv_ground.csv`, `at10_pv_ground.csv`).
 
 ## Carrier Mapping

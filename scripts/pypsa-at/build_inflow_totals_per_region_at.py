@@ -324,7 +324,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "build_inflow_totals_per_region",
+            "build_inflow_totals_per_region_at",
             # configfiles="config/test/config.at10.yaml",
             horizon="2030",
             run="AT_KN2040",

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-import build_statistik_at_regions as regions
+import build_statistik_at_regions_at as regions
 import geopandas as gpd
 import pandas as pd
 import pytest

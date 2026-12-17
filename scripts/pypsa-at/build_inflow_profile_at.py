@@ -8,7 +8,7 @@ Build hydroelectric inflow profile time-series for each model region.
 The profile is the ERA5 runoff of the cutout, smoothed by atlite, aggregated
 over each model region and normalised so that every region's profile sums to
 one over the weather year of the snapshots. It carries the timing of the
-water only; the annual energy is attached later by ``build_inflows_per_region``.
+water only; the annual energy is attached later by ``build_inflows_per_region_at``.
 
 atlite's ``lower_threshold_quantile`` is deliberately not applied: it zeroes
 every value below one global quantile over all regions and hours, which at
@@ -115,7 +115,7 @@ if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
 
-        snakemake = mock_snakemake("build_inflow_profile", run="AT_KN2040")
+        snakemake = mock_snakemake("build_inflow_profile_at", run="AT_KN2040")
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 

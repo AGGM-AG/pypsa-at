@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 import pytest
-from modify_brownfield_gas_network_AT import (
+from modify_brownfield_gas_network_at import (
     aggregate_gas_pipeline_corridors_to_nuts2,
     apply_reverse_flow_limits,
     calculate_corridor_lengths,

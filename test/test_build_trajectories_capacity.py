@@ -169,7 +169,7 @@ def test_build_trajectories_klien_ror_at(nc: NetworkCollection) -> None:
 
 
 def test_storage_volumes_are_converted_to_mwh():
-    from build_capacity_trajectories import convert_storage_volumes_to_mwh
+    from build_capacity_trajectories_at import convert_storage_volumes_to_mwh
 
     index = pd.MultiIndex.from_tuples(
         [
@@ -219,7 +219,7 @@ def _trajectories(ror_min_2030: float) -> pd.Series:
 
 
 def test_klien_corridor_replaces_the_national_row_in_later_horizons(tmp_path):
-    from build_capacity_trajectories import apply_klien_hydro_buildout_at
+    from build_capacity_trajectories_at import apply_klien_hydro_buildout_at
 
     out = apply_klien_hydro_buildout_at(
         _trajectories(0.0), _corridor_snakemake(tmp_path)
@@ -241,7 +241,7 @@ def test_klien_corridor_replaces_the_national_row_in_later_horizons(tmp_path):
 
 
 def test_klien_corridor_disabled_keeps_the_national_row(tmp_path):
-    from build_capacity_trajectories import apply_klien_hydro_buildout_at
+    from build_capacity_trajectories_at import apply_klien_hydro_buildout_at
 
     out = apply_klien_hydro_buildout_at(
         _trajectories(0.0), _corridor_snakemake(tmp_path, enabled=False)
@@ -251,7 +251,7 @@ def test_klien_corridor_disabled_keeps_the_national_row(tmp_path):
 
 
 def test_klien_corridor_below_lower_bound_raises(tmp_path):
-    from build_capacity_trajectories import apply_klien_hydro_buildout_at
+    from build_capacity_trajectories_at import apply_klien_hydro_buildout_at
 
     with pytest.raises(ValueError, match="exceeds the KLIEN corridor"):
         apply_klien_hydro_buildout_at(

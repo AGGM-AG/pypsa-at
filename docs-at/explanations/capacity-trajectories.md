@@ -100,7 +100,7 @@ To constrain a new component/carrier via this framework, no changes to
 2. Ensure the target network component has a `carrier` column and the standard extendable
    attribute set (`{property}`, `{property}_min`, `{property}_max`, `{property}_extendable`).
 3. Feed the CSV into `resources/trajectories.csv` (either by extending
-   `build_capacity_trajectories.py` or adding a separate build rule that writes to the same
+   `build_capacity_trajectories_at.py` or adding a separate build rule that writes to the same
    output schema).
 
 `constraint_generic_trajectories` will pick up the new rows automatically on the next solve.

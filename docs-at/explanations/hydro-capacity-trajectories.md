@@ -310,7 +310,7 @@ The figures in this subsection come from the
 365 hours). The hourly curves are the resources the run was built from; the last panel of
 each step figure is the solved network.
 
-**The profile is built from runoff.** `build_inflow_profile` takes the hourly ERA5 runoff of
+**The profile is built from runoff.** `build_inflow_profile_at` takes the hourly ERA5 runoff of
 the cutout, applies atlite's smoothing, aggregates it over each model region and normalises
 it so that every region's profile sums to one over the weather
 year. The same profile serves every country. The result is the share of the year's water

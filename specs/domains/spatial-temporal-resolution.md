@@ -612,7 +612,7 @@ target regions or time steps, and is used by the AT scripts that distribute quan
 **Rationale and sources.** A common format and a library or class take profiles and
 distribution keys; SP owns them. Today each AT script has its own method
 (`build_electricity_base_load_at.build_distribution_keys`,
-`build_klien_potentials.map_to_nuts3_weighted`, `build_anlagenregister_at.map_plants_to_nuts3`,
+`build_klien_potentials_at.map_to_nuts3_weighted`, `build_anlagenregister_at.map_plants_to_nuts3`,
 `build_industrial_demand_profiles`).
 
 **Depends on.** [F-SP-02-REQ-01](#f-sp-02-req-01--one-nuts-edition-per-run) (regions), [F-SP-06-REQ-02](#f-sp-06-req-02--fallback-keys-for-all-regions) (fallback keys).
