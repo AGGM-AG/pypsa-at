@@ -77,7 +77,7 @@ def test_gas_storage_update(nc, project_root, is_testrun):
     expected = expected.dropna().mul(1e3)
     expected = expected[expected > 0]
     # aggregate update values depending on custom clustering
-    clustering = require_config(nc, "mods", "modify_nuts3_shapes")
+    clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
     expected = combine_regions_by_clustering(expected, clustering)
 
     gas_storage_capacity = nc.statistics.optimal_capacity(
@@ -896,8 +896,10 @@ class TestRestoreAsymmetricPipelineCapacities:
         return SimpleNamespace(
             params=SimpleNamespace(
                 mods={
-                    "modify_brownfield_gas_network_AT": enabled,
-                    "threshold_year_for_gas_grid_expansion": threshold_year,
+                    "modify_brownfield_gas_network_AT": {
+                        "enable": enabled,
+                        "threshold_year": threshold_year,
+                    },
                 },
                 sector={"H2_retrofit": h2_retrofit},
                 technology_occurrence={
@@ -1227,8 +1229,10 @@ class TestMakeGasPipelinesUnextendable:
         return SimpleNamespace(
             params=SimpleNamespace(
                 mods={
-                    "modify_brownfield_gas_network_AT": enabled,
-                    "threshold_year_for_gas_grid_expansion": threshold_year,
+                    "modify_brownfield_gas_network_AT": {
+                        "enable": enabled,
+                        "threshold_year": threshold_year,
+                    },
                 },
                 sector={"H2_retrofit": h2_retrofit},
                 technology_occurrence={
@@ -1862,8 +1866,8 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
     @pytest.fixture(scope="class")
     def expansion_network(self, nc) -> pypsa.Network:
         """First solved horizon after the threshold year."""
-        mods = require_config(nc, "mods")
-        threshold = int(mods["threshold_year_for_gas_grid_expansion"])
+        gas_network = require_config(nc, "mods", "modify_brownfield_gas_network_AT")
+        threshold = int(gas_network["threshold_year"])
         horizons = sorted(y for y in nc.networks.index if int(y) > threshold)
         if not horizons:
             pytest.skip(f"No planning horizon past the threshold year {threshold}.")
@@ -1925,8 +1929,10 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
     @pytest.fixture(scope="class")
     def horizons(self, nc) -> dict[str, list[str]]:
         """Solved horizons before the retrofit start, in the retrofit window and with carry-over."""
-        mods = require_config(nc, "mods", modify_brownfield_gas_network_AT=False)
-        threshold = int(mods["threshold_year_for_gas_grid_expansion"])
+        gas_network = require_config(
+            nc, "mods", "modify_brownfield_gas_network_AT", enable=False
+        )
+        threshold = int(gas_network["threshold_year"])
         starts = {
             year: retrofit_start_year(network_config(n))
             for year, n in nc.networks.items()

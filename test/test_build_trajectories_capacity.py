@@ -52,7 +52,7 @@ def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
         # resolve the location mapping for the run's clustering configuration
         location_mapping = resolve_tyndp_locations(
             network_config(n)["clustering"]["administrative"],
-            network_config(n)["mods"]["modify_nuts3_shapes"],
+            network_config(n)["mods"]["modify_nuts3_shapes"]["clustering"],
         )
         PYPSA_TO_TYNDP_LOCATIONS = _reverse_dict(location_mapping)
         trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])

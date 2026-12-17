@@ -185,6 +185,10 @@ def apply_klien_potential_limits(n: pypsa.Network, snakemake: Snakemake) -> None
     Brownfield capacity is estimated via ``n.statistics.installed_capacity()``,
     which captures carry-over from previous myopic periods.
     """
+    if not snakemake.params["klien_potential_limits_enable"]:
+        logger.info("KLIEN potential limits: disabled in config — skipping.")
+        return
+
     technologies = snakemake.params["klien_potential_limits_technologies"]
     if not technologies:
         logger.info("KLIEN potential limits: technologies list is empty — skipping.")

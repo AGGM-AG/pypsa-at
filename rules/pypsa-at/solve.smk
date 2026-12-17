@@ -15,9 +15,18 @@ RESOURCE_META = {
     "onwind_brownfield": resources("onwind_brownfield_at.csv"),
     "klien_ror_trajectory": resources("klien_ror_trajectory.csv"),
     "aggm_gas_pipeline_data": resources("gas_network_clustered.csv"),
-    "industrial_demand_profiles": resources("industrial_demand_profiles.csv"),
-    "industrial_demand_overrides": resources("industrial_demand_overrides.csv"),
-    "heat_demand_nea_at": resources("heat_demand_nea_at.csv"),
+    "industrial_demand_profiles": branch(
+        config_provider("industry", "demand_profiles", "enable"),
+        resources("industrial_demand_profiles.csv"),
+    ),
+    "industrial_demand_overrides": branch(
+        config_provider("industry", "annual_demand_overrides", "enable"),
+        resources("industrial_demand_overrides.csv"),
+    ),
+    "heat_demand_nea_at": branch(
+        config_provider("demand", "heat", "apply_at_demand"),
+        resources("heat_demand_nea_at.csv"),
+    ),
     "electricity_base_load_at": branch(
         config_provider("mods", "electricity_base_load", "enable"),
         resources("electricity_base_load_at.csv"),
@@ -42,14 +51,23 @@ use rule solve_network_de as solve_network_at with:
     input:
         **rules.solve_network_de.input,
         **RESOURCE_META,
-        tyndp_trajectories=resources("tyndp_trajectories.csv"),
-        tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
-        trajectories=resources("trajectories.csv"),
+        tyndp_trajectories=branch(
+            config_provider("mods", "PEMMDB_trajectories", "enable"),
+            resources("tyndp_trajectories.csv"),
+        ),
+        tyndp_transmission_trajectories=branch(
+            config_provider("mods", "tyndp_cross_border_flow_limits", "enable"),
+            resources("tyndp_transmission_trajectories.csv"),
+        ),
+        trajectories=branch(
+            config_provider("mods", "trajectories", "enable"),
+            resources("trajectories.csv"),
+        ),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
         code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,
-        apply_trajectories=config_provider("mods", "trajectories", "apply_trajectories"),
+        apply_trajectories=config_provider("mods", "trajectories", "enable"),
         trajectories_tol=config_provider("mods", "trajectories", "tol"),
         resource_meta=lambda wildcards, input: {
             key: value
@@ -62,7 +80,7 @@ use rule solve_network_de as solve_network_at with:
         aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         # read by the mods constraints (F-WF-07-REQ-02)
         mods=config_provider("mods"),
 

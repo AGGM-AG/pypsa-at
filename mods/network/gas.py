@@ -307,14 +307,14 @@ def fix_gas_grid_capacity(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     """
     mods = snakemake.params.mods
-    if not mods.get("modify_brownfield_gas_network_AT"):
+    if not mods["modify_brownfield_gas_network_AT"]["enable"]:
         logger.info(
             "Skip fixing gas pipeline capacities because the feature is disabled."
         )
         return
 
     pyear = int(snakemake.wildcards.horizon)
-    threshold_year = int(mods["threshold_year_for_gas_grid_expansion"])
+    threshold_year = int(mods["modify_brownfield_gas_network_AT"]["threshold_year"])
     if pyear > threshold_year:
         logger.info(
             f"Skip fixing gas pipeline capacities in {pyear}, after the "
@@ -364,7 +364,7 @@ def restore_asymmetric_pipeline_capacities(
     Resize the reverse legs of Austrian one-way and asymmetric gas pipelines.
 
     ``lossy_bidirectional_links`` copies ``p_nom`` onto every reverse leg. Up to
-    ``mods.threshold_year_for_gas_grid_expansion`` and before the retrofit start
+    ``mods.modify_brownfield_gas_network_AT.threshold_year`` and before the retrofit start
     year (see :func:`retrofit_start_year`) this resets those legs to the reverse
     capacity (zero for one-way pipes) and fixes them. From the retrofit start
     year on the reverse leg follows the forward leg: adapting the compressor
@@ -383,7 +383,7 @@ def restore_asymmetric_pipeline_capacities(
         If a corridor in the network has no reverse leg.
     """
     mods = snakemake.params.mods
-    if not mods.get("modify_brownfield_gas_network_AT"):
+    if not mods["modify_brownfield_gas_network_AT"]["enable"]:
         logger.info(
             "Skip restoring asymmetric gas pipeline capacities because the "
             "brownfield gas network modification is disabled."
@@ -391,7 +391,7 @@ def restore_asymmetric_pipeline_capacities(
         return
 
     pyear = int(snakemake.wildcards.horizon)
-    threshold_year = int(mods["threshold_year_for_gas_grid_expansion"])
+    threshold_year = int(mods["modify_brownfield_gas_network_AT"]["threshold_year"])
     if pyear > threshold_year:
         logger.info(
             f"Skip restoring asymmetric gas pipeline capacities in {pyear}, after the "
@@ -587,7 +587,7 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
         logger.info("Skipping gas storage capacity override (disabled in config).")
         return
 
-    clustering = mods["modify_nuts3_shapes"]
+    clustering = snakemake.params.custom_clustering
     if clustering not in VALID_CONFIGURATIONS:
         logger.warning(f"Clustering {clustering} is not supported.")
         return

@@ -140,7 +140,7 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
     # rename to pypsa-at location names, resolved for the run's clustering
     location_mapping = resolve_tyndp_locations(
         network_config(nc["2030"])["clustering"]["administrative"],
-        network_config(nc["2030"])["mods"]["modify_nuts3_shapes"],
+        network_config(nc["2030"])["mods"]["modify_nuts3_shapes"]["clustering"],
     )
     expect = expect.rename(index=location_mapping, level="location")
 

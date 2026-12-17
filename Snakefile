@@ -228,6 +228,12 @@ def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
     return sorted(found)
 
 
+def custom_clustering_at(w):
+    """Name of the AT custom clustering, or False if it is disabled (F-WF-02)."""
+    cfg = config_provider("mods", "modify_nuts3_shapes")(w)
+    return cfg["clustering"] if cfg["enable"] else False
+
+
 # --- END: Block Maintained by PyPSA-AT ---
 
 

@@ -86,7 +86,8 @@ solving:
           2030: 0
 
 mods:
-  modify_nuts3_shapes: AT10DE5
+  modify_nuts3_shapes:
+    clustering: AT10DE5
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows

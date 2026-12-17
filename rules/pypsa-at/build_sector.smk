@@ -100,9 +100,9 @@ rule modify_brownfield_gas_network_at:
         mem_mb=4000,
     params:
         length_factor=config_provider("links", "length_factor"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         modify_brownfield_gas_network_AT=config_provider(
-            "mods", "modify_brownfield_gas_network_AT"
+            "mods", "modify_brownfield_gas_network_AT", "enable"
         ),
     script:
         scripts("pypsa-at/modify_brownfield_gas_network_at.py")
@@ -188,7 +188,7 @@ rule build_heat_demand_at:
         mem_mb=4000,
     params:
         planning_horizons=config_provider("planning_horizons"),
-        clustering=config_provider("mods", "modify_nuts3_shapes"),
+        clustering=custom_clustering_at,
     message:
         "Building Austrian NUTS3 heat demand from heatmaps"
     script:
@@ -219,7 +219,7 @@ rule recalibrate_heat_demand_at:
     params:
         planning_horizons=config_provider("planning_horizons"),
         cluster_heat_buses=config_provider("sector", "cluster_heat_buses"),
-        modify_nuts3_shapes=config_provider("mods", "modify_nuts3_shapes"),
+        modify_nuts3_shapes=custom_clustering_at,
     message:
         "Recalibrating Austrian household and service heat demand against NEA data"
     script:
@@ -305,7 +305,7 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
         resources:
             mem_mb=2000,
         params:
-            clustering=config_provider("mods", "modify_nuts3_shapes"),
+            clustering=custom_clustering_at,
             energy_totals_year=config_provider("energy", "energy_totals_year"),
         message:
             "Building regional Statistik Austria vehicle stock data"

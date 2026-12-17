@@ -60,8 +60,6 @@ def constraint_ntc_flow_limits(
 
     Notes
     -----
-    * The ``enable`` guard (``mods.tyndp_cross_border_flow_limits.enable``) is
-      handled by the caller; this function does not check it.
     * DC Links are **included** in the NTC constraint alongside AC Lines: direct
       links contribute ``efficiency × link_p`` (power received at bus1); indirect
       links contribute raw ``link_p`` (power dispatched from their grid).
@@ -73,6 +71,9 @@ def constraint_ntc_flow_limits(
     * Constraints are time-varying (one inequality per snapshot) and are
       therefore **not** registered as ``GlobalConstraint`` network objects.
     """
+    if not snakemake.params.mods["tyndp_cross_border_flow_limits"]["enable"]:
+        logger.info("TYNDP cross-border flow limits disabled — skipping.")
+        return
     years_with_ntcs = snakemake.params.mods["tyndp_lower_bounds"]["years"]
     if investment_year not in years_with_ntcs:
         logger.info(

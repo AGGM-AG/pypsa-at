@@ -390,7 +390,7 @@ rule modify_nuts3_shapes_at:
     params:
         clustering=config_provider("clustering", "mode"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         run_prefix=config_provider("run", "prefix"),
     script:
         scripts("pypsa-at/modify_nuts3_shapes_at.py")
@@ -434,7 +434,7 @@ rule overwrite_powerplants_at:
         mem_mb=4000,
     params:
         add_biogas_to_power_plants_AT=config_provider(
-            "mods", "existing_capacities", "add_biogas_to_power_plants_AT"
+            "mods", "add_biogas_to_power_plants_AT", "enable"
         ),
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
@@ -446,7 +446,7 @@ rule overwrite_powerplants_at:
             "mods", "update_gas_capacities_AT", "enable"
         ),
         threshold_capacity=config_provider("existing_capacities", "threshold_capacity"),
-        clustering=config_provider("mods", "modify_nuts3_shapes"),
+        clustering=custom_clustering_at,
     message:
         "Overriding power plant attributes."
     script:
@@ -500,7 +500,7 @@ rule build_electricity_base_load_at:
         distribution_key=config_provider(
             "mods", "electricity_base_load", "distribution_key"
         ),
-        clustering=config_provider("mods", "modify_nuts3_shapes"),
+        clustering=custom_clustering_at,
     message:
         "Building the Austrian base electricity load table from NEA and regional keys"
     script:
@@ -581,7 +581,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
             snapshots=config_provider("snapshots"),
             drop_leap_day=config_provider("enable", "drop_leap_day"),
             admin_levels=config_provider("clustering", "administrative"),
-            custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+            custom_clustering=custom_clustering_at,
         message:
             "Building hydropower inflow totals per region"
         script:
@@ -691,7 +691,7 @@ rule build_capacity_trajectories_at:
         aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
         ),
