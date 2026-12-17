@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
-from build_inflow_profile import build_inflow_profile
+from build_inflow_profile_at import build_inflow_profile
 from shapely.geometry import box
 
 

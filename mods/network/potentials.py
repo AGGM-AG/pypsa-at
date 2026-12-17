@@ -141,7 +141,7 @@ def apply_klien_potential_limits(n: pypsa.Network, snakemake: Snakemake) -> None
     Cap extendable AT generator ``p_nom_max`` values by regional KLIEN study potentials.
 
     Reads pre-processed capacity potential CSVs (in MW) produced by
-    ``build_klien_potentials``, subtracts already-committed brownfield capacity,
+    ``build_klien_potentials_at``, subtracts already-committed brownfield capacity,
     and writes the remaining headroom into ``p_nom_max`` for every extendable
     AT generator whose carrier appears in ``klien_potential_limits.technologies``.
 

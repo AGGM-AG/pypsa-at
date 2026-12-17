@@ -83,10 +83,13 @@ if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
 
+        # --- START: Block Maintained by PyPSA-AT ---
+        # PyPSA-AT runs this script in its rule build_tyndp_trajectories_at.
         snakemake = mock_snakemake(
-            "build_tyndp_trajectories",
+            "build_tyndp_trajectories_at",
             horizon=2030,
         )
+        # --- END: Block Maintained by PyPSA-AT ---
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 

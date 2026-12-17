@@ -331,7 +331,7 @@ def ror_expansion_headroom(
         Static frame of the existing (non-extendable) ``ror`` generators with
         ``bus`` and ``p_nom``.
     trajectories
-        Trajectories as built by ``build_capacity_trajectories`` with columns
+        Trajectories as built by ``build_capacity_trajectories_at`` with columns
         ``year``, ``region``, ``carrier``, ``variable``, ``sense``, ``value``.
     year
         Planning horizon.

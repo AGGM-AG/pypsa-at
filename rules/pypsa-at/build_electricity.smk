@@ -47,27 +47,24 @@ use rule build_powerplants as build_powerplants_at with:
         resources("powerplants-raw.csv"),
 
 
-ruleorder: build_powerplants_at > build_powerplants
-
-
-rule create_onshore_regions_nuts3:
+rule create_onshore_regions_nuts3_at:
     input:
         regions=resources("onshore_regions.geojson"),
         shapes=resources("nuts3_shapes.geojson"),
     output:
         regions_nuts3=resources("onshore_regions_nuts3.geojson"),
     log:
-        logs("create_onshore_regions_nuts3.log"),
+        logs("create_onshore_regions_nuts3_at.log"),
     benchmark:
-        benchmarks("create_onshore_regions_nuts3")
+        benchmarks("create_onshore_regions_nuts3_at")
     threads: 1
     message:
         "Building NUTS3 onshore regions geojson"
     script:
-        scripts("pypsa-at/create_onshore_regions_nuts3.py")
+        scripts("pypsa-at/create_onshore_regions_nuts3_at.py")
 
 
-use rule determine_availability_matrix as determine_availability_matrix_onwind_nuts3 with:
+use rule determine_availability_matrix as determine_availability_matrix_onwind_nuts3_at with:
     input:
         **{
             **rules.determine_availability_matrix.input,
@@ -89,7 +86,7 @@ use rule determine_availability_matrix as determine_availability_matrix_onwind_n
         "Determining availability matrix for {wildcards.technology} technology for nuts3"
 
 
-use rule build_renewable_profiles as build_renewable_profiles_onwind_nuts3 with:
+use rule build_renewable_profiles as build_renewable_profiles_onwind_nuts3_at with:
     input:
         **{
             **rules.build_renewable_profiles.input,
@@ -131,7 +128,7 @@ def use_klien_onwind(w):
 # The upstream onwind profile is written to a "-raw" file. The KLIEN rule
 # below turns it into the final profile: KLIEN-weighted NUTS3 profiles for
 # Austria at NUTS2, otherwise an unchanged copy.
-use rule build_renewable_profiles as build_renewable_profiles_onwind_raw with:
+use rule build_renewable_profiles as build_renewable_profiles_onwind_raw_at with:
     output:
         **{
             **rules.build_renewable_profiles.output,
@@ -148,10 +145,10 @@ use rule build_renewable_profiles as build_renewable_profiles_onwind_raw with:
         "Building raw renewable profiles for onwind technology"
 
 
-ruleorder: build_renewable_profiles_onwind_raw > build_renewable_profiles
+ruleorder: build_renewable_profiles_onwind_raw_at > build_renewable_profiles
 
 
-rule build_renewable_profiles_onwind_klien:
+rule build_renewable_profiles_onwind_klien_at:
     input:
         profile_raw=resources("profile_{technology}-raw.nc"),
         profile_nuts3=branch(
@@ -173,10 +170,10 @@ rule build_renewable_profiles_onwind_klien:
     message:
         "Applying KLIEN-weighted NUTS3 onwind profiles where Austria is at NUTS2"
     script:
-        scripts("pypsa-at/build_renewable_profiles_onwind_klien.py")
+        scripts("pypsa-at/build_renewable_profiles_onwind_klien_at.py")
 
 
-ruleorder: build_renewable_profiles_onwind_klien > build_renewable_profiles
+ruleorder: build_renewable_profiles_onwind_klien_at > build_renewable_profiles
 
 
 # --- AT OSM network, base network and NUTS3 shapes ---------------------------
@@ -237,7 +234,7 @@ if OSM_DATASET["source"] == "build":
         components = {"buses", "lines", "links", "converters", "transformers"}
         return {c: resources(f"osm/build-at/{c}.csv") for c in components}
 
-    use rule base_network as base_network_release with:
+    use rule base_network as base_network_release_at with:
         input:
             unpack(input_base_network_release),
             nuts3_shapes=resources("nuts3_shapes.geojson"),
@@ -250,9 +247,9 @@ if OSM_DATASET["source"] == "build":
             offshore_regions=resources("osm/build-at/networks/regions_offshore.geojson"),
             admin_shapes=resources("osm/build-at/networks/admin_shapes.geojson"),
         log:
-            logs("base_network_release.log"),
+            logs("base_network_release_at.log"),
         benchmark:
-            benchmarks("base_network_release")
+            benchmarks("base_network_release_at")
         message:
             "Building unfiltered base network of the AT OSM archive for the release map"
 
@@ -366,23 +363,20 @@ ruleorder: base_network_at > base_network
 # file, then let a dedicated modify_* rule transform raw -> final.
 
 
-# build_nuts3_shapes: redirect nuts3_shapes to a "-raw" file so modify_nuts3_shapes
+# build_nuts3_shapes: redirect nuts3_shapes to a "-raw" file so modify_nuts3_shapes_at
 # can post-process it into the final nuts3_shapes.geojson.
 use rule build_nuts3_shapes as build_nuts3_shapes_at with:
     output:
         nuts3_shapes=resources("nuts3_shapes-raw.geojson"),
 
 
-ruleorder: build_nuts3_shapes_at > build_nuts3_shapes  # AT wins for the raw shapes
-
-
-rule modify_nuts3_shapes:
+rule modify_nuts3_shapes_at:
     input:
         nuts3_shapes=resources("nuts3_shapes-raw.geojson"),
     output:
         nuts3_shapes=resources("nuts3_shapes.geojson"),
     log:
-        logs("modify_nuts3_shapes.log"),
+        logs("modify_nuts3_shapes_at.log"),
     threads: 1
     resources:
         mem_mb=1500,
@@ -392,10 +386,10 @@ rule modify_nuts3_shapes:
         custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
         run_prefix=config_provider("run", "prefix"),
     script:
-        scripts("pypsa-at/modify_nuts3_shapes.py")
+        scripts("pypsa-at/modify_nuts3_shapes_at.py")
 
 
-ruleorder: modify_nuts3_shapes > build_nuts3_shapes  # AT wins for the final nuts3_shapes.geojson
+ruleorder: modify_nuts3_shapes_at > build_nuts3_shapes  # AT wins for the final nuts3_shapes.geojson
 
 
 ruleorder: overwrite_powerplants_at > build_powerplants  # AT wins for the final .csv
@@ -508,16 +502,16 @@ rule build_electricity_base_load_at:
         scripts("pypsa-at/build_electricity_base_load_at.py")
 
 
-rule build_tyndp_trajectories:
+rule build_tyndp_trajectories_at:
     input:
         trajectories=rules.retrieve_open_tyndp.output.trajectories,
         carrier_mapping="data/pypsa-at/tyndp_technology_map.csv",
     output:
         tyndp_trajectories=resources("tyndp_trajectories.csv"),
     log:
-        logs("build_tyndp_trajectories.log"),
+        logs("build_tyndp_trajectories_at.log"),
     benchmark:
-        benchmarks("build_tyndp_trajectories")
+        benchmarks("build_tyndp_trajectories_at")
     threads: 1
     params:
         tyndp_scenario=config_provider("mods", "PEMMDB_trajectories", "tyndp_scenario"),
@@ -527,18 +521,18 @@ rule build_tyndp_trajectories:
         scripts("open-tyndp/build_tyndp_trajectories.py")
 
 
-rule build_inflow_profile:
+rule build_inflow_profile_at:
     input:
         cutout=lambda w: input_cutout(
             w, config_provider("renewable", "hydro", "cutout")(w)
         ),
         regions=resources("onshore_regions.geojson"),
     output:
-        profile=resources("profile_inflow.nc"),
+        profile=resources("hydro_inflow_profile.nc"),
     log:
-        logs("build_inflow_profile.log"),
+        logs("build_inflow_profile_at.log"),
     benchmark:
-        benchmarks("build_inflow_profile")
+        benchmarks("build_inflow_profile_at")
     resources:
         mem_mb=5000,
     params:
@@ -547,7 +541,7 @@ rule build_inflow_profile:
     message:
         "Building hydropower inflow profile"
     script:
-        scripts("pypsa-at/build_inflow_profile.py")
+        scripts("pypsa-at/build_inflow_profile_at.py")
 
 
 if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
@@ -555,7 +549,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
     "archive",
 ]:
 
-    rule build_inflow_totals_per_region:
+    rule build_inflow_totals_per_region_at:
         input:
             powerplants=resources("powerplants.csv"),
             hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
@@ -585,25 +579,25 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
         message:
             "Building hydropower inflow totals per region"
         script:
-            scripts("pypsa-at/build_inflow_totals_per_region.py")
+            scripts("pypsa-at/build_inflow_totals_per_region_at.py")
 
 
-rule build_inflows_per_region:
+rule build_inflows_per_region_at:
     input:
-        profile=resources("profile_inflow.nc"),
+        profile=resources("hydro_inflow_profile.nc"),
         totals=resources("inflow_totals_per_region.csv"),
     output:
         inflow=resources("inflow_per_region.nc"),
     log:
-        logs("build_inflows_per_region.log"),
+        logs("build_inflows_per_region_at.log"),
     benchmark:
-        benchmarks("build_inflows_per_region")
+        benchmarks("build_inflows_per_region_at")
     resources:
         mem_mb=5000,
     message:
         "Building hydropower inflows per region"
     script:
-        scripts("pypsa-at/build_inflows_per_region.py")
+        scripts("pypsa-at/build_inflows_per_region_at.py")
 
 
 rule build_hydro_inflow_targets_at:
@@ -666,7 +660,7 @@ rule build_klien_hydro_trajectory_at:
         scripts("pypsa-at/build_klien_hydro_trajectory_at.py")
 
 
-rule build_capacity_trajectories:
+rule build_capacity_trajectories_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
         code_files=[
@@ -700,7 +694,7 @@ rule build_capacity_trajectories:
     message:
         "Building capacity trajectories"
     script:
-        scripts("pypsa-at/build_capacity_trajectories.py")
+        scripts("pypsa-at/build_capacity_trajectories_at.py")
 
 
 if ANLAGENREGISTER["source"] in ("build", "archive"):

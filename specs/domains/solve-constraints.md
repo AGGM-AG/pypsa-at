@@ -83,7 +83,7 @@ capacities and costs. Medium: catalogue, naming and one test per constraint.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] [I] [V] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SP-11](../FEATURE-MAP.md#f-sp-11); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-EG-05](../FEATURE-MAP.md#f-eg-05); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HY-03](../FEATURE-MAP.md#f-hy-03); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-RG-02](../FEATURE-MAP.md#f-rg-02); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous); `config/config.at.yaml:mods.trajectories`; `mods/constraints/trajectories.py`; `scripts/pypsa-at/build_capacity_trajectories.py` |
+| AT / EU | MUST | [T] [I] [V] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SP-11](../FEATURE-MAP.md#f-sp-11); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-EG-05](../FEATURE-MAP.md#f-eg-05); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HY-03](../FEATURE-MAP.md#f-hy-03); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-RG-02](../FEATURE-MAP.md#f-rg-02); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous); `config/config.at.yaml:mods.trajectories`; `mods/constraints/trajectories.py`; `scripts/pypsa-at/build_capacity_trajectories_at.py` |
 
 **User story.** As an AGGM modeller, I want every bound on a model variable described as a row
 of one register, so that I can read all limits of a run in one file and a new limit needs no
@@ -113,7 +113,7 @@ mechanisms: PyPSA-DE `limits_capacity_*`/`limits_volume_*` (used by [F-RG-02](..
 `add_ror_vintages`, which writes `p_nom_max` from the trajectories file ([F-HY-04](../FEATURE-MAP.md#f-hy-04),
 `mods/network/hydro.py:379-431` on pypsa-at `main` after `b51d772ee`). `trajectories.csv`
 covers nominal capacities only and is written by the hydro corridors of [F-HY-03](../FEATURE-MAP.md#f-hy-03). Years and
-regions missing in the source are padded with 0 (`build_capacity_trajectories.py:129-191`),
+regions missing in the source are padded with 0 (`build_capacity_trajectories_at.py:129-191`),
 which caps the base year at the existing capacity and freezes any planning horizon absent from
 the source.
 

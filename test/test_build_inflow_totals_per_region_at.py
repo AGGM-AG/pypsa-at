@@ -1,4 +1,4 @@
-import build_inflow_totals_per_region as build
+import build_inflow_totals_per_region_at as build
 import pandas as pd
 
 from mods.constants import TYNDP_TO_PYPSA_LOCATION
@@ -163,7 +163,7 @@ def test_distribute_inflow_to_powerplants_distributes_by_capacity_share():
 
 
 def test_apply_hydro_inflow_targets_replaces_at_rows_only():
-    from build_inflow_totals_per_region import apply_hydro_inflow_targets
+    from build_inflow_totals_per_region_at import apply_hydro_inflow_targets
 
     distributed = pd.DataFrame(
         {
@@ -194,7 +194,7 @@ def test_apply_hydro_inflow_targets_replaces_at_rows_only():
 
 
 def test_apply_hydro_inflow_targets_empty_targets_is_noop():
-    from build_inflow_totals_per_region import apply_hydro_inflow_targets
+    from build_inflow_totals_per_region_at import apply_hydro_inflow_targets
 
     distributed = pd.DataFrame(
         {"bus": ["AT121"], "carrier": ["ror"], "inflow": [100.0]}

@@ -16,7 +16,7 @@ NUTS resolution levels for Austria and Germany:
 | ``AT35DE16``  | 3 (35 regions)| 16 states       |
 
 The clustering is applied as a pre-processing step in the Snakemake rule
-``modify_nuts3_shapes`` before the network clustering step. The modifications
+``modify_nuts3_shapes_at`` before the network clustering step. The modifications
 are stored in the ``level1``, ``level2``, or ``level3`` columns of the NUTS3
 GeoDataFrame and are later consumed by PyPSA-Eur's clustering pipeline.
 """

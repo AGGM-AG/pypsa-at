@@ -423,7 +423,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "build_capacity_trajectories",
+            "build_capacity_trajectories_at",
             run="AT_KN2040",
             # configfiles="config/test/config.at10.yaml",
         )

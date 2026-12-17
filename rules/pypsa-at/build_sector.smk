@@ -85,7 +85,7 @@ if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):
 # --- AT gas network ----------------------------------------------------------
 
 
-rule modify_brownfield_gas_network_AT:
+rule modify_brownfield_gas_network_at:
     input:
         clustered_gas_network_raw=resources("gas_network_clustered_raw.csv"),
         brownfield_gas_network_AT35=("data/pypsa-at/AGGM_gas_network_base_AT35.csv"),
@@ -94,7 +94,7 @@ rule modify_brownfield_gas_network_AT:
     output:
         clustered_gas_network=resources("gas_network_clustered.csv"),
     log:
-        logs("modify_brownfield_gas_network_AT.log"),
+        logs("modify_brownfield_gas_network_at.log"),
     resources:
         mem_mb=4000,
     params:
@@ -104,17 +104,17 @@ rule modify_brownfield_gas_network_AT:
             "mods", "modify_brownfield_gas_network_AT"
         ),
     script:
-        scripts("pypsa-at/modify_brownfield_gas_network_AT.py")
+        scripts("pypsa-at/modify_brownfield_gas_network_at.py")
 
 
 # cluster_gas_network: redirect the clustered gas network to a "_raw" file so
-# modify_brownfield_gas_network_AT can merge in the AGGM brownfield network.
+# modify_brownfield_gas_network_at can merge in the AGGM brownfield network.
 use rule cluster_gas_network as cluster_gas_network_at with:
     output:
         clustered_gas_network=resources("gas_network_clustered_raw.csv"),
 
 
-ruleorder: modify_brownfield_gas_network_AT > cluster_gas_network  # AT wins for the final .csv
+ruleorder: modify_brownfield_gas_network_at > cluster_gas_network  # AT wins for the final .csv
 
 
 # --- Wasserstoff-Kernnetz (PyPSA-DE) -------------------------------------------
@@ -265,16 +265,16 @@ if NEA_AT["source"] == "primary":
 
 if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
 
-    rule build_statistik_at_regions:
+    rule build_statistik_at_regions_at:
         input:
-            ods=rules.retrieve_statistik_at_regions.output["ods"],
+            ods=rules.retrieve_statistik_at_regions_at.output["ods"],
             nuts3_shapes=resources("nuts3_shapes.geojson"),
         output:
             regional_data=resources("statistik_at_regions.csv"),
         log:
-            logs("build_statistik_at_regions.log"),
+            logs("build_statistik_at_regions_at.log"),
         benchmark:
-            benchmarks("build_statistik_at_regions")
+            benchmarks("build_statistik_at_regions_at")
         threads: 1
         resources:
             mem_mb=2000,
@@ -283,7 +283,7 @@ if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
         message:
             "Building general Statistik Austria regional data CSV"
         script:
-            scripts("pypsa-at/build_statistik_at_regions.py")
+            scripts("pypsa-at/build_statistik_at_regions_at.py")
 
 
 if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
@@ -291,7 +291,7 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
     rule build_kfz_bestand_at:
         input:
             ods=rules.retrieve_kfz_bestand_at.output["ods"],
-            regional_data=rules.build_statistik_at_regions.output["regional_data"],
+            regional_data=rules.build_statistik_at_regions_at.output["regional_data"],
             transport_data_in=resources("transport_data_raw.csv"),
         output:
             transport_data_out=resources("transport_data_raw_at.csv"),

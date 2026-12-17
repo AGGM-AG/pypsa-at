@@ -72,7 +72,7 @@ def assign_nuts3_regions(
         and a ``country`` column.
     nuts3_shapes
         NUTS3 shapes with columns ``index`` (region id), ``country`` and
-        ``geometry`` in EPSG:4326, as produced by ``modify_nuts3_shapes``.
+        ``geometry`` in EPSG:4326, as produced by ``modify_nuts3_shapes_at``.
 
     Returns
     -------
@@ -254,7 +254,7 @@ def filter_inter_regional_lines(
         Buses DataFrame (index = ``bus_id``) with ``x``, ``y``, ``voltage`` and
         ``country``.
     nuts3_shapes
-        NUTS3 shapes as produced by ``modify_nuts3_shapes``.
+        NUTS3 shapes as produced by ``modify_nuts3_shapes_at``.
     overrides
         The feed overrides table
         (``data/pypsa-at/electricity_network_overrides.csv``).
