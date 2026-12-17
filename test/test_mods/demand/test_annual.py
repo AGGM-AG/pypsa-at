@@ -9,7 +9,7 @@ import pandas as pd
 from test.conftest import require_config
 
 
-def test_annual_industry_loads_match_input(nc):
+def test_annual_industry_loads_match_input(nc, run_resource):
     """Compare annual network Load energy with the prepared override input."""
     override_config = require_config(
         nc, "industry", "annual_demand_overrides", enable=False
@@ -23,9 +23,7 @@ def test_annual_industry_loads_match_input(nc):
         if str(year) not in target_years:
             continue
 
-        overrides = pd.DataFrame.from_dict(
-            network.meta["resources"]["industrial_demand_overrides"]
-        )
+        overrides = run_resource(network, "industrial_demand_overrides.csv")
         overrides = overrides[overrides["year"].eq(int(year))].copy()
         overrides["load_carrier"] = [
             carrier_mapping[sector][carrier]

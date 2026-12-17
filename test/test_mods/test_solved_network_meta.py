@@ -1,0 +1,218 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+"""
+F-SC-08-REQ-01: the solved network carries its commit and the input tables reports read.
+
+Unit tests run without a solved network; the tests on ``nc`` are AT integration
+tests on a solved run.
+"""
+
+import ast
+import re
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pypsa
+import pytest
+
+from mods.utils import (
+    REPO_ROOT,
+    attach_provenance_to_network_meta,
+    attach_resources_to_network_meta,
+    code_provenance,
+)
+
+SOLVE_SCRIPT = REPO_ROOT / "scripts" / "solve_network.py"
+SOLVE_RULES = REPO_ROOT / "rules" / "pypsa-at" / "solve.smk"
+REPORT_CODE = REPO_ROOT / "evals"
+# calls in solve_network.py that solve the model or write the network
+SOLVE_CALLS = {
+    "optimize_with_rolling_horizon",
+    "create_optimization_model",
+    "solve_network",
+    "export_to_netcdf",
+}
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A clean git working tree with one committed file and an origin remote."""
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "test@example.org")
+    _git(tmp_path, "config", "user.name", "Test")
+    (tmp_path / "tracked.txt").write_text("a\n")
+    _git(tmp_path, "add", "tracked.txt")
+    _git(tmp_path, "commit", "-q", "-m", "init")
+    _git(tmp_path, "remote", "add", "origin", "https://github.com/someone/pypsa-at.git")
+    return tmp_path
+
+
+def _report_table_names() -> set[str]:
+    """Names in ``REPORT_TABLES`` of the AT solve rule."""
+    match = re.search(r"^REPORT_TABLES = (\[.*?\])$", SOLVE_RULES.read_text(), re.M)
+    assert match, f"REPORT_TABLES not found in {SOLVE_RULES}"
+    return set(ast.literal_eval(match.group(1)))
+
+
+def _tables_reports_read() -> set[str]:
+    """Tables the report code reads from ``n.meta["resources"]``."""
+    pattern = re.compile(r"""meta\[["']resources["']\]\[["'](\w+)["']\]""")
+    return {
+        name
+        for file in REPORT_CODE.rglob("*.py")
+        for name in pattern.findall(file.read_text())
+    }
+
+
+# --- AC1, AC2: commit, repository URL, dirty flag ---
+
+
+def test_provenance_names_the_commit_and_the_origin(repo):
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+    provenance = code_provenance(repo)
+    assert provenance["commit"] == head
+    assert provenance["repository"] == "https://github.com/someone/pypsa-at.git"
+
+
+def test_clean_tree_is_not_dirty(repo):
+    assert code_provenance(repo)["dirty"] is False
+
+
+def test_changed_tracked_file_sets_dirty(repo):
+    (repo / "tracked.txt").write_text("b\n")
+    assert code_provenance(repo)["dirty"] is True
+
+
+def test_untracked_file_does_not_set_dirty(repo):
+    (repo / "untracked.txt").write_text("new\n")
+    assert code_provenance(repo)["dirty"] is False
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "https://user:token@github.com/fork/pypsa-at.git",
+            "https://github.com/fork/pypsa-at.git",
+        ),
+        (
+            "git@github.com:fork/pypsa-at.git",
+            "git@github.com:fork/pypsa-at.git",
+        ),
+    ],
+)
+def test_repository_url_has_no_credentials(repo, url, expected):
+    _git(repo, "remote", "set-url", "origin", url)
+    assert code_provenance(repo)["repository"] == expected
+
+
+def test_provenance_is_attached_to_meta(repo):
+    n = pypsa.Network()
+    attach_provenance_to_network_meta(n, repo)
+    assert n.meta["provenance"] == code_provenance(repo)
+
+
+# --- AC5: a failed provenance step fails the solve rule ---
+
+
+def test_provenance_fails_outside_a_git_tree(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError):
+        code_provenance(tmp_path)
+
+
+def test_provenance_fails_without_origin_remote(repo):
+    _git(repo, "remote", "remove", "origin")
+    with pytest.raises(subprocess.CalledProcessError):
+        code_provenance(repo)
+
+
+def test_provenance_is_attached_before_the_solve():
+    """The provenance call precedes every solve and the export of the network."""
+    tree = ast.parse(SOLVE_SCRIPT.read_text())
+    lines: dict[str, list[int]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else func.id
+            lines.setdefault(name, []).append(node.lineno)
+    (attach,) = lines["attach_provenance_to_network_meta"]
+    solve_lines = [line for call in SOLVE_CALLS for line in lines.get(call, [])]
+    assert solve_lines
+    assert attach < min(solve_lines)
+
+
+# --- AC3, AC4: the tables reports read, and only those ---
+
+
+def test_report_tables_are_the_tables_reports_read():
+    assert _report_table_names() == _tables_reports_read()
+
+
+def test_report_table_is_read_from_an_archived_network(tmp_path):
+    """An evaluation reads ``energy_totals`` from the network after its source is gone."""
+    source = tmp_path / "resources" / "energy_totals.csv"
+    source.parent.mkdir()
+    pd.DataFrame(
+        {
+            "country": ["AT", "AT", "DE"],
+            "year": [2019, 2020, 2019],
+            "total domestic aviation": [1.0, 2.0, 3.0],
+        }
+    ).to_csv(source, index=False)
+    n = pypsa.Network()
+    attach_resources_to_network_meta(n, _snakemake({"energy_totals": str(source)}))
+    archive = tmp_path / "network.nc"
+    n.export_to_netcdf(archive)
+    source.unlink()
+
+    table = pd.DataFrame.from_dict(
+        pypsa.Network(archive).meta["resources"]["energy_totals"], orient="tight"
+    )
+    assert table.loc["AT", "total domestic aviation"] == 1.0
+    assert table.loc["DE", "total domestic aviation"] == 3.0
+
+
+def test_table_without_reader_fails(tmp_path):
+    snakemake = _snakemake({"unknown": str(tmp_path / "unknown.csv")})
+    with pytest.raises(ValueError, match="unknown"):
+        attach_resources_to_network_meta(pypsa.Network(), snakemake)
+
+
+class _Params(dict):
+    """Snakemake params: attribute and key access."""
+
+    __getattr__ = dict.__getitem__
+
+
+def _snakemake(report_tables: dict[str, str]) -> SimpleNamespace:
+    """A Snakemake stand-in for the solve rule with the given report tables."""
+    return SimpleNamespace(
+        params=_Params(energy_totals_year=2019, report_tables=report_tables),
+        wildcards=SimpleNamespace(horizon="2030"),
+    )
+
+
+# --- AT integration on a solved run ---
+
+
+def test_solved_networks_carry_their_provenance(nc):
+    for year, n in nc.networks.items():
+        provenance = n.meta["provenance"]
+        assert re.fullmatch(r"[0-9a-f]{40}", provenance["commit"]), year
+        assert provenance["repository"], year
+        assert isinstance(provenance["dirty"], bool), year
+
+
+def test_solved_networks_carry_only_report_tables(nc):
+    for year, n in nc.networks.items():
+        assert set(n.meta["resources"]) == _report_table_names(), year

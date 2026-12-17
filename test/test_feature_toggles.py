@@ -108,12 +108,6 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
         "tyndp_transmission_trajectories",
     ): "tyndp_cross_border_flow_limits",
     ("solve_network_at", "trajectories"): "trajectories",
-    ("solve_network_at", "industrial_demand_profiles"): "demand_profiles",
-    ("solve_network_at", "industrial_demand_overrides"): "annual_demand_overrides",
-    ("solve_network_at", "heat_demand_nea_at"): "apply_at_demand",
-    ("solve_network_at", "electricity_base_load_at"): "electricity_base_load",
-    ("solve_network_at", "transport_data_at"): "use_nea_demand",
-    ("solve_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
     ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
     ("overwrite_powerplants_at", "anlagenregister_nuts3"): "update_gas_capacities_AT",
     ("overwrite_powerplants_at", "gas_targets"): "update_gas_capacities_AT",
@@ -129,8 +123,7 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
 
 # Consumers of toggle-dependent inputs: (file, function, input, guard) where
 # ``guard`` is the param or the mods block the early return of the function
-# tests. Inputs of solve_network_at that only enter the run metadata
-# (resource_meta, filtered by value) have no consumer here.
+# tests.
 CONSUMERS: list[tuple[str, str, str, str]] = [
     (
         "scripts/pypsa-at/overwrite_powerplants.py",

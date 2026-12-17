@@ -70,15 +70,13 @@ def test_profile_keeps_annual_energy(tmp_path, dynamic, year_share):
     assert n.loads.at[name, "p_set"] == 0
 
 
-def test_industrial_loads_match_profiles(nc):
+def test_industrial_loads_match_profiles(nc, run_resource):
     """Compare normalized solved industry Loads with the stored resource."""
     config = require_config(nc, "industry", "demand_profiles", enable=False)
     load_carriers = set(config["carrier_mapping"].values())
 
     for year, network in nc.networks.items():
-        profiles = pd.DataFrame.from_dict(
-            network.meta["resources"]["industrial_demand_profiles"]
-        )
+        profiles = run_resource(network, "industrial_demand_profiles.csv")
         profiles = profiles[profiles["year"].astype(str) == str(year)]
         expected = profiles.pivot(index="snapshot", columns="region", values="value")
         expected.index = pd.to_datetime(expected.index)

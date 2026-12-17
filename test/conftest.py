@@ -302,6 +302,21 @@ def project_root(pytestconfig) -> pathlib.Path:
 
 
 @pytest.fixture(scope="session")
+def run_resource(project_root: pathlib.Path):
+    """
+    Read a CSV table from the resources folder of the run that produced a network.
+
+    Tables that only tests read are not attached to the solved network
+    (F-SC-08-REQ-01); tests read them from the source tree.
+    """
+
+    def read(n: pypsa.Network, filename: str, **kwargs) -> pd.DataFrame:
+        return pd.read_csv(run_resources_path(n, project_root) / filename, **kwargs)
+
+    return read
+
+
+@pytest.fixture(scope="session")
 def eval_path(result_path: pathlib.Path) -> pathlib.Path:
     """Retrieve the evaluation path from CLI argument."""
     return pathlib.Path(result_path) / "evaluation"

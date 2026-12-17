@@ -7,9 +7,7 @@ from mods.constraints.trajectories import _get_region_mapping
 from test.conftest import require_config
 
 
-def test_constraint_generic_trajectories(
-    nc: NetworkCollection,
-) -> None:
+def test_constraint_generic_trajectories(nc: NetworkCollection, run_resource) -> None:
     """
     Tests that all trajectory constraints that are defined in the resources folder trajectories_{cluster}.csv are
     """
@@ -19,7 +17,7 @@ def test_constraint_generic_trajectories(
     tol = trajectories["tol"]
 
     for year, n in nc.networks.items():
-        trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])
+        trajectories = run_resource(n, "trajectories.csv")
         trajectories = trajectories[trajectories["year"] == int(year)]
         trajectories = trajectories.rename(columns={"region": "traj_region"})
         mapping = _get_region_mapping(

@@ -8,7 +8,9 @@ from pypsa import Network, NetworkCollection
 
 from mods.constants import HYDRO_CARRIER_MAPPING
 from mods.utils import network_config, resolve_tyndp_locations
-from test.conftest import require_config
+from scripts._helpers import load_costs, load_data_versions
+from scripts.add_electricity import load_and_aggregate_powerplants
+from test.conftest import require_config, run_resources_path
 
 AT_ROR_MAX = ("AT", "ror", "Generator-p_nom", "max")
 
@@ -41,7 +43,38 @@ def _is_at_ror_max(df: pd.DataFrame, region: str) -> pd.Series:
     )
 
 
-def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
+def _aggregated_powerplants(n: Network, resources: Path) -> pd.DataFrame:
+    """The power plants of the run, aggregated as the AT hydro update reads them."""
+    config = network_config(n)
+    cost_year = config["costs"].get("year") or config["planning_horizons"][-1]
+    clustering = config["clustering"]
+    return load_and_aggregate_powerplants(
+        resources / "powerplants.csv",
+        load_costs(resources / f"costs_{cost_year}_processed.csv"),
+        clustering["consider_efficiency_classes"],
+        clustering["aggregation_strategies"],
+        clustering["exclude_carriers"],
+    )
+
+
+def _tyndp_folder(n: Network, root: Path) -> Path:
+    """The data folder of the TYNDP dataset the run resolved."""
+    config = network_config(n)["data"]
+    dataset = config["tyndp"]
+    versions = load_data_versions(*(root / file for file in config["version_files"]))
+    rows = versions[
+        (versions["dataset"] == "tyndp")
+        & (versions["source"] == dataset["source"])
+        & versions["supported"]
+    ]
+    if dataset["version"] == "latest":
+        rows = rows[rows["latest"]]
+    else:
+        rows = rows[rows["version"] == dataset["version"]]
+    return root / "data" / "tyndp" / dataset["source"] / rows["version"].squeeze()
+
+
+def test_build_trajectories_capacity(nc: NetworkCollection, project_root: Path) -> None:
     """
     Tests whether the values of the trajectories_{cluster}.csv resource file match the PEMMDB input data.
 
@@ -56,10 +89,11 @@ def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
             network_config(n)["mods"]["modify_nuts3_shapes"]["clustering"],
         )
         PYPSA_TO_TYNDP_LOCATIONS = _reverse_dict(location_mapping)
-        trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])
-        powerplants = pd.DataFrame.from_dict(n.meta["resources"]["powerplants"])
+        resources = run_resources_path(n, project_root)
+        trajectories = pd.read_csv(resources / "trajectories.csv")
+        powerplants = _aggregated_powerplants(n, resources)
         trajectories = trajectories[trajectories["year"] == int(year)]
-        input_path = Path(n.meta["resources"]["open_tyndp_hydro"]) / year
+        input_path = _tyndp_folder(n, project_root) / "Hydro Inflows" / year
         for (region,), actual in trajectories.groupby(["region"]):
             if (actual["value"] == 0).all():
                 continue
@@ -134,7 +168,7 @@ def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
             )
 
 
-def test_build_trajectories_klien_ror_at(nc: NetworkCollection) -> None:
+def test_build_trajectories_klien_ror_at(nc: NetworkCollection, run_resource) -> None:
     """
     Tests whether the AT ror upper bounds in trajectories_{cluster}.csv match the KLIEN corridor.
 
@@ -146,9 +180,9 @@ def test_build_trajectories_klien_ror_at(nc: NetworkCollection) -> None:
     for year, n in nc.networks.items():
         if not _uses_klien_ror_corridor(n, int(year)):
             continue
-        corridor = pd.DataFrame.from_dict(n.meta["resources"]["klien_ror_trajectory"])
+        corridor = run_resource(n, "klien_ror_trajectory.csv")
         corridor = corridor[corridor["year"] == int(year)].set_index("region")
-        trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])
+        trajectories = run_resource(n, "trajectories.csv")
         trajectories = trajectories[trajectories["year"] == int(year)].set_index(
             ["region", "carrier", "variable", "sense"]
         )

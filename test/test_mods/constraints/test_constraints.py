@@ -293,7 +293,7 @@ class TestComputeElectricityFraction:
         assert result["AT0 gas CHP"] == pytest.approx(0.5)
 
 
-def test_national_co2_budget_constraint(nc):
+def test_national_co2_budget_constraint(nc, run_resource):
     """
     Make sure the national CO2 budget constraints are adhered to.
     """
@@ -317,8 +317,9 @@ def test_national_co2_budget_constraint(nc):
         energy_totals = pd.DataFrame.from_dict(
             n.meta["resources"]["energy_totals"], orient="tight"
         )
-        co2_totals = pd.DataFrame.from_dict(
-            n.meta["resources"]["co2_totals"], orient="tight"
+        # one row per country: the 1990 baseline of the national CO2 budgets
+        co2_totals = run_resource(n, "co2_totals.csv", index_col=[0, 1]).xs(
+            1990, level="year"
         )
         sectors = determine_emission_sectors(
             network_config(n)["sector"], international_bunkers=True

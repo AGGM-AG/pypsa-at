@@ -10,7 +10,7 @@ import pytest
 from test.conftest import require_config
 
 
-def test_bev_charger_capacity_follows_regional_car_stock(nc):
+def test_bev_charger_capacity_follows_regional_car_stock(nc, run_resource):
     """BEV charger capacity must be proportional to the regional car stock."""
     use_nea_demand = require_config(nc, "demand", "transport", "use_nea_demand")
     if not use_nea_demand:
@@ -19,9 +19,7 @@ def test_bev_charger_capacity_follows_regional_car_stock(nc):
 
     checked = False
     for year, network in nc.networks.items():
-        transport_data = pd.DataFrame.from_dict(
-            network.meta["resources"]["transport_data_at"]
-        )
+        transport_data = run_resource(network, "transport_data_raw_at.csv")
         cars = transport_data[
             transport_data["year"].eq(energy_totals_year)
             & transport_data["country"].str.startswith("AT")
