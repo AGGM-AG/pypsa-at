@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 run:
-  prefix: "test-sector-myopic-at10"
+  prefix: "test-sector-myopic-at10-24H"
   name:
   - AT_KN2040
 

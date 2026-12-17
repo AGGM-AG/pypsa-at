@@ -48,10 +48,9 @@ rule validate_pypsa_at:
         'pixi run -e test pytest -m "AT" --html {params.rdir}/test_report.html --result-path={params.rdir}'
 
 
-# CI runs (config/test/config.at10.yaml) skip the evaluations to save time.
-# Exact match on purpose: a renamed CI prefix runs the evaluations again
-# instead of silently skipping them for other runs.
-SKIP_EVALUATION = config["run"]["prefix"] == "test-sector-myopic-at10"
+# CI runs skip the evaluations to save time. The explicit CI switch decides,
+# never the run prefix (F-WF-12-REQ-02): `--config 'mods={ci: true}'`.
+SKIP_EVALUATION = config["mods"]["ci"]
 
 
 rule all_at:

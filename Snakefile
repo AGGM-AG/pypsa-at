@@ -59,6 +59,15 @@ scenarios = get_scenarios(run)
 
 validate_scenarios(config, scenarios)
 
+# --- START: Block Maintained by PyPSA-AT ---
+# The run prefix names the temporal resolution of the run (F-WF-12-REQ-01);
+# CI behaviour follows the explicit switch mods.ci (F-WF-12-REQ-02).
+from mods.run_prefix import check_run_prefix, normalize_ci_switch
+
+normalize_ci_switch(config)
+check_run_prefix(config)
+# --- END: Block Maintained by PyPSA-AT ---
+
 RDIR = get_rdir(run)
 PROJ_DIR = Path(workflow.snakefile).parent
 

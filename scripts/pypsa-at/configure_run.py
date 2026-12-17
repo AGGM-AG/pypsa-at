@@ -45,6 +45,30 @@ def parse_resolution(resolution: str) -> tuple[str, str | int, float]:
     return "averaging", f"{hours}h", hours
 
 
+def resolution_token(method: str, value: str | int) -> str:
+    """
+    Return the resolution token of the run prefix, e.g. '3H' or '1460seg'.
+
+    Mirrors ``mods.run_prefix.resolution_token``, which checks the prefix at
+    parse time; this script runs standalone, without the project on its path.
+
+    Parameters
+    ----------
+    method
+        'averaging' or 'segmentation', as returned by `parse_resolution`.
+    value
+        The offset string ('3h') or the number of segments.
+
+    Returns
+    -------
+    :
+        The resolution token.
+    """
+    if method == "segmentation":
+        return f"{value}seg"
+    return f"{int(str(value).lower().rstrip('h'))}H"
+
+
 @click.command(short_help="Overwrite existing values in config/config.at.yaml")
 @click.option("--clustering", type=str, required=True)
 @click.option("--resolution", type=str, required=True)
@@ -166,8 +190,10 @@ def configure(
     config["solving"]["solver"]["options"] = solver_options
 
     version = pixi["workspace"]["version"]
-    logger.info(f"Setting run version to '{version}'")
-    config["run"]["prefix"] = version
+    prefix = f"{version}-{resolution_token(method, value)}"
+    logger.info(f"Setting run prefix to '{prefix}'")
+    # a release run names its version and resolution (F-WF-12-REQ-01)
+    config["run"]["prefix"] = prefix
     # also overwrite the PyPSA-EUR default config version to avoid confusion
     config["version"] = version
 

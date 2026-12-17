@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: upstream-merge-v2026p11p1
+  prefix: upstream-merge-v2026p11p1-365H
   name:
   - AT_KN2040
   scenarios:
@@ -336,6 +336,13 @@ mods:
   bev_dsm_start_year:
     enable: true
     year: 2030
+
+  # CI special behaviour for the reduced test configuration
+  # (config/test/config.at10.yaml): skips the evaluations, adapts a few network
+  # modifications to the small network and relaxes the tests listed in
+  # test/reference_values.py. Switch it on only on the command line:
+  # `snakemake --config 'mods={ci: true}'` (F-WF-12-REQ-02).
+  ci: false
 
   # AT10 or NUTS3 administrative clustering
   modify_nuts3_shapes: AT35DE5

@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from mods.utils import network_config, resolve_tyndp_locations
-from test.conftest import require_config
+from test.conftest import require_config, run_resources_path
 
 _CARRIER_TO_KLIEN_FILE = {
     "solar rooftop": "nuts3_pv_buildings",
@@ -25,7 +25,7 @@ def _klien_scenario_column(meta) -> str:
     return f"C_{cfg['year']}_{cfg['ambition']}_{cfg['climate_scenario']}"
 
 
-def test_klien_potentials(nc, project_root, is_testrun):
+def test_klien_potentials(nc, project_root):
     """
     Verify AT extendable generator p_nom_max against KLIEN study input data for all
     planning horizons and carriers.
@@ -108,7 +108,7 @@ def test_klien_potentials(nc, project_root, is_testrun):
         pd.testing.assert_series_equal(_actual, _expect, atol=1e-4, check_names=False)
 
 
-def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
+def test_tyndp_trajectory_ceilings(nc, project_root, ci_relaxed):
     """
     Verify component p_nom_max against TYNDP trajectory input data.
 
@@ -126,11 +126,7 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
     skip_countries = tuple(cfg["skip_countries"])
 
     raw = pd.read_csv(
-        project_root
-        / "resources"
-        / meta["run"]["prefix"]
-        / meta["run"]["name"][0]
-        / "tyndp_trajectories.csv"
+        run_resources_path(nc["2030"], project_root) / "tyndp_trajectories.csv"
     )
     expect = raw.set_index(["pyear", "bus", "pypsa_eur_carrier"]).query(
         f"scenario == '{cfg['tyndp_scenario']}'"
@@ -261,7 +257,7 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
     )
     expect = expect[~nuclear_zero]
 
-    if is_testrun:
+    if ci_relaxed:
         # In test runs not all (location, carrier) pairs from TYNDP are modelled.
         # A location can exist in the network for some carriers but not others
         # (e.g. IT1/IT2 have batteries but no onwind in at10), so filter on the

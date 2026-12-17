@@ -32,11 +32,16 @@ TARGET = "all_at"
 # Configurations the graph tests check: {name: extra config files}
 CONFIGS = {
     "default": [],
-    "ci": ["config/test/config.at10.yaml"],
+    # the CI run: test configuration plus the CI switch of its command line
+    "ci": ["config/test/config.at10.yaml", "test/test_data/ci_switch.yaml"],
 }
 
 # Test modules with a ``summarise(workflow) -> dict`` function
-SUMMARISERS = ("test.test_rule_interception", "test.test_rerun_triggers")
+SUMMARISERS = (
+    "test.test_rule_interception",
+    "test.test_rerun_triggers",
+    "test.test_run_identity",
+)
 
 
 @contextmanager
