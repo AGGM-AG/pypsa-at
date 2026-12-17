@@ -46,10 +46,10 @@ def unravel_gas_import_and_production(
     :
         Updates the pypsa.Network in place.
     """
-    config = snakemake.config
+    mods = snakemake.params.mods
     gas_generators = n.static("Generator").query("carrier == 'gas'")
 
-    if not config["mods"]["unravel_natural_gas_imports"]["enable"]:
+    if not mods["unravel_natural_gas_imports"]["enable"]:
         logger.debug(
             "Skipping unravel natural gas imports because "
             "the modification was not requested."
@@ -64,7 +64,7 @@ def unravel_gas_import_and_production(
     # remove combined gas generators
     n.remove("Generator", gas_generators.index)
     ariadne_gas_fuel_price = costs.at["gas", "fuel"]
-    cost_factors = config["mods"]["unravel_natural_gas_imports"]
+    cost_factors = mods["unravel_natural_gas_imports"]
 
     for import_type in ("lng", "pipeline", "production"):
         cost_factor = cost_factors[import_type]
@@ -262,6 +262,29 @@ def retrofit_start_year(config: dict) -> float:
     return float(first_occurrence.get("Link", {}).get("H2 pipeline retrofitted", 0))
 
 
+def _retrofit_start_year(snakemake: Snakemake) -> float:
+    """
+    :func:`retrofit_start_year` from the params of the compose rule.
+
+    Parameters
+    ----------
+    snakemake
+        The compose job; reads the params ``sector`` and
+        ``technology_occurrence`` (``first_technology_occurrence``).
+
+    Returns
+    -------
+    :
+        The retrofit start year, ``inf`` when retrofitting is disabled.
+    """
+    return retrofit_start_year(
+        {
+            "sector": snakemake.params.sector,
+            "first_technology_occurrence": snakemake.params.technology_occurrence,
+        }
+    )
+
+
 def fix_gas_grid_capacity(n: pypsa.Network, snakemake: Snakemake) -> None:
     """
     Keep the methane grid at its target capacity up to the threshold year.
@@ -283,7 +306,7 @@ def fix_gas_grid_capacity(n: pypsa.Network, snakemake: Snakemake) -> None:
         Updates the pypsa.Network in place.
 
     """
-    mods = snakemake.config["mods"]
+    mods = snakemake.params.mods
     if not mods.get("modify_brownfield_gas_network_AT"):
         logger.info(
             "Skip fixing gas pipeline capacities because the feature is disabled."
@@ -303,7 +326,7 @@ def fix_gas_grid_capacity(n: pypsa.Network, snakemake: Snakemake) -> None:
     n.links.loc[is_new, "p_nom_extendable"] = False
 
     is_existing = n.links["carrier"] == "gas pipeline"
-    retrofit_start = retrofit_start_year(snakemake.config)
+    retrofit_start = _retrofit_start_year(snakemake)
     if pyear < retrofit_start:
         n.links.loc[is_existing, "p_nom_extendable"] = False
         logger.info(
@@ -359,7 +382,7 @@ def restore_asymmetric_pipeline_capacities(
     ValueError
         If a corridor in the network has no reverse leg.
     """
-    mods = snakemake.config["mods"]
+    mods = snakemake.params.mods
     if not mods.get("modify_brownfield_gas_network_AT"):
         logger.info(
             "Skip restoring asymmetric gas pipeline capacities because the "
@@ -377,7 +400,7 @@ def restore_asymmetric_pipeline_capacities(
         )
         return
 
-    retrofit_start = retrofit_start_year(snakemake.config)
+    retrofit_start = _retrofit_start_year(snakemake)
     if pyear >= retrofit_start:
         logger.info(
             f"Skip restoring asymmetric gas pipeline capacities in {pyear}, from the "
@@ -475,7 +498,7 @@ def deduct_retrofitted_gas_capacity(n: pypsa.Network, snakemake: Snakemake) -> N
         If a carried-over retrofit maps to no gas pipeline leg, or a gas
         pipeline leg has no target capacity in the clustered gas network.
     """
-    sector = snakemake.config["sector"]
+    sector = snakemake.params.sector
     if not sector.get("H2_retrofit", False):
         logger.info(
             "Skip deducting retrofitted gas capacity because H2 retrofitting is disabled."
@@ -559,7 +582,7 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
     :
         Updates ``n.stores.e_nom_min`` in place for matched gas Stores.
     """
-    mods = snakemake.config["mods"]
+    mods = snakemake.params.mods
     if mods["override_gas_storage_capacities"]["enable"] is not True:
         logger.info("Skipping gas storage capacity override (disabled in config).")
         return
@@ -601,7 +624,7 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
     logger.info(f"Dropped {len(to_drop)} gas Stores with no capacity data.")
 
     # needed to align with CI integration test regions
-    if snakemake.config["run"]["prefix"] == "test-sector-myopic-at10":
+    if snakemake.params.run_prefix == "test-sector-myopic-at10":
         stores_to_update = stores_to_update.intersection(n.stores.index)
 
     # gas storage sites are geologically constrained assets with decade-long lead times.

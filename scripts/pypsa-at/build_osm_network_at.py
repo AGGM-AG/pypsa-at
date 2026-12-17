@@ -382,7 +382,7 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    voltages_config = snakemake.config["electricity"]["voltages"]
+    voltages_config = snakemake.params.voltages
     if 110.0 not in voltages_config:
         raise ValueError(
             "110.0 kV is not listed in config.electricity.voltages "

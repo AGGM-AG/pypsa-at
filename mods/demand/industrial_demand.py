@@ -58,7 +58,7 @@ def apply_industrial_demand_profiles(n: pypsa.Network, snakemake: Snakemake) -> 
     :
         Updates the :class:`pypsa.Network` in place.
     """
-    cfg = snakemake.config["industry"].get("demand_profiles", {})
+    cfg = snakemake.params.industry.get("demand_profiles", {})
     if not cfg.get("enable", False):
         return
 

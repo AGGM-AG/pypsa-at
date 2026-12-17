@@ -141,7 +141,7 @@ def constraint_production_targets(
     :
         Constraints are added to the model in place.
     """
-    _add_eag_entries(snakemake.config["mods"]["net_zero_electricity"]["enable"])
+    _add_eag_entries(snakemake.params.mods["net_zero_electricity"]["enable"])
     constraints = snakemake.params.solving["constraints"]
     maximums = constraints.get("limits_volume_max", {})
     minimums = constraints.get("limits_volume_min", {})

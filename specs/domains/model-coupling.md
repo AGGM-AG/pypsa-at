@@ -126,8 +126,7 @@ reading PyPSA-AT internals.
 **Description.** PyPSA-AT has one on-demand workflow target (a Snakemake target rule that is
 requested by name) that turns the solved networks of a run into IAMC variables, per model region and for Austria as a whole, for every planning horizon. It offers the two outputs of the partner
 package: yearly values, and time series with one value per snapshot. The default workflow target `all_at` does not
-build the export. This target is the only IAMC export path in PyPSA-AT. The script
-`scripts/pypsa-at/export_iamc_variables.py` is removed once the new target exists.
+build the export. This target is the only IAMC export path in PyPSA-AT.
 
 **Acceptance criteria.**
 1. One documented workflow target exports the IAMC variables of a finished run without

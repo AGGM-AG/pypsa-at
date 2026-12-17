@@ -894,16 +894,16 @@ class TestRestoreAsymmetricPipelineCapacities:
     ) -> SimpleNamespace:
         """Minimal Snakemake stand-in."""
         return SimpleNamespace(
-            config={
-                "mods": {
+            params=SimpleNamespace(
+                mods={
                     "modify_brownfield_gas_network_AT": enabled,
                     "threshold_year_for_gas_grid_expansion": threshold_year,
                 },
-                "sector": {"H2_retrofit": h2_retrofit},
-                "first_technology_occurrence": {
+                sector={"H2_retrofit": h2_retrofit},
+                technology_occurrence={
                     "Link": {"H2 pipeline retrofitted": retrofit_start}
                 },
-            },
+            ),
             input=SimpleNamespace(clustered_gas_network=path),
             wildcards=SimpleNamespace(horizon=planning_horizons),
         )
@@ -1225,16 +1225,16 @@ class TestMakeGasPipelinesUnextendable:
     ) -> SimpleNamespace:
         """Minimal Snakemake stand-in."""
         return SimpleNamespace(
-            config={
-                "mods": {
+            params=SimpleNamespace(
+                mods={
                     "modify_brownfield_gas_network_AT": enabled,
                     "threshold_year_for_gas_grid_expansion": threshold_year,
                 },
-                "sector": {"H2_retrofit": h2_retrofit},
-                "first_technology_occurrence": {
+                sector={"H2_retrofit": h2_retrofit},
+                technology_occurrence={
                     "Link": {"H2 pipeline retrofitted": retrofit_start}
                 },
-            },
+            ),
             wildcards=SimpleNamespace(horizon=planning_horizons),
         )
 
@@ -1517,12 +1517,12 @@ class TestDeductRetrofittedGasCapacity:
     ) -> SimpleNamespace:
         """Minimal Snakemake stand-in."""
         return SimpleNamespace(
-            config={
-                "sector": {
+            params=SimpleNamespace(
+                sector={
                     "H2_retrofit": h2_retrofit,
                     "H2_retrofit_capacity_per_CH4": capacity_per_ch4,
                 }
-            },
+            ),
             input=SimpleNamespace(clustered_gas_network=path),
             wildcards=SimpleNamespace(horizon=planning_horizons),
         )

@@ -222,7 +222,7 @@ def add_existing_biogas_chp_at(
         raise ValueError(f"Biogas CHP Links already exist: {duplicates.tolist()}.")
 
     if CARRIER not in n.carriers.index:
-        color = snakemake.config["plotting"]["tech_colors"].get(CARRIER, "")
+        color = snakemake.params.tech_colors.get(CARRIER, "")
         n.add("Carrier", CARRIER, color=color)
 
     n.add("Link", links.index, **links.to_dict("series"))

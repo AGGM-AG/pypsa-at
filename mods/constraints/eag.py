@@ -31,7 +31,7 @@ def constraint_net_zero_electricity(n: pypsa.Network, snakemake, investment_year
     -----
     Implements EAG $ 4 (2) [RIS](https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20011619&FassungVom=2022-06-22)
     """
-    net_zero_constraint = snakemake.config["mods"]["net_zero_electricity"]
+    net_zero_constraint = snakemake.params.mods["net_zero_electricity"]
     if not net_zero_constraint.get("enable"):
         logger.info(
             "Skipping net-zero electricity constraints because the feature is disabled."

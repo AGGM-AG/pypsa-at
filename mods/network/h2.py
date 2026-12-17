@@ -118,7 +118,7 @@ def add_methane_pyrolysis_plasma(
     :
         Modifies ``n`` in place.
     """
-    config = snakemake.config["mods"]["methane_pyrolysis"]
+    config = snakemake.params.mods["methane_pyrolysis"]
 
     if not config.get("plasma", False):
         logger.info("Methane pyrolysis plasma: disabled — skipping.")

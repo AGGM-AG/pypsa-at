@@ -208,8 +208,8 @@ class TestAddExistingBiogasChpAt:
                     "grouping_years_power": GROUPING_YEARS,
                     "threshold_capacity": 2,
                 },
+                tech_colors={CARRIER: "#92d46c"},
             ),
-            config={"plotting": {"tech_colors": {CARRIER: "#92d46c"}}},
         )
 
     def test_adds_one_link_per_node_and_vintage(self, network, snakemake, costs):

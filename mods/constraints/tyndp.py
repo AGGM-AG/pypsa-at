@@ -73,7 +73,7 @@ def constraint_ntc_flow_limits(
     * Constraints are time-varying (one inequality per snapshot) and are
       therefore **not** registered as ``GlobalConstraint`` network objects.
     """
-    years_with_ntcs = snakemake.config["mods"]["tyndp_lower_bounds"]["years"]
+    years_with_ntcs = snakemake.params.mods["tyndp_lower_bounds"]["years"]
     if investment_year not in years_with_ntcs:
         logger.info(
             f"Skip setting electricity transmission "
@@ -203,7 +203,7 @@ def constraint_combined_solar_trajectories(
     are intentionally skipped in ``overwrite_pemmdb_capacities`` and handled
     here as linopy constraints so that the solver can choose the mix freely.
     """
-    cfg = snakemake.config["mods"]["PEMMDB_trajectories"]
+    cfg = snakemake.params.mods["PEMMDB_trajectories"]
     if not cfg.get("enable"):
         logger.info(
             "PEMMDB_trajectories disabled — skipping solar utility trajectory constraints."

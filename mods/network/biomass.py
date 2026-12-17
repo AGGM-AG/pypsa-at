@@ -190,7 +190,7 @@ def apply_ch_biomass_split(n: pypsa.Network, snakemake: Snakemake) -> None:
     assert_upstream_ch_exemption(n)
 
     year = int(snakemake.wildcards.horizon)
-    biomass = snakemake.config["biomass"]
+    biomass = snakemake.params.biomass
 
     split_ch_solid_biomass(
         n,

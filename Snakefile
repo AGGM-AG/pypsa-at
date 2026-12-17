@@ -121,6 +121,113 @@ HEAT_DEMAND_DATASETS = {
 }
 WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
+
+from functools import cache
+
+AT_CODE_DIRS = ("mods/", "scripts/pypsa-at/", "evals/")
+
+
+def _lazy_mods_names() -> dict[str, str]:
+    """``_SUBMODULES`` of ``mods/__init__.py``: public name -> defining submodule."""
+    import ast
+
+    tree = ast.parse((PROJ_DIR / "mods/__init__.py").read_text())
+    for node in tree.body:
+        target = node.targets[0] if isinstance(node, ast.Assign) else None
+        if isinstance(target, ast.Name) and target.id == "_SUBMODULES":
+            return ast.literal_eval(node.value)
+    return {}
+
+
+def _imported_modules(path: Path) -> tuple[str, ...]:
+    """Names of the modules a file imports, anywhere in the file."""
+    import ast
+
+    lazy = _lazy_mods_names()
+    names = []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.append(node.module)
+            for alias in node.names:
+                if node.module == "mods" and alias.name in lazy:
+                    names.append(lazy[alias.name])
+                else:
+                    names.append(f"{node.module}.{alias.name}")
+    return tuple(names)
+
+
+_lazy_mods_names = cache(_lazy_mods_names)
+_imported_modules = cache(_imported_modules)
+
+
+def _module_file(name: str, search_dirs: tuple[Path, ...]) -> Path | None:
+    """Source file of a module or package inside the repository, else None."""
+    for base in search_dirs:
+        path = base.joinpath(*name.split("."))
+        if path.with_suffix(".py").is_file():
+            return path.with_suffix(".py")
+        if (path / "__init__.py").is_file():
+            return path / "__init__.py"
+    return None
+
+
+def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
+    """
+    AT code files a rule's script loads, directly or transitively (F-WF-07).
+
+    Snakemake reruns a job when its script changes, but not when a module the
+    script imports changes, so rules declare these files as input. The search
+    follows imports through all repository modules, upstream ones included,
+    with the import path of a script job: the script's folder and the project
+    root. ``from mods import X`` resolves to the submodule that defines ``X``
+    (``mods/__init__.py`` loads lazily).
+
+    Parameters
+    ----------
+    entry
+        The rule's script.
+    loaded_scripts
+        Files the script loads by path, such as the custom extra functionality
+        of the solve. They are always declared, also outside the AT folders
+        or outside the project (then by absolute path).
+
+    Returns
+    -------
+    :
+        Paths relative to the project root, absolute outside of it.
+    """
+    entry = Path(entry).resolve()
+    todo = [(entry, (entry.parent, PROJ_DIR))]
+    found = set()
+    for path in loaded_scripts:
+        path = Path(path).resolve()
+        todo.append((path, (path.parent, PROJ_DIR)))
+        inside = path.is_relative_to(PROJ_DIR)
+        found.add(path.relative_to(PROJ_DIR).as_posix() if inside else str(path))
+    seen = set()
+    while todo:
+        path, search_dirs = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        rel = (
+            path.relative_to(PROJ_DIR).as_posix()
+            if path.is_relative_to(PROJ_DIR)
+            else ""
+        )
+        if path != entry and rel.startswith(AT_CODE_DIRS):
+            found.add(rel)
+        for name in _imported_modules(path):
+            parts = name.split(".")
+            for i in range(1, len(parts) + 1):
+                source = _module_file(".".join(parts[:i]), search_dirs)
+                if source is not None:
+                    todo.append((source, search_dirs))
+    return sorted(found)
+
+
 # --- END: Block Maintained by PyPSA-AT ---
 
 

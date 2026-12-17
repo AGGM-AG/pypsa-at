@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+"""
+The ``all_at`` job graph, built once per configuration and test run.
+
+Snakemake keeps global state, so :func:`graph` builds the graph in a
+subprocess (``python -m test.workflow_graph``). There every module in
+``SUMMARISERS`` reduces the workflow to the JSON its tests need; the result is
+cached for the test run. The session fixture ``workflow_graph`` in
+``test/conftest.py`` serves it per configuration. Building the graph needs no
+data in ``data/`` or ``resources/`` and no network: the ``cached-http`` storage
+plugin skips its remote checks.
+"""
+
+import importlib
+import json
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = "all_at"
+
+# Configurations the graph tests check: {name: extra config files}
+CONFIGS = {
+    "default": [],
+    "ci": ["config/test/config.at10.yaml"],
+}
+
+# Test modules with a ``summarise(workflow) -> dict`` function
+SUMMARISERS = ("test.test_rule_interception", "test.test_rerun_triggers")
+
+
+@contextmanager
+def built_workflow(configfiles: list[str], target: str = TARGET) -> Iterator[Any]:
+    """Yield the Snakemake workflow with the job graph of ``target`` built."""
+    from snakemake.api import SnakemakeApi
+    from snakemake.settings.types import (
+        ConfigSettings,
+        DAGSettings,
+        OutputSettings,
+        ResourceSettings,
+        StorageSettings,
+    )
+    from snakemake_interface_common.plugin_registry.plugin import TaggedSettings
+    from snakemake_interface_storage_plugins.registry import StoragePluginRegistry
+
+    # The API does not read plugin settings from environment variables.
+    http_plugin = StoragePluginRegistry().get_plugin("cached-http")
+    http_settings = TaggedSettings()
+    http_settings.register_settings(http_plugin.settings_cls(skip_remote_checks=True))
+
+    with SnakemakeApi(OutputSettings()) as api:
+        workflow_api = api.workflow(
+            resource_settings=ResourceSettings(),
+            config_settings=ConfigSettings(configfiles=[Path(f) for f in configfiles]),
+            storage_settings=StorageSettings(),
+            storage_provider_settings={"cached-http": http_settings},
+            snakefile=ROOT / "Snakefile",
+            workdir=ROOT,
+        )
+        workflow_api.dag(DAGSettings(targets={target}, forceall=True))
+        workflow = workflow_api._workflow
+        workflow._prepare_dag(
+            forceall=True, ignore_incomplete=True, lock_warn_only=True
+        )
+        workflow._build_dag()
+        yield workflow
+
+
+@cache
+def graph(*configfiles: str) -> dict[str, Any]:
+    """Summaries of the ``all_at`` graph per module in ``SUMMARISERS``."""
+    result = subprocess.run(
+        [sys.executable, "-m", "test.workflow_graph", *configfiles],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        pytest.fail(f"Building the job graph failed:\n{result.stderr[-3000:]}")
+    return json.loads(result.stdout.splitlines()[-1])
+
+
+def _summarise(configfiles: list[str]) -> dict[str, Any]:
+    with built_workflow(configfiles) as workflow:
+        return {
+            module: importlib.import_module(module).summarise(workflow)
+            for module in SUMMARISERS
+        }
+
+
+if __name__ == "__main__":
+    print(json.dumps(_summarise(sys.argv[1:]), default=str))

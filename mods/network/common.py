@@ -293,10 +293,8 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
         neither temporal averaging nor segmentation is configured.
 
     """
-    cfg = snakemake.config
-
     investment_year = int(snakemake.wildcards.horizon)
-    temporal = cfg["clustering"]["temporal"]
+    temporal = snakemake.params.clustering["temporal"]
     if is_segmented := bool(temporal.get("segmentation")):
         resolution = None
     elif averaging := temporal.get("averaging"):
@@ -306,10 +304,10 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             f"Load clipping supports averaging or segmentation only, got {temporal}"
         )
 
-    clustering = cfg["mods"]["modify_nuts3_shapes"]
+    clustering = snakemake.params.custom_clustering
     # the rebuilt Austrian base load (apply_electricity_base_load) has no
     # negative hours, so the Austrian edge cases only apply without it
-    skip_at = cfg["mods"]["electricity_base_load"]["enable"]
+    skip_at = snakemake.params.mods["electricity_base_load"]["enable"]
 
     def _clip_static(carrier: str) -> None:
         idx = n.loads.index[n.loads["carrier"] == carrier]
@@ -373,7 +371,7 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             )
 
     # In the reduced at10 test network a few "H2 for industry" negative
-    if cfg["run"]["prefix"] == "test-sector-myopic-at10":
+    if snakemake.params.run_prefix == "test-sector-myopic-at10":
         if investment_year < 2030:
             _clip_static("H2 for industry")
         _raise_on_negative_loads()
