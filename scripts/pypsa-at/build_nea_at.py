@@ -224,6 +224,8 @@ def main(snakemake: Snakemake) -> None:
     records = []
 
     for bundesland, path in snakemake.input.items():
+        if bundesland == "code_files":  # rerun trigger only (F-WF-07)
+            continue
         records.extend(
             read_workbook(
                 path=path,
