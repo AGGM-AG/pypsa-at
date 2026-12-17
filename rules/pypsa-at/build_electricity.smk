@@ -47,9 +47,6 @@ use rule build_powerplants as build_powerplants_at with:
         resources("powerplants-raw.csv"),
 
 
-ruleorder: build_powerplants_at > build_powerplants
-
-
 rule create_onshore_regions_nuts3_at:
     input:
         regions=resources("onshore_regions.geojson"),
@@ -373,9 +370,6 @@ use rule build_nuts3_shapes as build_nuts3_shapes_at with:
         nuts3_shapes=resources("nuts3_shapes-raw.geojson"),
 
 
-ruleorder: build_nuts3_shapes_at > build_nuts3_shapes  # AT wins for the raw shapes
-
-
 rule modify_nuts3_shapes_at:
     input:
         nuts3_shapes=resources("nuts3_shapes-raw.geojson"),
@@ -534,7 +528,7 @@ rule build_inflow_profile_at:
         ),
         regions=resources("onshore_regions.geojson"),
     output:
-        profile=resources("profile_inflow.nc"),
+        profile=resources("hydro_inflow_profile.nc"),
     log:
         logs("build_inflow_profile_at.log"),
     benchmark:
@@ -590,7 +584,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
 
 rule build_inflows_per_region_at:
     input:
-        profile=resources("profile_inflow.nc"),
+        profile=resources("hydro_inflow_profile.nc"),
         totals=resources("inflow_totals_per_region.csv"),
     output:
         inflow=resources("inflow_per_region.nc"),

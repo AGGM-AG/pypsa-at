@@ -18,7 +18,7 @@ large rivers (Vienna on the Danube).
 Outputs
 -------
 
-- ``resources/profile_inflow.nc``:
+- ``resources/hydro_inflow_profile.nc``:
 
     ===================  ================  =========================================================
     Field                Dimensions        Description
