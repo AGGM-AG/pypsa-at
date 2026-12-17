@@ -20,7 +20,7 @@ Grid Management AG).
 | `test/`                                   | Tests (see *Writing Tests*)         |
 | `specs/`                                  | Requirements (see *Specs and Code Stay in Sync*) |
 | `.claude/skills/specifications/`          | Skill for writing requirements      |
-| `docs-at/`, `mkdocs.yml`                  | AT documentation                    |
+| `docs-at/`, `mkdocs.yml`                  | AT documentation — frozen until the MVP (see *Writing Documentation*) |
 | `data/versions.csv`                       | Dataset version registry            |
 | `Snakefile`                               | Root entry point (ok to edit)       |
 | `.readthedocs.yml` and other infra files  | ok to edit                          |
@@ -219,7 +219,7 @@ pixi run pytest -m "AT" --result-path="results/{prefix}/{scenario}"  # PyPSA-AT 
 pixi run snakemake rulegraph --cores 1
 pixi run snakemake filegraph --cores 1
 pixi run update-dags                   # regenerate all_at-{rule,file}graph.png in the repo root
-                                       # (move the rulegraph to docs-at/assets/ for the docs)
+                                       # (until the MVP: do not move it to docs-at/assets/)
 
 # Regenerate config defaults + JSON schema after touching scripts/lib/validation
 pixi run generate-config
@@ -263,6 +263,10 @@ To add new analysis/visualization:
 4. Add tests for `evals/*.py` modules (not views or plots)
 
 ### Writing Documentation
+
+**Until the MVP is ready, do not edit `docs-at/`, `mkdocs.yml` or the DAG assets in
+`docs-at/assets/`, not even to rename identifiers.** Humans write the docs once after the MVP;
+stale names in the docs are accepted until then. The rest of this section applies after the MVP.
 
 Docs live in `docs-at/`, built with MkDocs. Structure follows:
 
@@ -330,7 +334,8 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
   file relocations, dataset registry housekeeping, tooling, CI, and docs. When unsure,
   leave it out.
 - Fill in `.github/pull_request_template.md`; its checklist is the source of truth:
-  tested locally, code and workflow changes documented, changelog entry for significant
+  tested locally, code and workflow changes documented (in code and specs; `docs-at/` is
+  frozen until the MVP), changelog entry for significant
   model changes only, AI-generated content marked, data-source instructions followed for
   new datasets
 - `pre-commit` runs ruff, ruff-format, codespell, snakefmt, yaml formatting, and no commits to main branch

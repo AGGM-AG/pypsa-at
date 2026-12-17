@@ -24,7 +24,9 @@ Functions must have typed parameters and return values. Public or non-obvious fu
 
 ## 4. Keep project documentation current
 
-Documentation must be written for its audience: energy-system experts who are not programmers. Flag docs that assume programming knowledge, lean on code-level detail instead of explaining concepts, or use unexplained implementation jargon.
+**Suspended until the MVP is ready:** do not request or review changes in `docs-at/`, `mkdocs.yml` or the DAG assets, and do not flag missing docs updates. Humans write the docs once after the MVP. Flag a pull request that edits these files instead.
+
+After the MVP, documentation must be written for its audience: energy-system experts who are not programmers. Flag docs that assume programming knowledge, lean on code-level detail instead of explaining concepts, or use unexplained implementation jargon.
 
 Update `docs-at/` and `mkdocs.yml` for substantial or user-visible changes. Update Mermaid diagrams, data-flow documentation, and DAG assets when workflows, architecture, or data flows change.
 
