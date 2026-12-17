@@ -6,7 +6,7 @@
 |---|---|
 | MUST / SHOULD / MAY | Obligation of a requirement, as defined in RFC 2119. |
 | [T] [M] [I] [D] [V] | Verification method at the end of every acceptance criterion: [T] automated test, [M] measurement on a solved run, [I] inspection or review, [D] demonstration, [V] comparison with an external reference dataset (E-Control, Statistik Austria, Eurostat, UBA, ÖNIP, TYNDP), naming the reference and the kind of check, which decides whether it can fail ([F-VC-05-REQ-02](domains/validation-calibration.md#f-vc-05-req-02--default-tolerances-per-kind-of-check)); edition, data year and value live in the reference module. |
-| Epic, epic code | A group of features with one specification section and at most one domain file, identified by a two-letter code (`EPICS.md`). |
+| Epic, epic code | A group of features with one specification section and at most one domain file, identified by a two-letter code (`FEATURE-MAP.md`, *Epics*). |
 | F-XX-nn | Feature ID; `XX` is the epic code. Stable and never reused; a retired feature keeps its row with status `retired` (`FEATURE-MAP.md`). |
 | F-XX-nn-REQ-nn | Requirement ID: the feature it belongs to plus a counter per feature, numbered from REQ-01 without gaps. A pull request that renumbers requirements lists every old and new ID. |
 | Feature status | One word per feature in `FEATURE-MAP.md`: `open` (not implemented), `implemented` (every MUST of the feature's requirements is met), `defective` (implemented in part or with known defects), `retired` (no longer a feature; the row stays) or `candidate` (not decided as a feature). |

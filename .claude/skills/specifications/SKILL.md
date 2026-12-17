@@ -13,9 +13,8 @@ say.
 | File | Content |
 |---|---|
 | `specs/SPECIFICATION.md` | Purpose, scope and intent per section |
-| `specs/FEATURE-MAP.md` | One row per feature: intent, status, code it lives in, dependencies |
+| `specs/FEATURE-MAP.md` | *Epics*: domain codes and their files. *Features*: one row per feature: intent, status, code it lives in, dependencies |
 | `specs/domains/*.md` | Requirements per domain |
-| `specs/EPICS.md` | Domain codes and their files |
 | `specs/OPEN-QUESTIONS.md` | Questions the PyPSA-AT team members have to decide |
 
 ## Specify a feature or a change
@@ -25,7 +24,7 @@ Sync*).
 
 1. Search `specs/FEATURE-MAP.md` and the domain file for the behaviour. Extend an existing
    requirement before adding a new one.
-2. Without a match, take the domain from `specs/EPICS.md`. Add the requirement to a feature of
+2. Without a match, take the domain from the *Epics* table of `specs/FEATURE-MAP.md`. Add the requirement to a feature of
    that domain. If none fits, add a feature row with the next free number and the status `open`.
 3. Show the user the new or changed requirement with its acceptance criteria. **Wait for
    approval** before you implement it.
@@ -47,8 +46,8 @@ Sync*).
    `specs/OPEN-QUESTIONS.md`.
 4. **Requirements.** Write one requirement per behaviour. Every feature in scope has at least
    one. An item another domain owns is linked, not specified.
-5. **Links.** Add new features to `specs/FEATURE-MAP.md`. Link the domain file from
-   `specs/EPICS.md` and from its section in `specs/SPECIFICATION.md`.
+5. **Links.** Add new features to `specs/FEATURE-MAP.md`. Link the domain file from the *Epics*
+   table there and from its section in `specs/SPECIFICATION.md`.
 6. **Approval.** Work on a branch `docs/spec-⟨code⟩`. Show the user the requirement list (ID,
    obligation, one line, benefit / effort), the open questions and every missing source. Commit
    and open the pull request only after approval.

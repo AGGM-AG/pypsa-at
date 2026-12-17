@@ -103,7 +103,7 @@ Requirements: [`domains/spatial-temporal-resolution.md`](domains/spatial-tempora
 
 ## 4. Epics
 
-Each subsection corresponds to one epic of `EPICS.md`; the workflow, scenario, data, validation,
+Each subsection corresponds to one epic of `FEATURE-MAP.md`; the workflow, scenario, data, validation,
 performance and engineering epics have their own sections (5–7, 9–11).
 
 ### 4.1 Spatial and temporal resolution
