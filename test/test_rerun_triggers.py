@@ -6,15 +6,16 @@
 Rerun triggers for changes of AT code and AT configuration (F-WF-07).
 
 - F-WF-07-REQ-01: every rule declares as input the AT code its script loads.
-  The test imports each script, and the custom extra functionality of the
-  solve, in a fresh interpreter and compares the AT files it loads with the
+  The test imports each script that reaches AT code, and the custom extra
+  functionality of the solve, and compares the AT files it loads with the
   declared inputs. Equality proves all three criteria: Snakemake reruns a job
   when a declared input is newer than its output, so a changed module plans
   exactly the rules that load it.
 - F-WF-07-REQ-02: AT code reads configuration only through rule params. A
-  static check bans ``snakemake.config`` in AT code, and a graph with a second
-  scenario shows that its overrides reach the params of the rules that read
-  them. Snakemake reruns a job whose params changed.
+  static check bans ``snakemake.config`` in AT code, a call graph checks that
+  every param the AT code of a rule reads is a param of that rule, and a graph
+  with a second scenario shows that its overrides reach the params of the
+  rules that read them. Snakemake reruns a job whose params changed.
 
 The ``all_at`` graphs are built once per test run, see :mod:`test.workflow_graph`.
 """
@@ -54,11 +55,13 @@ def _relative(path: str | Path) -> str:
 
 def _rule_entry(rule: Any, inputs: list[str], params: Any) -> dict[str, Any]:
     extra = getattr(params, "custom_extra_functionality", None)
+    extra = extra if isinstance(extra, str) else None
     return {
         "rule": rule.name,
         "script": _relative(rule.script),
         "extra": _relative(extra) if extra else None,
         "code": sorted(f for f in inputs if f.startswith(AT_CODE_DIRS)),
+        "param_names": sorted(params.keys()),
     }
 
 
@@ -75,7 +78,7 @@ def summarise(workflow: Any) -> dict[str, Any]:
     # AT rules that this configuration defines but does not plan
     planned = {job["rule"] for job in jobs}
     static = [
-        _rule_entry(rule, [f for f in rule.input if isinstance(f, str)], None)
+        _rule_entry(rule, [f for f in rule.input if isinstance(f, str)], rule.params)
         for rule in workflow.rules
         if rule.script
         and rule.name not in planned
@@ -92,15 +95,49 @@ def _code_entries(summary: dict[str, Any]) -> list[dict[str, Any]]:
     return list(entries.values())
 
 
+def _imports(path: Path) -> set[str]:
+    """Module names a file imports, anywhere in the file."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.add(node.module)
+            names |= {f"{node.module}.{alias.name}" for alias in node.names}
+    return names
+
+
+@cache
 def _may_load_at_code(script: str) -> bool:
     """
-    Whether a script may load AT code: AT scripts and upstream scripts with AT blocks.
+    Whether a script reaches AT code through its repository imports.
 
-    Upstream scripts load AT code only inside marked PyPSA-AT blocks. Many of
-    them run code on import, so they cannot be probed.
+    Follows imports statically, with the import path of a script job (the
+    script's folder and the project root), so upstream scripts that load AT
+    code only through other upstream modules are probed as well. Scripts that
+    reach no AT code are not imported: many upstream scripts run on import.
     """
-    text = (ROOT / script).read_text()
-    return script.startswith(AT_CODE_DIRS) or "Block Maintained by PyPSA-AT" in text
+    search = (ROOT / script).parent, ROOT
+    todo, seen = [ROOT / script], set()
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        if path.relative_to(ROOT).as_posix().startswith(AT_CODE_DIRS):
+            return True
+        for name in _imports(path):
+            parts = name.split(".")
+            for i in range(1, len(parts) + 1):
+                for base in search:
+                    candidate = base.joinpath(*parts[:i])
+                    for source in (
+                        candidate.with_suffix(".py"),
+                        candidate / "__init__.py",
+                    ):
+                        if source.is_file():
+                            todo.append(source)
+    return False
 
 
 # Imports each script, and the extra functionality the way solve_network.py
@@ -142,7 +179,7 @@ def _loaded_at_code() -> dict[tuple[str, str | None], set[str]]:
             (entry["script"], entry["extra"])
             for configfiles in CONFIGS.values()
             for entry in _code_entries(build_graph(*configfiles)[__name__])
-            if _may_load_at_code(entry["script"])
+            if entry["extra"] or _may_load_at_code(entry["script"])
         },
         key=str,
     )
@@ -177,7 +214,7 @@ def test_rules_declare_the_at_code_they_load(
 ) -> None:
     errors = []
     for entry in code_entries:
-        if not _may_load_at_code(entry["script"]):
+        if not entry["extra"] and not _may_load_at_code(entry["script"]):
             if entry["code"]:
                 errors.append(f"{entry['rule']} declares {entry['code']}")
             continue
@@ -252,6 +289,94 @@ def test_at_code_reads_no_job_config(path: Path) -> None:
         f"{_relative(path)} reads snakemake.config in lines {reads}; "
         "pass the value as a rule param instead"
     )
+
+
+def _is_params(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "params"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "snakemake"
+    )
+
+
+def _param_reads(node: ast.AST) -> set[str]:
+    """Names read as ``snakemake.params.X`` or ``snakemake.params["X"]``."""
+    names = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Attribute) and _is_params(child.value):
+            names.add(child.attr)
+        elif (
+            isinstance(child, ast.Subscript)
+            and _is_params(child.value)
+            and isinstance(child.slice, ast.Constant)
+        ):
+            names.add(child.slice.value)
+    return names - {"get", "items", "keys"}
+
+
+def _referenced(node: ast.AST, aliases: dict[str, str]) -> set[str]:
+    """Names a node references, import aliases resolved to the imported name."""
+    names = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name):
+            names.add(child.id)
+        elif isinstance(child, ast.Attribute):
+            names.add(child.attr)
+    return names | {aliases[name] for name in names if name in aliases}
+
+
+def _params_read_by(entry: dict[str, Any]) -> set[str]:
+    """
+    Params that the code a rule runs reads, by a call graph over function names.
+
+    Starts at the module-level code of the script (its ``__main__`` block
+    included) and the extra functionality, and follows every function of the
+    loaded files that a reached function refers to by name.
+    """
+    files = [entry["script"], *entry["code"]]
+    functions: dict[str, list[ast.AST]] = {}
+    aliases: dict[str, str] = {}
+    for file in files:
+        for node in ast.walk(ast.parse((ROOT / file).read_text())):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                functions.setdefault(node.name, []).append(node)
+            elif isinstance(node, ast.ImportFrom):
+                aliases |= {a.asname: a.name for a in node.names if a.asname}
+    tree = ast.parse((ROOT / entry["script"]).read_text())
+    module_code = ast.Module(
+        body=[
+            n for n in tree.body if not isinstance(n, ast.FunctionDef | ast.ClassDef)
+        ],
+        type_ignores=[],
+    )
+    reads = _param_reads(module_code)
+    todo = _referenced(module_code, aliases)
+    if entry["extra"]:
+        todo.add(Path(entry["extra"]).stem)
+    seen = set()
+    while todo:
+        name = todo.pop()
+        if name in seen or name not in functions:
+            continue
+        seen.add(name)
+        for function in functions[name]:
+            reads |= _param_reads(function)
+            todo |= _referenced(function, aliases)
+    return reads
+
+
+def test_rules_provide_the_params_their_at_code_reads(
+    code_entries: list[dict[str, Any]],
+) -> None:
+    """Every ``snakemake.params`` name the AT code of a rule reads is a param of it."""
+    errors = []
+    for entry in code_entries:
+        if not entry["script"].startswith(AT_CODE_DIRS) and not entry["code"]:
+            continue
+        if missing := sorted(_params_read_by(entry) - set(entry["param_names"])):
+            errors.append(f"{entry['rule']} lacks params {missing}")
+    assert not errors, "\n".join(errors)
 
 
 def _deep_merge(base: dict, override: dict) -> dict:

@@ -263,7 +263,20 @@ def retrofit_start_year(config: dict) -> float:
 
 
 def _retrofit_start_year(snakemake: Snakemake) -> float:
-    """:func:`retrofit_start_year` from the params of the compose rule."""
+    """
+    :func:`retrofit_start_year` from the params of the compose rule.
+
+    Parameters
+    ----------
+    snakemake
+        The compose job; reads the params ``sector`` and
+        ``technology_occurrence`` (``first_technology_occurrence``).
+
+    Returns
+    -------
+    :
+        The retrofit start year, ``inf`` when retrofitting is disabled.
+    """
     return retrofit_start_year(
         {
             "sector": snakemake.params.sector,

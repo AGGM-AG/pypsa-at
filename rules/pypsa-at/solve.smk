@@ -32,7 +32,7 @@ RESOURCE_META = {
 INPUT_META = ["energy_totals", "trajectories"]
 
 
-def solve_code_at(w):
+def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
     """AT code of the solve, the custom extra functionality included (F-WF-07)."""
     extra = input_custom_extra_functionality(w)
     return at_code(scripts("solve_network.py"), *([extra] if extra else []))

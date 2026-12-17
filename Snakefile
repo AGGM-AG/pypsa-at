@@ -127,7 +127,7 @@ from functools import cache
 AT_CODE_DIRS = ("mods/", "scripts/pypsa-at/", "evals/")
 
 
-def _lazy_mods_names():
+def _lazy_mods_names() -> dict[str, str]:
     """``_SUBMODULES`` of ``mods/__init__.py``: public name -> defining submodule."""
     import ast
 
@@ -139,7 +139,7 @@ def _lazy_mods_names():
     return {}
 
 
-def _imported_modules(path):
+def _imported_modules(path: Path) -> tuple[str, ...]:
     """Names of the modules a file imports, anywhere in the file."""
     import ast
 
@@ -162,7 +162,7 @@ _lazy_mods_names = cache(_lazy_mods_names)
 _imported_modules = cache(_imported_modules)
 
 
-def _module_file(name, search_dirs):
+def _module_file(name: str, search_dirs: tuple[Path, ...]) -> Path | None:
     """Source file of a module or package inside the repository, else None."""
     for base in search_dirs:
         path = base.joinpath(*name.split("."))
@@ -173,7 +173,7 @@ def _module_file(name, search_dirs):
     return None
 
 
-def at_code(entry, *loaded_scripts):
+def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
     """
     AT code files a rule's script loads, directly or transitively (F-WF-07).
 
@@ -182,22 +182,41 @@ def at_code(entry, *loaded_scripts):
     follows imports through all repository modules, upstream ones included,
     with the import path of a script job: the script's folder and the project
     root. ``from mods import X`` resolves to the submodule that defines ``X``
-    (``mods/__init__.py`` loads lazily). ``loaded_scripts`` are files the
-    script loads by path, such as the custom extra functionality of the
-    solve; they are declared too.
+    (``mods/__init__.py`` loads lazily).
+
+    Parameters
+    ----------
+    entry
+        The rule's script.
+    loaded_scripts
+        Files the script loads by path, such as the custom extra functionality
+        of the solve. They are always declared, also outside the AT folders
+        or outside the project (then by absolute path).
+
+    Returns
+    -------
+    :
+        Paths relative to the project root, absolute outside of it.
     """
     entry = Path(entry).resolve()
     todo = [(entry, (entry.parent, PROJ_DIR))]
+    found = set()
     for path in loaded_scripts:
         path = Path(path).resolve()
         todo.append((path, (path.parent, PROJ_DIR)))
-    seen, found = set(), set()
+        inside = path.is_relative_to(PROJ_DIR)
+        found.add(path.relative_to(PROJ_DIR).as_posix() if inside else str(path))
+    seen = set()
     while todo:
         path, search_dirs = todo.pop()
         if path in seen:
             continue
         seen.add(path)
-        rel = path.relative_to(PROJ_DIR).as_posix()
+        rel = (
+            path.relative_to(PROJ_DIR).as_posix()
+            if path.is_relative_to(PROJ_DIR)
+            else ""
+        )
         if path != entry and rel.startswith(AT_CODE_DIRS):
             found.add(rel)
         for name in _imported_modules(path):

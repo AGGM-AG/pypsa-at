@@ -13,6 +13,7 @@ rules that load it (F-WF-07). The ``Snakefile`` helper ``at_code`` reads
 """
 
 from importlib import import_module
+from typing import Any
 
 # public name -> submodule that defines it
 _SUBMODULES = {
@@ -34,7 +35,26 @@ _SUBMODULES = {
 __all__ = sorted(_SUBMODULES)
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
+    """
+    Import the submodule that defines a public name and return the name.
+
+    Parameters
+    ----------
+    name
+        A name from ``__all__``.
+
+    Returns
+    -------
+    :
+        The object the submodule defines under ``name``; cached in the
+        module globals, so later lookups skip this function.
+
+    Raises
+    ------
+    AttributeError
+        If ``name`` is not a public name of ``mods``.
+    """
     if name not in _SUBMODULES:
         raise AttributeError(f"module 'mods' has no attribute {name!r}")
     value = getattr(import_module(_SUBMODULES[name]), name)
@@ -43,4 +63,12 @@ def __getattr__(name: str):
 
 
 def __dir__() -> list[str]:
+    """
+    List the loaded and the lazily available names of ``mods``.
+
+    Returns
+    -------
+    :
+        The sorted module globals and public names.
+    """
     return sorted(set(globals()) | set(__all__))
