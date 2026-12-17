@@ -3,30 +3,44 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Build the job graph of a workflow target for graph tests.
+The ``all_at`` job graph, built once per configuration and test run.
 
-Snakemake keeps global state, so a graph test runs itself as a module in a
-subprocess (:func:`run_graph_module`), calls :func:`built_workflow` there and
-prints a JSON summary. Building the graph needs no data in
-``data/`` or ``resources/`` and no network: the ``cached-http`` storage plugin
-skips its remote checks.
+Snakemake keeps global state, so :func:`graph` builds the graph in a
+subprocess (``python -m test.workflow_graph``). There every module in
+``SUMMARISERS`` reduces the workflow to the JSON its tests need; the result is
+cached for the test run. The session fixture ``workflow_graph`` in
+``test/conftest.py`` serves it per configuration. Building the graph needs no
+data in ``data/`` or ``resources/`` and no network: the ``cached-http`` storage
+plugin skips its remote checks.
 """
 
+import importlib
 import json
 import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET = "all_at"
+
+# Configurations the graph tests check: {name: extra config files}
+CONFIGS = {
+    "default": [],
+    "ci": ["config/test/config.at10.yaml"],
+}
+
+# Test modules with a ``summarise(workflow) -> dict`` function
+SUMMARISERS = ("test.test_rule_interception", "test.test_rerun_triggers")
 
 
 @contextmanager
-def built_workflow(configfiles: list[str], target: str) -> Iterator[Any]:
+def built_workflow(configfiles: list[str], target: str = TARGET) -> Iterator[Any]:
     """Yield the Snakemake workflow with the job graph of ``target`` built."""
     from snakemake.api import SnakemakeApi
     from snakemake.settings.types import (
@@ -62,10 +76,11 @@ def built_workflow(configfiles: list[str], target: str) -> Iterator[Any]:
         yield workflow
 
 
-def run_graph_module(module: str, configfiles: list[str]) -> dict[str, Any]:
-    """Run a graph test module and return the JSON it prints last."""
+@cache
+def graph(*configfiles: str) -> dict[str, Any]:
+    """Summaries of the ``all_at`` graph per module in ``SUMMARISERS``."""
     result = subprocess.run(
-        [sys.executable, "-m", module, *configfiles],
+        [sys.executable, "-m", "test.workflow_graph", *configfiles],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -74,3 +89,15 @@ def run_graph_module(module: str, configfiles: list[str]) -> dict[str, Any]:
     if result.returncode != 0:
         pytest.fail(f"Building the job graph failed:\n{result.stderr[-3000:]}")
     return json.loads(result.stdout.splitlines()[-1])
+
+
+def _summarise(configfiles: list[str]) -> dict[str, Any]:
+    with built_workflow(configfiles) as workflow:
+        return {
+            module: importlib.import_module(module).summarise(workflow)
+            for module in SUMMARISERS
+        }
+
+
+if __name__ == "__main__":
+    print(json.dumps(_summarise(sys.argv[1:]), default=str))

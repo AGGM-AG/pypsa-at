@@ -19,6 +19,7 @@ from pypsa import NetworkCollection
 from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
 from mods.utils import network_config
+from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
 
@@ -363,6 +364,16 @@ def is_testrun(nc) -> bool:
     return any(
         network_config(n)["run"]["prefix"] == "test-sector-myopic-at10" for n in nc
     )
+
+
+@pytest.fixture(scope="session", params=list(CONFIGS))
+def workflow_graph(request):
+    """
+    The ``all_at`` job graph per configuration in ``CONFIGS``, built once per run.
+
+    Maps each graph test module to its summary, see ``test/workflow_graph.py``.
+    """
+    return graph(*CONFIGS[request.param])
 
 
 # --- END: Block Maintained by PyPSA-AT ---

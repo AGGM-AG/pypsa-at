@@ -15,15 +15,12 @@ the CI configuration and check the AT rule files against it:
 - F-WF-03-REQ-03: the overrides required by the enabled features are planned,
   and their upstream rules are not.
 
-Snakemake keeps global state, so the graph is built in a subprocess that runs
-this file as a script and returns a JSON summary. Building the graph needs no
-data in ``data/`` or ``resources/`` and no network: the ``cached-http`` storage
-plugin skips its remote checks.
+The graph is built once per configuration and test run, see
+:mod:`test.workflow_graph`; :func:`summarise` reduces it to what these tests
+need.
 """
 
-import json
 import re
-import sys
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
@@ -31,15 +28,10 @@ from typing import Any
 
 import pytest
 
-from test.workflow_graph import ROOT, built_workflow, run_graph_module
+from test.workflow_graph import CONFIGS, ROOT, TARGET
+from test.workflow_graph import graph as build_graph
 
 AT_RULE_DIR = "rules/pypsa-at"
-TARGET = "all_at"
-
-CONFIGS = {
-    "default": [],
-    "ci": ["config/test/config.at10.yaml"],
-}
 
 USE_RULE = re.compile(r"^\s*use rule (\w+) as (\w+)", re.MULTILINE)
 RULE_DEF = re.compile(r"^\s*(?:rule|checkpoint) (\w+)\s*:", re.MULTILINE)
@@ -183,76 +175,75 @@ def _upstream_rules_of(at_rule: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------
-# Job graph, built in a subprocess
+# Job graph, built once per test run (test/workflow_graph.py)
 # --------------------------------------------------------------------------
 
 
-def _build_graph(configfiles: list[str]) -> dict[str, Any]:
-    """Build the ``all_at`` graph and summarise it (runs in the subprocess)."""
-    with built_workflow(configfiles, TARGET) as workflow:
-        at_rules = _at_rules()
-        upstream_rules = [r for r in workflow.rules if r.name not in at_rules]
+def summarise(workflow: Any) -> dict[str, Any]:
+    """Summary of the built ``all_at`` graph (runs in the graph subprocess)."""
+    at_rules = _at_rules()
+    upstream_rules = [r for r in workflow.rules if r.name not in at_rules]
 
-        jobs = []
-        for job in workflow.dag.jobs:
-            name = job.rule.name
-            entry = {
-                "rule": name,
-                "wildcards": dict(job.wildcards),
-                "inputs": sorted(job.input._names),
-                "outputs": [str(f) for f in job.output],
-            }
-            if name in at_rules:
-                entry["upstream_producers"] = sorted(
-                    {
-                        rule.name
-                        for rule in upstream_rules
-                        for f in job.output
-                        if rule.is_producer(str(f))
-                    }
-                )
-                parent = _parents().get(name)
-                if parent is not None:
-                    expanded = workflow.get_rule(parent).expand_input(job.wildcards)
-                    entry["parent_inputs"] = sorted(expanded[0]._names)
-            jobs.append(entry)
-
-        static = {}
-        for name in at_rules:
-            if not workflow.is_rule(name):  # defined only under a config switch
-                continue
-            rule = workflow.get_rule(name)
-            static[name] = {
-                "inputs": sorted(rule.input._names),
-                "outputs": [str(f) for f in rule.output],
-            }
-        for name in {r for chain in _at_ruleorders() for r in chain}:
-            if not workflow.is_rule(name):
-                continue
-            rule = workflow.get_rule(name)
-            static.setdefault(name, {"outputs": [str(f) for f in rule.output]})
-        for name in set(_parents().values()):
-            if workflow.is_rule(name):
-                static.setdefault(name, {})["inputs"] = sorted(
-                    workflow.get_rule(name).input._names
-                )
-
-        return {
-            "config": workflow.config,
-            "jobs": jobs,
-            "static": static,
-            "ruleorder": [list(chain) for chain in workflow._ruleorder.order],
+    jobs = []
+    for job in workflow.dag.jobs:
+        name = job.rule.name
+        entry = {
+            "rule": name,
+            "wildcards": dict(job.wildcards),
+            "inputs": sorted(job.input._names),
+            "outputs": [str(f) for f in job.output],
         }
+        if name in at_rules:
+            entry["upstream_producers"] = sorted(
+                {
+                    rule.name
+                    for rule in upstream_rules
+                    for f in job.output
+                    if rule.is_producer(str(f))
+                }
+            )
+            parent = _parents().get(name)
+            if parent is not None:
+                expanded = workflow.get_rule(parent).expand_input(job.wildcards)
+                entry["parent_inputs"] = sorted(expanded[0]._names)
+        jobs.append(entry)
+
+    static = {}
+    for name in at_rules:
+        if not workflow.is_rule(name):  # defined only under a config switch
+            continue
+        rule = workflow.get_rule(name)
+        static[name] = {
+            "inputs": sorted(rule.input._names),
+            "outputs": [str(f) for f in rule.output],
+        }
+    for name in {r for chain in _at_ruleorders() for r in chain}:
+        if not workflow.is_rule(name):
+            continue
+        rule = workflow.get_rule(name)
+        static.setdefault(name, {"outputs": [str(f) for f in rule.output]})
+    for name in set(_parents().values()):
+        if workflow.is_rule(name):
+            static.setdefault(name, {})["inputs"] = sorted(
+                workflow.get_rule(name).input._names
+            )
+
+    return {
+        "config": workflow.config,
+        "jobs": jobs,
+        "static": static,
+        "ruleorder": [list(chain) for chain in workflow._ruleorder.order],
+    }
 
 
-@cache
 def _graph(name: str) -> dict[str, Any]:
-    return run_graph_module("test.test_rule_interception", CONFIGS[name])
+    return build_graph(*CONFIGS[name])[__name__]
 
 
-@pytest.fixture(scope="session", params=list(CONFIGS))
-def graph(request: pytest.FixtureRequest) -> dict[str, Any]:
-    return _graph(request.param)
+@pytest.fixture
+def graph(workflow_graph: dict[str, Any]) -> dict[str, Any]:
+    """This module's summary of the shared ``all_at`` graph."""
+    return workflow_graph[__name__]
 
 
 def _jobs_of(graph: dict[str, Any], rule: str) -> list[dict[str, Any]]:
@@ -453,7 +444,3 @@ def test_required_table_covers_every_override() -> None:
     side_rules = {"base_network_release_at"}
     missing = set(_overrides()) - listed - side_rules
     assert not missing, f"Add these overrides to REQUIRED_AT_RULES: {sorted(missing)}"
-
-
-if __name__ == "__main__":
-    print(json.dumps(_build_graph(sys.argv[1:]), default=str))
