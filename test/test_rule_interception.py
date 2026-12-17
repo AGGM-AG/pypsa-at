@@ -17,16 +17,18 @@ the CI configuration and check the AT rule files against it:
 
 Snakemake keeps global state, so the graph is built in a subprocess that runs
 this file as a script and returns a JSON summary. Building the graph needs no
-data in ``data/`` or ``resources/``; remote existence checks are skipped.
+data in ``data/`` or ``resources/`` and no network: the ``cached-http`` storage
+plugin skips its remote checks.
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -54,19 +56,19 @@ PHASE_FILE_EXCEPTIONS = {
 DROPPED_INPUTS: dict[str, dict[str, str]] = {}
 
 
-def _always(config):
+def _always(config: dict[str, Any]) -> bool:
     return True
 
 
-def _nea_transport(config):
+def _nea_transport(config: dict[str, Any]) -> bool:
     return config["demand"]["transport"]["use_nea_demand"]
 
 
-def _kernnetz(config):
+def _kernnetz(config: dict[str, Any]) -> bool:
     return config["wasserstoff_kernnetz"]["enable"]
 
 
-def _klien_onwind(config):
+def _klien_onwind(config: dict[str, Any]) -> bool:
     clustering = config["clustering"]
     return (
         clustering["mode"] == "administrative"
@@ -76,7 +78,7 @@ def _klien_onwind(config):
 
 # F-WF-03-REQ-03: AT rules that features require, the upstream rules they
 # replace (empty for new AT steps) and the condition that enables them.
-REQUIRED_AT_RULES = [
+REQUIRED_AT_RULES: list[tuple[str, list[str], Callable[[dict[str, Any]], bool]]] = [
     ("base_network_at", ["base_network"], _always),
     ("build_nuts3_shapes_at", ["build_nuts3_shapes"], _always),
     ("modify_nuts3_shapes_at", ["build_nuts3_shapes"], _always),
@@ -104,7 +106,7 @@ REQUIRED_AT_RULES = [
 # --------------------------------------------------------------------------
 
 
-def _smk_files():
+def _smk_files() -> list[Path]:
     return sorted(p for p in (ROOT / "rules").rglob("*.smk"))
 
 
@@ -185,7 +187,7 @@ def _upstream_rules_of(at_rule: str) -> list[str]:
 # --------------------------------------------------------------------------
 
 
-def _build_graph(configfiles: list[str]) -> dict:
+def _build_graph(configfiles: list[str]) -> dict[str, Any]:
     """Build the ``all_at`` graph and summarise it (runs in the subprocess)."""
     from snakemake.api import SnakemakeApi
     from snakemake.settings.types import (
@@ -195,12 +197,20 @@ def _build_graph(configfiles: list[str]) -> dict:
         ResourceSettings,
         StorageSettings,
     )
+    from snakemake_interface_common.plugin_registry.plugin import TaggedSettings
+    from snakemake_interface_storage_plugins.registry import StoragePluginRegistry
+
+    # The API does not read plugin settings from environment variables.
+    http_plugin = StoragePluginRegistry().get_plugin("cached-http")
+    http_settings = TaggedSettings()
+    http_settings.register_settings(http_plugin.settings_cls(skip_remote_checks=True))
 
     with SnakemakeApi(OutputSettings()) as api:
         workflow_api = api.workflow(
             resource_settings=ResourceSettings(),
             config_settings=ConfigSettings(configfiles=[Path(f) for f in configfiles]),
             storage_settings=StorageSettings(),
+            storage_provider_settings={"cached-http": http_settings},
             snakefile=ROOT / "Snakefile",
             workdir=ROOT,
         )
@@ -267,12 +277,10 @@ def _build_graph(configfiles: list[str]) -> dict:
 
 
 @cache
-def _graph(name: str) -> dict:
-    env = os.environ | {"SNAKEMAKE_STORAGE_CACHED_HTTP_SKIP_REMOTE_CHECKS": "1"}
+def _graph(name: str) -> dict[str, Any]:
     result = subprocess.run(
         [sys.executable, __file__, *CONFIGS[name]],
         cwd=ROOT,
-        env=env,
         capture_output=True,
         text=True,
         check=False,
@@ -283,11 +291,11 @@ def _graph(name: str) -> dict:
 
 
 @pytest.fixture(scope="session", params=list(CONFIGS))
-def graph(request) -> dict:
+def graph(request: pytest.FixtureRequest) -> dict[str, Any]:
     return _graph(request.param)
 
 
-def _jobs_of(graph: dict, rule: str) -> list[dict]:
+def _jobs_of(graph: dict[str, Any], rule: str) -> list[dict[str, Any]]:
     return [job for job in graph["jobs"] if job["rule"] == rule]
 
 
@@ -303,12 +311,12 @@ def _overrides() -> dict[str, list[str]]:
     }
 
 
-def test_overrides_exist():
+def test_overrides_exist() -> None:
     assert _overrides(), "No AT override found: is the rule file parser broken?"
 
 
 @pytest.mark.parametrize("at_rule", sorted(_overrides()))
-def test_override_lives_in_file_of_upstream_module(at_rule):
+def test_override_lives_in_file_of_upstream_module(at_rule: str) -> None:
     at_file = _at_rules()[at_rule].name
     if at_rule in PHASE_FILE_EXCEPTIONS:
         assert at_file == PHASE_FILE_EXCEPTIONS[at_rule]
@@ -323,7 +331,7 @@ def test_override_lives_in_file_of_upstream_module(at_rule):
         )
 
 
-def test_at_rule_files_are_included_after_upstream_counterparts():
+def test_at_rule_files_are_included_after_upstream_counterparts() -> None:
     includes = INCLUDE.findall((ROOT / "Snakefile").read_text())
     for path in sorted({_at_rules()[rule] for rule in _overrides()}):
         at_include = f"{AT_RULE_DIR}/{path.name}"
@@ -338,34 +346,53 @@ def test_at_rule_files_are_included_after_upstream_counterparts():
 # --------------------------------------------------------------------------
 
 
-def test_at_rule_names_end_in_at():
+def test_at_rule_names_end_in_at() -> None:
     wrong = sorted(rule for rule in _at_rules() if not rule.endswith("_at"))
     assert not wrong, f"Rules in {AT_RULE_DIR} without the _at suffix: {wrong}"
 
 
-def test_upstream_rules_are_overridden_by_inheritance():
-    """
-    Every upstream rule that an AT rule ranks below has an ``_at`` override.
-
-    An AT step that writes the final file of an upstream rule (e.g.
-    ``modify_nuts3_shapes_at``) needs the upstream rule redirected to another
-    output by a ``use rule … as …_at`` override (``build_nuts3_shapes_at``).
-    """
+def _ancestors(rule: str) -> set[str]:
+    """Rules that ``rule`` inherits from with ``use rule``, transitively."""
     parents = _parents()
-    inherited = set()
-    for rule in _at_rules():
-        while rule in parents:
-            rule = parents[rule]
-            inherited.add(rule)
+    ancestors = set()
+    while rule in parents:
+        rule = parents[rule]
+        ancestors.add(rule)
+    return ancestors
+
+
+def test_upstream_rules_are_overridden_by_inheritance() -> None:
+    """
+    Every upstream rule that an AT rule ranks below is overridden by inheritance.
+
+    An AT rule that inherits with ``use rule`` ranks only above its own
+    ancestors. An AT step without inheritance that writes the final file of an
+    upstream rule (e.g. ``modify_nuts3_shapes_at``) needs that upstream rule
+    redirected to another output by an ``_at`` override
+    (``build_nuts3_shapes_at``).
+    """
+    redirected = {
+        parent
+        for rule in _at_rules()
+        if rule in _parents()
+        for parent in _ancestors(rule)
+    }
     for rule, upstream in _overrides().items():
+        ancestors = _ancestors(rule)
         for upstream_rule in upstream:
-            assert upstream_rule in inherited, (
-                f"{rule} ranks above {upstream_rule}, but no AT rule overrides "
-                f"{upstream_rule} with use rule ... as ..._at"
-            )
+            if ancestors:
+                assert upstream_rule in ancestors, (
+                    f"{rule} ranks above {upstream_rule}, which it does not inherit "
+                    f"from (it inherits from {sorted(ancestors)})"
+                )
+            else:
+                assert upstream_rule in redirected, (
+                    f"{rule} ranks above {upstream_rule}, but no AT rule overrides "
+                    f"{upstream_rule} with use rule ... as ..._at"
+                )
 
 
-def _producible(graph: dict, high: str, low: str) -> bool:
+def _producible(graph: dict[str, Any], high: str, low: str) -> bool:
     jobs = _jobs_of(graph, high)
     if jobs:
         return any(low in job["upstream_producers"] for job in jobs)
@@ -373,7 +400,7 @@ def _producible(graph: dict, high: str, low: str) -> bool:
     return bool(set(static[high]["outputs"]) & set(static[low]["outputs"]))
 
 
-def test_ruleorder_only_between_rules_with_shared_output():
+def test_ruleorder_only_between_rules_with_shared_output() -> None:
     """A ruleorder ranks an AT rule only above rules that make the same file."""
     for chain in _at_ruleorders():
         for i, high in enumerate(chain[:-1]):
@@ -385,7 +412,9 @@ def test_ruleorder_only_between_rules_with_shared_output():
                 )
 
 
-def test_at_rules_without_ruleorder_have_distinct_outputs(graph):
+def test_at_rules_without_ruleorder_have_distinct_outputs(
+    graph: dict[str, Any],
+) -> None:
     """AT rules outside every ruleorder write files no upstream rule makes."""
     ranked = {rule for chain in _at_ruleorders() for rule in chain}
     for job in graph["jobs"]:
@@ -397,13 +426,13 @@ def test_at_rules_without_ruleorder_have_distinct_outputs(graph):
             )
 
 
-def test_ruleorders_are_registered(graph):
+def test_ruleorders_are_registered(graph: dict[str, Any]) -> None:
     registered = {tuple(chain) for chain in graph["ruleorder"]}
     for chain in _at_ruleorders():
         assert tuple(chain) in registered
 
 
-def test_overrides_keep_upstream_inputs(graph):
+def test_overrides_keep_upstream_inputs(graph: dict[str, Any]) -> None:
     """Inputs of an ``_at`` override contain every upstream input it keeps."""
     for rule in sorted(r for r in _at_rules() if r in _parents()):
         allowed = set(DROPPED_INPUTS.get(rule, {}))
@@ -435,7 +464,12 @@ def test_overrides_keep_upstream_inputs(graph):
     REQUIRED_AT_RULES,
     ids=[rule for rule, _, _ in REQUIRED_AT_RULES],
 )
-def test_required_at_rules_replace_upstream_rules(graph, at_rule, upstream, enabled):
+def test_required_at_rules_replace_upstream_rules(
+    graph: dict[str, Any],
+    at_rule: str,
+    upstream: list[str],
+    enabled: Callable[[dict[str, Any]], bool],
+) -> None:
     if not enabled(graph["config"]):
         pytest.skip(f"feature of {at_rule} is not enabled in this configuration")
     jobs = _jobs_of(graph, at_rule)
@@ -453,7 +487,7 @@ def test_required_at_rules_replace_upstream_rules(graph, at_rule, upstream, enab
             )
 
 
-def test_required_table_covers_every_override():
+def test_required_table_covers_every_override() -> None:
     listed = {rule for rule, _, _ in REQUIRED_AT_RULES}
     # Overrides that build extra outputs and replace no upstream file.
     side_rules = {"base_network_release_at"}
