@@ -19,9 +19,7 @@ the modes until their blocks move into ``mods`` (F-WF-01-REQ-02).
 """
 
 import ast
-import json
 import re
-import sys
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -30,9 +28,9 @@ import pytest
 import yaml
 
 from test.test_rule_interception import _at_ruleorders, _at_rules
-from test.workflow_graph import ROOT, built_workflow, run_graph_module
+from test.workflow_graph import ROOT
+from test.workflow_graph import graph as build_graph
 
-TARGET = "all_at"
 BASE_CONFIGS = ["config/test/config.at10.yaml"]
 AT_CONFIG = ROOT / "config" / "config.at.yaml"
 AT_PYTHON_DIRS = ["mods", "scripts/pypsa-at"]
@@ -485,41 +483,40 @@ def _overlay(values: dict[str, bool]) -> dict[str, Any]:
     return overlay
 
 
-def _build_graph(configfiles: list[str]) -> dict[str, Any]:
-    """Summarise the ``all_at`` graph (runs in the subprocess)."""
-    with built_workflow(configfiles, TARGET) as workflow:
-        at_rules = set(_at_rules())
-        jobs = [
-            {
-                "rule": job.rule.name,
-                "inputs": {
-                    name: [str(f) for f in job.input[slice(*span)]]
-                    for name, span in job.input._names.items()
-                },
-            }
-            for job in workflow.dag.jobs
-            if job.rule.name in {r for r, _ in TOGGLE_INPUTS} | at_rules
-        ]
-        fallbacks = []
-        for chain in _at_ruleorders():
-            for i, high in enumerate(chain):
-                if high not in at_rules or not workflow.is_rule(high):
-                    continue
-                for low in chain[i + 1 :]:
-                    for job in workflow.dag.jobs:
-                        if job.rule.name != low:
-                            continue
-                        fallbacks += [
-                            f"{low} -> {f}"
-                            for f in job.output
-                            if workflow.get_rule(high).is_producer(str(f))
-                        ]
-        return {
-            "at_rules": sorted({j.rule.name for j in workflow.dag.jobs} & at_rules),
-            "jobs": jobs,
-            "fallbacks": fallbacks,
-            "h2_topology_tyndp": workflow.config["sector"]["h2_topology_tyndp"],
+def summarise(workflow: Any) -> dict[str, Any]:
+    """This module's summary of the ``all_at`` graph (runs in the subprocess)."""
+    at_rules = set(_at_rules())
+    jobs = [
+        {
+            "rule": job.rule.name,
+            "inputs": {
+                name: [str(f) for f in job.input[slice(*span)]]
+                for name, span in job.input._names.items()
+            },
         }
+        for job in workflow.dag.jobs
+        if job.rule.name in {r for r, _ in TOGGLE_INPUTS} | at_rules
+    ]
+    fallbacks = []
+    for chain in _at_ruleorders():
+        for i, high in enumerate(chain):
+            if high not in at_rules or not workflow.is_rule(high):
+                continue
+            for low in chain[i + 1 :]:
+                for job in workflow.dag.jobs:
+                    if job.rule.name != low:
+                        continue
+                    fallbacks += [
+                        f"{low} -> {f}"
+                        for f in job.output
+                        if workflow.get_rule(high).is_producer(str(f))
+                    ]
+    return {
+        "at_rules": sorted({j.rule.name for j in workflow.dag.jobs} & at_rules),
+        "jobs": jobs,
+        "fallbacks": fallbacks,
+        "h2_topology_tyndp": workflow.config["sector"]["h2_topology_tyndp"],
+    }
 
 
 MODES = ["all_on", "all_off", "mixed"]
@@ -532,9 +529,7 @@ def graphs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]
     for mode in MODES:
         overlay = folder / f"{mode}.yaml"
         overlay.write_text(yaml.safe_dump(_overlay(_mode_values(mode))))
-        result[mode] = run_graph_module(
-            "test.test_feature_toggles", [*BASE_CONFIGS, str(overlay)]
-        )
+        result[mode] = build_graph(*BASE_CONFIGS, str(overlay))[__name__]
     return result
 
 
@@ -589,7 +584,3 @@ def test_modes_switch_every_toggle() -> None:
     )
     assert all(on.values()) and not any(off.values())
     assert any(mixed.values()) and not all(mixed.values())
-
-
-if __name__ == "__main__":
-    print(json.dumps(_build_graph(sys.argv[1:]), default=str))
