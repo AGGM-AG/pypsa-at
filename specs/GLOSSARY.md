@@ -10,8 +10,7 @@
 | F-XX-nn | Feature ID; `XX` is the epic code. Stable and never reused; a retired feature keeps its row with status `retired` (`FEATURE-MAP.md`). |
 | F-XX-nn-REQ-nn | Requirement ID: the feature it belongs to plus a counter per feature, numbered from REQ-01 without gaps. A pull request that renumbers requirements lists every old and new ID. |
 | Feature status | One word per feature in `FEATURE-MAP.md`: `open` (not implemented), `implemented` (every MUST of the feature's requirements is met), `defective` (implemented in part or with known defects), `retired` (no longer a feature; the row stays) or `candidate` (not decided as a feature). |
-| ★ | The recommended option of an open question. |
-| Q-SPEC-nn | Open-question ID in `OPEN-QUESTIONS.md`. Domain files do not cite open questions. |
+| Q-SPEC-nn | Open-question ID in `OPEN-QUESTIONS.md`, a file that exists only while questions are open. Domain files do not cite open questions. |
 
 ## Terms
 

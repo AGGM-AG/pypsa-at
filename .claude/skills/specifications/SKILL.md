@@ -15,7 +15,7 @@ say.
 | `specs/SPECIFICATION.md` | Purpose, scope and intent per section |
 | `specs/FEATURE-MAP.md` | *Epics*: domain codes and their files. *Features*: one row per feature: intent, status, code it lives in, dependencies |
 | `specs/domains/*.md` | Requirements per domain |
-| `specs/OPEN-QUESTIONS.md` | Questions the PyPSA-AT team members have to decide |
+| `specs/OPEN-QUESTIONS.md` | Questions the PyPSA-AT team members have to decide; exists only while questions are open |
 
 ## Specify a feature or a change
 
@@ -34,7 +34,7 @@ Sync*).
 ## Specify a whole domain
 
 1. **Inputs.** Read the `F-⟨CODE⟩-*` rows of `specs/FEATURE-MAP.md` and the features they link,
-   `specs/OPEN-QUESTIONS.md`, the other files in `specs/domains/` (boundaries), and the code and
+   `specs/OPEN-QUESTIONS.md` if it exists, the other files in `specs/domains/` (boundaries), and the code and
    docs the features cite (`mods/`, `rules/pypsa-at/`, `scripts/pypsa-at/`, `evals/`, `test/`,
    `config/config.at.yaml`, `docs-at/`). Use current primary legal and statistical sources, with
    retrieval date.
@@ -64,6 +64,22 @@ Sync*).
   only, without answers or decisions in parentheses; reasons go to *Rationale and sources*.
 - **Sourced numbers.** Numbers come from published sources with a retrieval date. Results of model
   runs and findings of code reviews do not appear.
+
+## Open questions
+
+Ask the user first. Only a question that stays unanswered goes into `specs/OPEN-QUESTIONS.md`.
+Create the file if it does not exist, with this content and one row per question:
+
+```markdown
+# Open questions
+
+| ID | Kind | Question | Feature(s) | Blocks | Recommendation |
+|---|---|---|---|---|---|
+| Q-SPEC-01 | ⟨intent / data / scope⟩ | ⟨question⟩ | ⟨linked feature IDs⟩ | ⟨linked requirement IDs⟩ | ⟨recommended answer⟩ |
+```
+
+When a question is answered, write the decision into the requirement and delete the row. Delete
+the file with its last row.
 
 ## Check before you hand over
 
