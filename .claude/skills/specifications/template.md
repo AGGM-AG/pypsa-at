@@ -1,13 +1,6 @@
-# Working agreement
+# Domain file template
 
-1. One session per domain: a session writes the requirements of one epic into
-   `domains/<domain>.md`.
-2. Open questions go into `OPEN-QUESTIONS.md`; the PyPSA-AT team members decide them.
-3. A pull request is opened only after the PyPSA-AT team members confirm it.
-
-## Domain file template
-
-Every file in `domains/` follows this structure. `domains/validation-calibration.md` is the
+Every file in `specs/domains/` follows this structure. `specs/domains/validation-calibration.md` is the
 reference example.
 
 ```markdown
@@ -92,7 +85,7 @@ Rules for the template:
   **Benefit / effort.** are required. **Rationale and sources.**, **Depends on.** and
   **External dependencies and stakeholders.** are left out when they have no content.
 - Every acceptance criterion ends with its verification method ([T], [M], [I], [D], [V];
-  see `GLOSSARY.md`).
+  see `specs/GLOSSARY.md`).
 - Obligation words in uppercase (MUST, SHOULD, MAY) appear only in the metadata table.
 - Every requirement, feature or open-question ID outside its own heading is a markdown link.
 - Every external source a requirement relies on has a row in **Main sources**.
@@ -118,5 +111,5 @@ Rules for the template:
 - An acceptance criterion that another requirement's criterion already guarantees is left out.
 - A known limitation that a requirement accepts goes into **Known shortcomings**, not into an
   open question.
-- Terms follow `GLOSSARY.md`; requirements link no documentation paths or documentation build
+- Terms follow `specs/GLOSSARY.md`; requirements link no documentation paths or documentation build
   commands.

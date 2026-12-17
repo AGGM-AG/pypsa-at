@@ -6,9 +6,9 @@ description: Add, change or review requirements in the PyPSA-AT specs (specs/dom
 # Specifications
 
 The specs live in `specs/` of this repository, next to the code they describe. Read
-`specs/WORKING-AGREEMENT.md` and `specs/GLOSSARY.md` first; they define the file template, the
-requirement format, obligations, verification tags and IDs. This skill adds only what they do
-not say.
+`template.md` in this folder (file template, requirement format, benefit and effort scale) and
+`specs/GLOSSARY.md` (terms, verification tags, IDs) first. This skill adds only what they do not
+say.
 
 | File | Content |
 |---|---|
