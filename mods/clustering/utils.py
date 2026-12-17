@@ -171,8 +171,7 @@ def assert_expected_region_count(
     nuts_code: str,
     expected: int,
     lvl: int = 1,
-    ci_prefix: str | None = "test-sector-myopic-at10",
-    run_prefix: str | None = None,
+    ci: bool = False,
 ) -> None:
     """
     Assert that a NUTS code maps to exactly the expected number of regions.
@@ -191,12 +190,9 @@ def assert_expected_region_count(
         Expected number of distinct regions at the given level.
     lvl
         The clustering level to inspect (default ``1``).
-    ci_prefix
-        Run prefix string used for CI tests. When ``run_prefix`` matches this
-        value the assertion is skipped.
-    run_prefix
-        The current run's prefix from ``snakemake.config["run"]["prefix"]``.
-        Pass ``None`` to always enforce the assertion.
+    ci
+        CI special behaviour from ``config["mods"]["ci"]``. When ``True`` the
+        assertion is skipped for the reduced CI test network.
 
     Raises
     ------
@@ -209,8 +205,8 @@ def assert_expected_region_count(
 
     >>> assert_expected_region_count(nuts3, "AT", expected=10, lvl=2)
     """
-    if run_prefix == ci_prefix:
-        return  # skip for CI tests
+    if ci:
+        return  # skip for the reduced CI test network
 
     col = f"level{lvl}"
     mask = nuts3_regions[col].astype(str).str.startswith(nuts_code)

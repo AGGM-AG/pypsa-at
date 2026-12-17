@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
+- `run.prefix` must contain the temporal resolution token of the run (`365H`, `3H`, `1H`, `1460seg`), e.g. `feat-gas-storage-365H`; the default prefix is now `upstream-merge-v2026p11p1-365H`. CI behaviour is switched on with `--config 'mods={ci: true}'` instead of the CI prefix, and each solve writes its effective configuration to `results/{prefix}/{run}/configs/config.{horizon}.yaml`
 - Merged PyPSA-Eur v2026.11.1, now the primary upstream; retained PyPSA-DE features moved to `rules/pypsa-de` and `scripts/pypsa-de`
 - Merged the restructured PyPSA-DE/PyPSA-Eur workflow: one `compose_network` rule replaces `prepare_sector_network`, `add_existing_baseyear`, `add_brownfield` and `modify_prenetwork`; the `clusters`, `opts`, `sector_opts`, `ll` and `planning_horizons` wildcards are gone (only `{horizon}`), and solved networks are `networks/solved_{horizon}.nc`. AT modifications run last in `compose_network`, after the PyPSA-DE modifications. PyPSA-AT does not support perfect foresight
 - `run.shared_resources.policy` is `false`: all resources are built per run

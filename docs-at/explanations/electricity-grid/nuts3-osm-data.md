@@ -101,9 +101,9 @@ from mods.clustering import apply_custom_clustering
 
 nuts3_regions = apply_custom_clustering(
     nuts3_regions,
-    custom_clustering=config["mods"]["modify_nuts3_shapes"],
+    custom_clustering=snakemake.params["custom_clustering"],
     admin_levels=snakemake.params["admin_levels"],
-    run_prefix=config["run"]["prefix"],
+    ci=snakemake.params["ci"],
 )
 ```
 

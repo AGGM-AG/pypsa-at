@@ -377,7 +377,7 @@ def apply_pemmdb_trajectories(n: pypsa.Network, snakemake: Snakemake, costs) -> 
     # AT and its neighbours, while the TYNDP trajectories cover all of Europe.
     # Drop trajectory locations absent from the model so that
     # register_extendable_nuclear does not attach Links to non-existent buses.
-    if snakemake.params.run_prefix == "test-sector-myopic-at10":
+    if snakemake.params.ci:
         model_locations = n.buses.location.unique()
         traj_clustered = traj_clustered[
             traj_clustered.index.get_level_values("location").isin(model_locations)

@@ -17,8 +17,8 @@ import yaml
 from pypsa import NetworkCollection
 
 from evals.fileio import read_networks
-from evals.utils import get_latest_results_folder
 from mods.utils import network_config
+from test.reference_values import CI_RELAXED_CHECKS
 from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
@@ -289,11 +289,15 @@ def require_config(nc, *keys, **condition):
 @pytest.fixture(scope="session")
 def result_path(pytestconfig) -> pathlib.Path:
     """
-    Retrieve the results path from CLI.
+    The result folder given with ``--result-path``.
+
+    AT tests never pick a folder on their own, e.g. the newest one
+    (F-WF-12-REQ-02 criterion 4).
     """
-    default_path = get_latest_results_folder()
     result_path = pytestconfig.getoption("result_path")
-    return pathlib.Path(result_path) if result_path else default_path
+    if not result_path:
+        pytest.fail("AT tests need the result folder: pass --result-path.")
+    return pathlib.Path(result_path)
 
 
 @pytest.fixture(scope="session")
@@ -360,10 +364,26 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(scope="session")
-def is_testrun(nc) -> bool:
-    return any(
-        network_config(n)["run"]["prefix"] == "test-sector-myopic-at10" for n in nc
-    )
+def ci_run(nc) -> bool:
+    """Whether the networks come from a run with the CI switch ``mods.ci`` on."""
+    return any(network_config(n).get("mods", {}).get("ci", False) for n in nc)
+
+
+@pytest.fixture
+def ci_relaxed(request, ci_run) -> bool:
+    """
+    Whether the requesting test runs relaxed for the reduced CI network.
+
+    Only tests in ``CI_RELAXED_CHECKS`` of ``test/reference_values.py`` may
+    request this fixture (F-WF-12-REQ-02, F-VC-03-REQ-02 criterion 4).
+    """
+    name = request.node.originalname
+    if name not in CI_RELAXED_CHECKS:
+        pytest.fail(
+            f"{name} requests ci_relaxed but is not listed in "
+            "CI_RELAXED_CHECKS of test/reference_values.py."
+        )
+    return ci_run
 
 
 @pytest.fixture(scope="session", params=list(CONFIGS))
