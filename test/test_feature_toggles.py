@@ -28,10 +28,9 @@ import pytest
 import yaml
 
 from test.test_rule_interception import _at_ruleorders, _at_rules
-from test.workflow_graph import ROOT
-from test.workflow_graph import graph as build_graph
+from test.workflow_graph import CONFIGS, ROOT
+from test.workflow_graph import graphs as build_graphs
 
-BASE_CONFIGS = ["config/test/config.at10.yaml"]
 AT_CONFIG = ROOT / "config" / "config.at.yaml"
 AT_PYTHON_DIRS = ["mods", "scripts/pypsa-at"]
 # Rule files whose config reads count as AT code reads.
@@ -263,7 +262,6 @@ def _python_files() -> list[Path]:
     return sorted(f for d in AT_PYTHON_DIRS for f in (ROOT / d).rglob("*.py"))
 
 
-@cache
 @cache
 def _at_text() -> str:
     """
@@ -605,15 +603,37 @@ def summarise(workflow: Any) -> dict[str, Any]:
 MODES = ["all_on", "all_off", "mixed"]
 
 
+def test_default_config_enables_every_toggle() -> None:
+    """New features default to ``enable: true``; the all-on mode is the default config."""
+    disabled = []
+    for name, path in _toggles().items():
+        value: Any = _at_config()
+        for key in path:
+            value = value[key]
+        if value is not True:
+            disabled.append(".".join(path))
+    assert not disabled, f"Toggles not true in config/config.at.yaml: {disabled}"
+
+
 @pytest.fixture(scope="session")
 def graphs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    """
+    Graph summary per toggle mode.
+
+    The all-on mode is the default configuration (see
+    ``test_default_config_enables_every_toggle``), whose graph the other graph
+    tests use as well. All graphs of the test run are built in parallel.
+    """
     folder = tmp_path_factory.mktemp("toggle_modes")
-    result = {}
-    for mode in MODES:
+    configsets = {"all_on": tuple(CONFIGS["default"])}
+    for mode in MODES[1:]:
         overlay = folder / f"{mode}.yaml"
         overlay.write_text(yaml.safe_dump(_overlay(_mode_values(mode))))
-        result[mode] = build_graph(*BASE_CONFIGS, str(overlay))[__name__]
-    return result
+        configsets[mode] = (*CONFIGS["default"], str(overlay))
+    # also build the other shared configurations now, in the same batch
+    others = [tuple(files) for files in CONFIGS.values()]
+    built = build_graphs([*configsets.values(), *others])
+    return {mode: summary[__name__] for mode, summary in zip(configsets, built)}
 
 
 @pytest.mark.parametrize("mode", MODES)
