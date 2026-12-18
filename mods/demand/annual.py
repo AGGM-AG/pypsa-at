@@ -48,6 +48,12 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
     -------
     :
         Updates the network in place.
+
+    Raises
+    ------
+    ValueError
+        If a carrier has no Load mapping, a positive target has no Load or a
+        Load without energy in its profile, or a target matches several Loads.
     """
     cfg = snakemake.params.annual_demand_overrides
     year = int(snakemake.wildcards.horizon)
@@ -58,6 +64,13 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
     totals = totals[totals["year"].eq(year)]
     mapping = snakemake.params.carrier_to_load_mapping
 
+    pairs = set(zip(totals["sector"], totals["carrier"]))
+    unmapped = sorted(p for p in pairs if p[1] not in mapping.get(p[0], {}))
+    if unmapped:
+        raise ValueError(
+            f"No demand.carrier_to_load_mapping entry for {unmapped} "
+            "(F-IN-01-REQ-04 criterion 1)."
+        )
     totals["load_carrier"] = [
         mapping[sector][carrier]
         for sector, carrier in zip(totals["sector"], totals["carrier"])
@@ -74,6 +87,7 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
         names = n.loads.index[
             load_regions.eq(row.region) & n.loads.carrier.eq(row.load_carrier)
         ]
+        check_target_loads(names, row)
         value = row.value_TWh * 1e6
         dynamic_names = names.intersection(n.loads_t.p_set.columns)
         annual_dynamic_energy = (
@@ -81,7 +95,45 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
             .mul(n.snapshot_weightings.generators, axis=0)
             .sum()
         )
+        if value > 0 and (annual_dynamic_energy <= 0).any():
+            raise ValueError(
+                f"The profile of Load {list(dynamic_names)} has no energy, so the "
+                f"target of {row.value_TWh:.4f} TWh would set it to zero."
+            )
         factor = np.where(annual_dynamic_energy > 0, value / annual_dynamic_energy, 0)
         n.loads_t.p_set.loc[:, dynamic_names] *= factor
         n.loads.loc[dynamic_names, "p_set"] = 0.0
         n.loads.loc[names.difference(dynamic_names), "p_set"] = value / total_weight
+
+
+def check_target_loads(names: pd.Index, row) -> None:
+    """
+    Stop unless exactly one Load receives a positive target.
+
+    A zero target needs no Load: the statistic reports no use of the carrier
+    in the region. A positive target without Load would be lost, and a target
+    shared by several Loads would be counted more than once
+    (F-IN-01-REQ-04 criterion 3).
+
+    Parameters
+    ----------
+    names
+        Loads of the target's region and carrier.
+    row
+        Target with ``region``, ``load_carrier`` and ``value_TWh``.
+
+    Raises
+    ------
+    ValueError
+        If a positive target has no Load, or any target has several Loads.
+    """
+    if len(names) > 1:
+        raise ValueError(
+            f"Several Loads {list(names)} match the target of {row.region} "
+            f"{row.load_carrier!r}."
+        )
+    if len(names) == 0 and row.value_TWh > 0:
+        raise ValueError(
+            f"No Load {row.load_carrier!r} in {row.region} for the target of "
+            f"{row.value_TWh:.4f} TWh."
+        )

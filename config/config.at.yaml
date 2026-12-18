@@ -179,6 +179,9 @@ industry:
     enable: true
     target_years: [2025] # years to overwrite with the NEA data of the same year
     source_category: Produzierender Bereich # include only industrial production for now
+    # key used where the site key of a sector has no weight in a Bundesland;
+    # null stops the build instead (F-IN-01-REQ-04)
+    key_fallback: population
 
 demand:
   carrier_to_load_mapping:
@@ -189,8 +192,8 @@ demand:
       hydrogen: H2 for industry
       low-temperature heat: low-temperature heat for industry
       naphtha: naphtha for industry
-      coal: coal for industry
-      coke: coal for industry
+      coal: coal for industry # coke arrives as coal equivalent
+      waste: solid biomass for industry
       methanol: industry methanol
       ammonia: NH3
   transport:

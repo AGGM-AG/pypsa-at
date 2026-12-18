@@ -13,9 +13,12 @@ sector datasets (gas network, heat demand, energy balances, transport).
 rule build_industrial_demand_overrides_at:
     input:
         nea_at=f"{NEA_AT['folder']}/nea_at.csv",
+        energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
         industrial_distribution_key=resources("industrial_distribution_key.csv"),
+        code_files=at_code(scripts("pypsa-at/build_nea_industry_demand.py")),
     output:
         industrial_demand_overrides=resources("industrial_demand_overrides.csv"),
+        excluded=resources("industrial_demand_overrides_excluded.csv"),
     log:
         logs("build_industrial_demand_overrides_at.log"),
     benchmark:
@@ -29,6 +32,9 @@ rule build_industrial_demand_overrides_at:
         ),
         source_category=config_provider(
             "industry", "annual_demand_overrides", "source_category"
+        ),
+        key_fallback=config_provider(
+            "industry", "annual_demand_overrides", "key_fallback"
         ),
     message:
         "Building annual industrial demand overrides from NEA data"
@@ -255,9 +261,7 @@ if NEA_AT["source"] == "build":
             nea_at=f"{NEA_AT['folder']}/nea_at.csv",
             excluded=f"{NEA_AT['folder']}/nea_at_excluded.csv",
         log:
-            logs("build_nea_at.log"),
-        benchmark:
-            benchmarks("build_nea_at")
+            logs_shared("build_nea_at.log"),
         resources:
             mem_mb=5000,
         params:
@@ -280,9 +284,7 @@ if ENERGIEBILANZ_AT["source"] == "build":
         output:
             energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
         log:
-            logs("build_energiebilanz_at.log"),
-        benchmark:
-            benchmarks("build_energiebilanz_at")
+            logs_shared("build_energiebilanz_at.log"),
         resources:
             mem_mb=5000,
         params:

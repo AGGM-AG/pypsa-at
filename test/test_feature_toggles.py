@@ -65,6 +65,8 @@ FEATURE_RULES: dict[str, set[str]] = {
     "recalibrate_heat_demand_at": {"apply_at_demand"},
     "retrieve_heat_demand_at": {"apply_at_demand"},
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
+    "build_energiebilanz_at": {"annual_demand_overrides"},
+    "retrieve_energiebilanz_at": {"annual_demand_overrides"},
     "build_industrial_demand_profiles_at": {"demand_profiles"},
     "build_kfz_bestand_at": {"use_nea_demand"},
     "retrieve_kfz_bestand_at": {"use_nea_demand"},
