@@ -10,7 +10,7 @@ from mods.constants import HYDRO_CARRIER_MAPPING
 from mods.utils import network_config, resolve_tyndp_locations
 from scripts._helpers import load_costs, load_data_versions
 from scripts.add_electricity import load_and_aggregate_powerplants
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 AT_ROR_MAX = ("AT", "ror", "Generator-p_nom", "max")
 
@@ -43,14 +43,14 @@ def _is_at_ror_max(df: pd.DataFrame, region: str) -> pd.Series:
     )
 
 
-def _aggregated_powerplants(n: Network, resources: Path) -> pd.DataFrame:
+def _aggregated_powerplants(n: Network, root: Path) -> pd.DataFrame:
     """The power plants of the run, aggregated as the AT hydro update reads them."""
     config = network_config(n)
     cost_year = config["costs"].get("year") or config["planning_horizons"][-1]
     clustering = config["clustering"]
     return load_and_aggregate_powerplants(
-        resources / "powerplants.csv",
-        load_costs(resources / f"costs_{cost_year}_processed.csv"),
+        run_resource_path(n, root, "powerplants.csv"),
+        load_costs(run_resource_path(n, root, f"costs_{cost_year}_processed.csv")),
         clustering["consider_efficiency_classes"],
         clustering["aggregation_strategies"],
         clustering["exclude_carriers"],
@@ -89,9 +89,10 @@ def test_build_trajectories_capacity(nc: NetworkCollection, project_root: Path) 
             network_config(n)["mods"]["modify_nuts3_shapes"]["clustering"],
         )
         PYPSA_TO_TYNDP_LOCATIONS = _reverse_dict(location_mapping)
-        resources = run_resources_path(n, project_root)
-        trajectories = pd.read_csv(resources / "trajectories.csv")
-        powerplants = _aggregated_powerplants(n, resources)
+        trajectories = pd.read_csv(
+            run_resource_path(n, project_root, "trajectories.csv")
+        )
+        powerplants = _aggregated_powerplants(n, project_root)
         trajectories = trajectories[trajectories["year"] == int(year)]
         input_path = _tyndp_folder(n, project_root) / "Hydro Inflows" / year
         for (region,), actual in trajectories.groupby(["region"]):

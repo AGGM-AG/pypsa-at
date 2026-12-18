@@ -11,7 +11,7 @@ import xarray as xr
 from pypsa import Network
 
 from mods.utils import inflow_turbine_weights, network_config
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 _NON_RETIRING_HYDRO_CARRIERS = [
     "ror",
@@ -112,7 +112,7 @@ def test_inflows_match_pemmdb_totals(nc, project_root):
 
     for year, n in nc.networks.items():
         inflow = xr.open_dataarray(
-            run_resources_path(n, project_root) / "inflow_per_region.nc"
+            run_resource_path(n, project_root, "inflow_per_region.nc")
         )
         weightings = n.snapshot_weightings.stores
         tol = 0.01 * n.snapshot_weightings.max().iloc[0]

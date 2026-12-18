@@ -6,6 +6,7 @@
 
 import logging
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
@@ -267,34 +268,93 @@ def attach_resources_to_network_meta(n: Network, snakemake: Snakemake) -> None:
     ValueError
         If a table has no reader.
     """
-    energy_year = snakemake.params["energy_totals_year"]
-    readers = {
-        "energy_totals": lambda path: (
-            pd.read_csv(path, index_col=[0, 1])
-            .xs(energy_year, level="year")
-            .to_dict(orient="tight")
-        ),
-    }
     for name, file in snakemake.params.report_tables.items():
-        if name not in readers:
+        if name not in REPORT_TABLE_READERS:
             raise ValueError(f"No reader for the report table '{name}' ({file}).")
-        attach_resource_to_network_meta(n, {name: readers[name](Path(file))})
+        table = REPORT_TABLE_READERS[name](Path(file), snakemake)
+        attach_resource_to_network_meta(n, {name: table})
     n.name = f"PyPSA-AT Network {snakemake.wildcards.horizon}"
 
 
+def _read_energy_totals(path: Path, snakemake: Snakemake) -> dict:
+    """
+    Read the energy totals of the energy-totals year as a tight dictionary.
+
+    Parameters
+    ----------
+    path
+        The ``energy_totals.csv`` resource.
+    snakemake
+        The Snakemake object of the solve; ``params.energy_totals_year``
+        selects the year.
+
+    Returns
+    -------
+    :
+        The table in ``orient="tight"`` form, as ``evals`` reads it.
+    """
+    return (
+        pd.read_csv(path, index_col=[0, 1])
+        .xs(snakemake.params["energy_totals_year"], level="year")
+        .to_dict(orient="tight")
+    )
+
+
+# readers of the tables in REPORT_TABLES of rules/pypsa-at/solve.smk
+REPORT_TABLE_READERS: dict[str, Callable[[Path, Snakemake], dict]] = {
+    "energy_totals": _read_energy_totals,
+}
+
+
 def _git(*args: str, cwd: Path) -> str:
-    """Run a git command in ``cwd`` and return its stripped output."""
+    """
+    Run a git command and return its stripped standard output.
+
+    Parameters
+    ----------
+    *args
+        Arguments of the git command, e.g. ``"rev-parse", "HEAD"``.
+    cwd
+        The directory git runs in.
+
+    Returns
+    -------
+    :
+        The output of the command.
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        If git exits with an error.
+    """
     return subprocess.run(
         ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
 def _strip_credentials(url: str) -> str:
-    """Remove user name and password from an http(s) remote URL."""
+    """
+    Remove user information, query and fragment from a remote URL.
+
+    A URL with a scheme (``https://``, ``ssh://``, ...) keeps only scheme,
+    host and path, so no token or password reaches ``n.meta`` or the logs.
+    The scp-like form ``user@host:path`` has no field for a secret and stays.
+
+    Parameters
+    ----------
+    url
+        The remote URL as git reports it.
+
+    Returns
+    -------
+    :
+        The URL without credentials.
+    """
     parts = urlsplit(url)
-    if parts.scheme in ("http", "https") and "@" in parts.netloc:
-        return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]))
-    return url
+    if not parts.scheme:
+        return url
+    host = parts.netloc.rsplit("@", 1)[-1]
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
 def code_provenance(repo: Path = REPO_ROOT) -> dict[str, Any]:
@@ -302,7 +362,7 @@ def code_provenance(repo: Path = REPO_ROOT) -> dict[str, Any]:
     Return the commit, repository URL and dirty flag of a pypsa-at checkout.
 
     The repository URL is the ``origin`` remote, so a fork reports its own
-    URL; credentials in an http(s) URL are removed. The tree is dirty when a
+    URL; credentials are removed. The tree is dirty when a
     tracked file has uncommitted changes; untracked files do not count.
 
     Parameters
@@ -320,10 +380,19 @@ def code_provenance(repo: Path = REPO_ROOT) -> dict[str, Any]:
     subprocess.CalledProcessError
         If ``repo`` is no git working tree or has no ``origin`` remote.
     """
+    # one status call gives commit and dirty flag of the same checkout state
+    status = _git(
+        "status", "--porcelain=v2", "--branch", "--untracked-files=no", cwd=repo
+    ).splitlines()
+    commit = next(
+        line.removeprefix("# branch.oid ")
+        for line in status
+        if line.startswith("# branch.oid ")
+    )
     return {
-        "commit": _git("rev-parse", "HEAD", cwd=repo),
+        "commit": commit,
         "repository": _strip_credentials(_git("remote", "get-url", "origin", cwd=repo)),
-        "dirty": _git("status", "--porcelain", "--untracked-files=no", cwd=repo) != "",
+        "dirty": any(not line.startswith("#") for line in status),
     }
 
 

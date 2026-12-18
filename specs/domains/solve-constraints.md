@@ -636,7 +636,7 @@ reporting line.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-SC-08](../FEATURE-MAP.md#f-sc-08); [F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files); [F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version); [F-PF-01-REQ-02](performance.md#f-pf-01-req-02--the-record-identifies-the-run-and-its-configuration); [F-MC-01](../FEATURE-MAP.md#f-mc-01); `rules/pypsa-at/solve.smk` (`RESOURCE_META`); `mods/utils.py:attach_resources_to_network_meta` |
+| AT / EU | MUST | [T] | [F-SC-08](../FEATURE-MAP.md#f-sc-08); [F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files); [F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version); [F-PF-01-REQ-02](performance.md#f-pf-01-req-02--the-record-identifies-the-run-and-its-configuration); [F-MC-01](../FEATURE-MAP.md#f-mc-01); `rules/pypsa-at/solve.smk` (`REPORT_TABLES`); `mods/utils.py:attach_resources_to_network_meta` |
 
 **User story.** As an AGGM modeller, I want every solved network to name the code it was
 produced with and to carry the AT input tables its reports read, so that the statistics store and

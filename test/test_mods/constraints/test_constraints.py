@@ -22,7 +22,7 @@ from mods.constraints.production import (
 )
 from mods.utils import get_relevant_links_and_lines, network_config
 from scripts.prepare_sector_network import determine_emission_sectors
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 
 def test_production_targets(nc):
@@ -834,9 +834,8 @@ def test_tyndp_ntc_flow_limits_satisfied(nc, pytestconfig):
     require_config(nc, "mods", "tyndp_cross_border_flow_limits", enable=False)
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
 
-    ntc_path = (
-        run_resources_path(nc[nc.index[0]], pytestconfig.rootpath)
-        / "tyndp_transmission_trajectories.csv"
+    ntc_path = run_resource_path(
+        nc[nc.index[0]], pytestconfig.rootpath, "tyndp_transmission_trajectories.csv"
     )
     ntc_df = pd.read_csv(ntc_path)
 

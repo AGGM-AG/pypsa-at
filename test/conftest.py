@@ -4,6 +4,7 @@
 
 import pathlib
 import zipfile
+from collections.abc import Callable
 from functools import reduce
 from urllib.request import urlretrieve
 
@@ -19,6 +20,7 @@ from pypsa import NetworkCollection
 from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
 from mods.utils import network_config
+from scripts._helpers import get_rdir, get_run_path
 from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
@@ -196,12 +198,13 @@ def _get_config(config, keys, default=_ABSENT):
     return value
 
 
-def run_resources_path(n, root: pathlib.Path) -> pathlib.Path:
+def run_resource_path(n, root: pathlib.Path, filename: str) -> pathlib.Path:
     """
-    Return the per-run resources folder of a solved network.
+    Return the path of a resource file of the run that produced a network.
 
-    With ``run.shared_resources.policy: false`` every resource lives in
-    ``resources/{prefix}/{run}/``, not in the shared ``resources/`` root.
+    Resolves the path as the workflow's ``resources()`` provider does, with
+    the run's ``shared_resources`` policy and the ``{run}`` wildcard of the
+    scenario.
 
     Parameters
     ----------
@@ -209,14 +212,21 @@ def run_resources_path(n, root: pathlib.Path) -> pathlib.Path:
         A solved network whose ``n.meta`` holds the run config.
     root
         The project root directory.
+    filename
+        The file name inside the resources folder.
 
     Returns
     -------
     :
-        The resources folder of the run that produced ``n``.
+        The path of the resource file.
     """
-    run = network_config(n)["run"]
-    return root / "resources" / run["prefix"] / run["name"][0]
+    config = network_config(n)
+    run = config["run"]
+    rdir = get_rdir(run).format(run=config["wildcards"].get("run"))
+    shared = run["shared_resources"]
+    return root / get_run_path(
+        filename, "resources/", rdir, shared["policy"], shared["exclude"]
+    )
 
 
 def require_config(nc, *keys, **condition):
@@ -302,7 +312,9 @@ def project_root(pytestconfig) -> pathlib.Path:
 
 
 @pytest.fixture(scope="session")
-def run_resource(project_root: pathlib.Path):
+def run_resource(
+    project_root: pathlib.Path,
+) -> Callable[..., pd.DataFrame]:
     """
     Read a CSV table from the resources folder of the run that produced a network.
 
@@ -311,7 +323,7 @@ def run_resource(project_root: pathlib.Path):
     """
 
     def read(n: pypsa.Network, filename: str, **kwargs) -> pd.DataFrame:
-        return pd.read_csv(run_resources_path(n, project_root) / filename, **kwargs)
+        return pd.read_csv(run_resource_path(n, project_root, filename), **kwargs)
 
     return read
 

@@ -19,8 +19,10 @@ import pandas as pd
 import pypsa
 import pytest
 
+from evals.utils import get_energy_totals_domestic_share
 from mods.utils import (
     REPO_ROOT,
+    REPORT_TABLE_READERS,
     attach_provenance_to_network_meta,
     attach_resources_to_network_meta,
     code_provenance,
@@ -106,6 +108,14 @@ def test_untracked_file_does_not_set_dirty(repo):
             "https://github.com/fork/pypsa-at.git",
         ),
         (
+            "ssh://user:secret@example.org/fork/pypsa-at.git",
+            "ssh://example.org/fork/pypsa-at.git",
+        ),
+        (
+            "https://example.org/fork/pypsa-at.git?private_token=secret",
+            "https://example.org/fork/pypsa-at.git",
+        ),
+        (
             "git@github.com:fork/pypsa-at.git",
             "git@github.com:fork/pypsa-at.git",
         ),
@@ -158,6 +168,20 @@ def test_report_tables_are_the_tables_reports_read():
     assert _report_table_names() == _tables_reports_read()
 
 
+def test_every_report_table_has_a_reader():
+    assert set(REPORT_TABLE_READERS) == _report_table_names()
+
+
+def test_report_code_reads_no_resources_folder():
+    """Reports read input tables from the network, never from ``resources/``."""
+    readers = [
+        str(file.relative_to(REPO_ROOT))
+        for file in REPORT_CODE.rglob("*.py")
+        if re.search(r"""["']resources/|/ *["']resources["']""", file.read_text())
+    ]
+    assert not readers
+
+
 def test_report_table_is_read_from_an_archived_network(tmp_path):
     """An evaluation reads ``energy_totals`` from the network after its source is gone."""
     source = tmp_path / "resources" / "energy_totals.csv"
@@ -167,6 +191,7 @@ def test_report_table_is_read_from_an_archived_network(tmp_path):
             "country": ["AT", "AT", "DE"],
             "year": [2019, 2020, 2019],
             "total domestic aviation": [1.0, 2.0, 3.0],
+            "total international aviation": [3.0, 2.0, 1.0],
         }
     ).to_csv(source, index=False)
     n = pypsa.Network()
@@ -178,8 +203,9 @@ def test_report_table_is_read_from_an_archived_network(tmp_path):
     table = pd.DataFrame.from_dict(
         pypsa.Network(archive).meta["resources"]["energy_totals"], orient="tight"
     )
-    assert table.loc["AT", "total domestic aviation"] == 1.0
-    assert table.loc["DE", "total domestic aviation"] == 3.0
+    # the evaluation step of view_balance_co2 (evals/views/balances.py)
+    share = get_energy_totals_domestic_share(table, kind="aviation")
+    assert share.to_dict() == {"AT": 0.25, "DE": 0.75}
 
 
 def test_table_without_reader_fails(tmp_path):
