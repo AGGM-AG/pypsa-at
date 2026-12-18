@@ -415,7 +415,7 @@ def add_ror_vintages(
     vintages["p_nom"] = 0.0
     vintages["p_nom_min"] = 0.0
     vintages["p_nom_opt"] = 0.0
-    vintages["p_nom_max"] = headroom
+    vintages["p_nom_max"] = headroom.to_numpy()
     vintages["p_nom_extendable"] = True
     vintages["lifetime"] = ROR_VINTAGE_LIFETIME
     vintages["build_year"] = year
