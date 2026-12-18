@@ -13,8 +13,8 @@ def test_constraint_generic_trajectories(
     """
     Tests that all trajectory constraints that are defined in the resources folder trajectories_{cluster}.csv are
     """
-    trajectories = require_config(nc, "mods", "trajectories", apply_trajectories=False)
-    if not trajectories["apply_trajectories"]:
+    trajectories = require_config(nc, "mods", "trajectories", enable=False)
+    if not trajectories["enable"]:
         pytest.skip("No trajectories applied.")
     tol = trajectories["tol"]
 

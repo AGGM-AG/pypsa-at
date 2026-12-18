@@ -365,10 +365,11 @@ if __name__ == "__main__":
         inflow, ppl, region_to_country_mapping
     )
 
-    hydro_inflow_targets = pd.read_csv(snakemake.input.hydro_inflow_targets)
-    distributed_inflow_df = apply_hydro_inflow_targets(
-        distributed_inflow_df, hydro_inflow_targets
-    )
+    if snakemake.params.update_hydro_capacities_AT:
+        hydro_inflow_targets = pd.read_csv(snakemake.input.hydro_inflow_targets)
+        distributed_inflow_df = apply_hydro_inflow_targets(
+            distributed_inflow_df, hydro_inflow_targets
+        )
 
     # Write the primary output (distributed inflow totals)
     distributed_inflow_df.to_csv(snakemake.output.totals, index=False)

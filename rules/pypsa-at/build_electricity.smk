@@ -390,7 +390,7 @@ rule modify_nuts3_shapes_at:
     params:
         clustering=config_provider("clustering", "mode"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         run_prefix=config_provider("run", "prefix"),
     script:
         scripts("pypsa-at/modify_nuts3_shapes_at.py")
@@ -418,9 +418,15 @@ rule overwrite_powerplants_at:
         catchment_corrections="data/pypsa-at/hydro_catchment_corrections_AT.csv",
         diversion_overrides="data/pypsa-at/hydro_diversion_overrides_AT.csv",
         regions_onshore=resources("onshore_regions.geojson"),
-        anlagenregister_nuts3=f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
+        anlagenregister_nuts3=branch(
+            config_provider("mods", "update_gas_capacities_AT", "enable"),
+            f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
+        ),
         gas_overrides="data/pypsa-at/gas_powerplant_overrides_AT.csv",
-        gas_targets=resources("gas_calibration_targets_AT.csv"),
+        gas_targets=branch(
+            config_provider("mods", "update_gas_capacities_AT", "enable"),
+            resources("gas_calibration_targets_AT.csv"),
+        ),
         code_files=at_code(scripts("pypsa-at/overwrite_powerplants.py")),
     output:
         powerplants=resources("powerplants.csv"),
@@ -434,7 +440,7 @@ rule overwrite_powerplants_at:
         mem_mb=4000,
     params:
         add_biogas_to_power_plants_AT=config_provider(
-            "mods", "existing_capacities", "add_biogas_to_power_plants_AT"
+            "mods", "add_biogas_to_power_plants_AT", "enable"
         ),
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
@@ -446,7 +452,7 @@ rule overwrite_powerplants_at:
             "mods", "update_gas_capacities_AT", "enable"
         ),
         threshold_capacity=config_provider("existing_capacities", "threshold_capacity"),
-        clustering=config_provider("mods", "modify_nuts3_shapes"),
+        clustering=custom_clustering_at,
     message:
         "Overriding power plant attributes."
     script:
@@ -500,7 +506,7 @@ rule build_electricity_base_load_at:
         distribution_key=config_provider(
             "mods", "electricity_base_load", "distribution_key"
         ),
-        clustering=config_provider("mods", "modify_nuts3_shapes"),
+        clustering=custom_clustering_at,
     message:
         "Building the Austrian base electricity load table from NEA and regional keys"
     script:
@@ -558,7 +564,10 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
         input:
             powerplants=resources("powerplants.csv"),
             hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
-            hydro_inflow_targets=resources("hydro_inflow_targets.csv"),
+            hydro_inflow_targets=branch(
+                config_provider("mods", "update_hydro_capacities_AT", "enable"),
+                resources("hydro_inflow_targets.csv"),
+            ),
             costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
             code_files=at_code(scripts("pypsa-at/build_inflow_totals_per_region_at.py")),
         output:
@@ -581,7 +590,10 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
             snapshots=config_provider("snapshots"),
             drop_leap_day=config_provider("enable", "drop_leap_day"),
             admin_levels=config_provider("clustering", "administrative"),
-            custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+            custom_clustering=custom_clustering_at,
+            update_hydro_capacities_AT=config_provider(
+                "mods", "update_hydro_capacities_AT", "enable"
+            ),
         message:
             "Building hydropower inflow totals per region"
         script:
@@ -626,9 +638,6 @@ rule build_hydro_inflow_targets_at:
     resources:
         mem_mb=4000,
     params:
-        update_hydro_capacities_AT=config_provider(
-            "mods", "update_hydro_capacities_AT", "enable"
-        ),
         snapshots=config_provider("snapshots"),
         drop_leap_day=config_provider("enable", "drop_leap_day"),
     message:
@@ -653,9 +662,6 @@ rule build_klien_hydro_trajectory_at:
         mem_mb=2000,
     params:
         planning_horizons=config_provider("planning_horizons"),
-        update_hydro_capacities_AT=config_provider(
-            "mods", "update_hydro_capacities_AT", "enable"
-        ),
         klien_ambition=config_provider("mods", "klien_potential_limits", "ambition"),
         klien_climate_scenario=config_provider(
             "mods", "klien_potential_limits", "climate_scenario"
@@ -670,7 +676,10 @@ rule build_capacity_trajectories_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
         powerplants=resources("powerplants.csv"),
-        klien_ror_trajectory=resources("klien_ror_trajectory.csv"),
+        klien_ror_trajectory=branch(
+            config_provider("mods", "update_hydro_capacities_AT", "enable"),
+            resources("klien_ror_trajectory.csv"),
+        ),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
         code_files=at_code(scripts("pypsa-at/build_capacity_trajectories_at.py"))
         + ["scripts/_helpers.py"],
@@ -691,7 +700,7 @@ rule build_capacity_trajectories_at:
         aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
         ),

@@ -430,8 +430,8 @@ def add_ror_vintages(
     n.add("Generator", vintages.index, **vintages)
 
     ror_yield = pd.Series(1.0, index=vintages.index)
-    corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
-    if not corridor.empty:
+    if snakemake.params.update_hydro_capacities_AT["enable"]:
+        corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
         factors = corridor[corridor["year"].astype(int) == year].set_index("region")[
             "yield_factor"
         ]

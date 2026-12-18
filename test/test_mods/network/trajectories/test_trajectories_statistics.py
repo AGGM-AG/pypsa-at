@@ -37,7 +37,7 @@ def test_klien_potentials(nc, project_root, is_testrun):
     handle this case, mirroring the TYNDP test pattern.
     Only AT regions are compared. Skips when no KLIEN technologies are configured.
     """
-    klien_cfg = require_config(nc, "mods", "klien_potential_limits")
+    klien_cfg = require_config(nc, "mods", "klien_potential_limits", enable=False)
     technologies = klien_cfg["technologies"]
     if not technologies:
         pytest.skip("klien_potential_limits.technologies is empty — nothing to verify.")
@@ -140,7 +140,7 @@ def test_tyndp_trajectory_ceilings(nc, project_root, is_testrun):
     # rename to pypsa-at location names, resolved for the run's clustering
     location_mapping = resolve_tyndp_locations(
         network_config(nc["2030"])["clustering"]["administrative"],
-        network_config(nc["2030"])["mods"]["modify_nuts3_shapes"],
+        network_config(nc["2030"])["mods"]["modify_nuts3_shapes"]["clustering"],
     )
     expect = expect.rename(index=location_mapping, level="location")
 

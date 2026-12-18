@@ -71,13 +71,14 @@ def test_gas_storage_update(nc, project_root, is_testrun):
     nc
         The solved networks.
     """
+    require_config(nc, "mods", "override_gas_storage_capacities", enable=False)
     file_name = "gas_input_locations_s_AT35DE16_updated.csv"
     file_path = project_root / "data" / "pypsa-at" / file_name
     expected = pd.read_csv(file_path, index_col=0)["storage update (GWh)"]
     expected = expected.dropna().mul(1e3)
     expected = expected[expected > 0]
     # aggregate update values depending on custom clustering
-    clustering = require_config(nc, "mods", "modify_nuts3_shapes")
+    clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
     expected = combine_regions_by_clustering(expected, clustering)
 
     gas_storage_capacity = nc.statistics.optimal_capacity(
@@ -896,8 +897,10 @@ class TestRestoreAsymmetricPipelineCapacities:
         return SimpleNamespace(
             params=SimpleNamespace(
                 mods={
-                    "modify_brownfield_gas_network_AT": enabled,
-                    "threshold_year_for_gas_grid_expansion": threshold_year,
+                    "modify_brownfield_gas_network_AT": {
+                        "enable": enabled,
+                        "threshold_year": threshold_year,
+                    },
                 },
                 sector={"H2_retrofit": h2_retrofit},
                 technology_occurrence={
@@ -1227,8 +1230,10 @@ class TestMakeGasPipelinesUnextendable:
         return SimpleNamespace(
             params=SimpleNamespace(
                 mods={
-                    "modify_brownfield_gas_network_AT": enabled,
-                    "threshold_year_for_gas_grid_expansion": threshold_year,
+                    "modify_brownfield_gas_network_AT": {
+                        "enable": enabled,
+                        "threshold_year": threshold_year,
+                    },
                 },
                 sector={"H2_retrofit": h2_retrofit},
                 technology_occurrence={
@@ -1834,9 +1839,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         return built
 
     def test_one_way_reverse_legs_carry_no_capacity(
-        self, brownfield_network, one_way_corridors
+        self, nc, brownfield_network, one_way_corridors
     ):
         """One-way reverse legs have zero capacity."""
+        require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
 
         missing = set(reverse_legs) - set(brownfield_network.links.index)
@@ -1847,9 +1853,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         assert not np.signbit(built.to_numpy()).any(), "Reverse legs hold -0.0"
 
     def test_one_way_corridors_carry_no_reverse_flow(
-        self, brownfield_network, one_way_corridors
+        self, nc, brownfield_network, one_way_corridors
     ):
         """One-way corridors carry no reverse flow."""
+        require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
         flow = brownfield_network.links_t.p0[reverse_legs]
 
@@ -1862,8 +1869,8 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
     @pytest.fixture(scope="class")
     def expansion_network(self, nc) -> pypsa.Network:
         """First solved horizon after the threshold year."""
-        mods = require_config(nc, "mods")
-        threshold = int(mods["threshold_year_for_gas_grid_expansion"])
+        gas_network = require_config(nc, "mods", "modify_brownfield_gas_network_AT")
+        threshold = int(gas_network["threshold_year"])
         horizons = sorted(y for y in nc.networks.index if int(y) > threshold)
         if not horizons:
             pytest.skip(f"No planning horizon past the threshold year {threshold}.")
@@ -1925,8 +1932,10 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
     @pytest.fixture(scope="class")
     def horizons(self, nc) -> dict[str, list[str]]:
         """Solved horizons before the retrofit start, in the retrofit window and with carry-over."""
-        mods = require_config(nc, "mods", modify_brownfield_gas_network_AT=False)
-        threshold = int(mods["threshold_year_for_gas_grid_expansion"])
+        gas_network = require_config(
+            nc, "mods", "modify_brownfield_gas_network_AT", enable=False
+        )
+        threshold = int(gas_network["threshold_year"])
         starts = {
             year: retrofit_start_year(network_config(n))
             for year, n in nc.networks.items()

@@ -48,11 +48,12 @@ def test_build_trajectories_capacity(nc: NetworkCollection) -> None:
     The AT ``ror`` upper bound is excluded when it comes from the KLIEN corridor; that
     row is covered by ``test_build_trajectories_klien_ror_at``.
     """
+    require_config(nc, "mods", "trajectories", enable=False)
     for year, n in nc.networks.items():
         # resolve the location mapping for the run's clustering configuration
         location_mapping = resolve_tyndp_locations(
             network_config(n)["clustering"]["administrative"],
-            network_config(n)["mods"]["modify_nuts3_shapes"],
+            network_config(n)["mods"]["modify_nuts3_shapes"]["clustering"],
         )
         PYPSA_TO_TYNDP_LOCATIONS = _reverse_dict(location_mapping)
         trajectories = pd.DataFrame.from_dict(n.meta["resources"]["trajectories"])

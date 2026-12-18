@@ -9,7 +9,7 @@
 | [F-WF-01-REQ-03](#f-wf-01-req-03--long-lived-scenarios-in-one-file-selected-by-name) | Long-lived scenarios live in `scenarios.manual.yaml` as deltas and are selected by `run.name`. |
 | [F-WF-01-REQ-04](#f-wf-01-req-04--two-wildcards-and-no-new-ones) | `{run}` and `{horizon}` are the only wildcards; no new wildcard is added. |
 | [F-WF-02-REQ-01](#f-wf-02-req-01--one-enable-toggle-per-feature) | Every `mods` feature block has `enable` as its first key; toggles are per feature, not per rule; scalar parameters sit inside their feature block. |
-| [F-WF-02-REQ-02](#f-wf-02-req-02--a-toggle-switches-the-graph-and-the-code-together) | A toggle selects inputs with `branch()` and the code reads the same key; with any one toggle off, every `_at` rule still runs. |
+| [F-WF-02-REQ-02](#f-wf-02-req-02--a-toggle-switches-the-graph-and-the-code-together) | A toggle selects inputs with `branch()` and the code reads the same key; with toggles off, every `_at` rule of the enabled features still runs. |
 | [F-WF-03-REQ-01](#f-wf-03-req-01--at-rule-files-mirror-upstream-modules-they-override) | AT overrides live in same-named AT rule files; AT-only rule files need no upstream counterpart. |
 | [F-WF-03-REQ-02](#f-wf-03-req-02--overrides-by-rule-inheritance-and-the-_at-suffix) | Upstream rules change only through `use rule … as …_at with:` plus `ruleorder`; every AT rule name ends in `_at`. |
 | [F-WF-03-REQ-03](#f-wf-03-req-03--required-at-overrides-appear-in-the-graph-of-all_at) | An automated test proves that default-enabled features use required `_at` overrides in `all_at`. |
@@ -450,9 +450,10 @@ that counterfactual runs isolate one feature at a time.
 **Description.** Every feature block under `mods` has `enable` as its first key. Toggles exist
 per feature, not per rule: a rule without its own toggle belongs to a feature or to the AT
 baseline (mandatory data preparation and overrides). Scalar parameters move into the block of
-their feature, which has `enable` first. The aliases (`apply_trajectories`, `use_nea_demand`,
-`apply_at_demand`, plain booleans) are retired in the same PR as the schema. A block without a
-reader is removed.
+their feature, which has `enable` first. Inside `mods`, `enable` replaces every alias such as
+`apply_trajectories` and every plain boolean that switches a feature. The aliases of the blocks
+outside `mods` (`use_nea_demand`, `apply_at_demand`) are retired when their blocks move into
+`mods` ([F-WF-01-REQ-02](#f-wf-01-req-02--at-settings-live-under-mods-data-is-the-only-exception)). A block without a reader is removed.
 
 **Acceptance criteria.**
 1. Every block under `mods` is a mapping whose first key is `enable` with a boolean value. [T]
@@ -471,8 +472,8 @@ wrong. Medium: blocks and readers change together.
 |---|---|---|---|
 | AT | MUST | [T] [D] | [F-WF-02](../FEATURE-MAP.md#f-wf-02), [F-WF-03](../FEATURE-MAP.md#f-wf-03), [F-SC-01](../FEATURE-MAP.md#f-sc-01) |
 
-**User story.** As an AGGM modeller, I want a run with any one feature switched off to run the
-same AT rules and to differ only in that feature, so that the comparison with the baseline is
+**User story.** As an AGGM modeller, I want a run with features switched off to run the
+same AT rules and to differ only in those features, so that the comparison with the baseline is
 valid.
 
 **Description.** The workflow graph may depend on configuration (conditional inputs,
@@ -486,13 +487,19 @@ Switching a toggle off must never make Snakemake fall back to an upstream rule, 
    `enable` key. [T]
 2. The code that consumes a toggle-dependent input reads the same `enable` key as the rule
    that selects it. [T]
-3. For each `enable` key set to `false` alone, a dry run of `all_at` plans the same `_at`
-   rules as the baseline, minus only the rules of that feature, and no upstream rule that an
-   `_at` rule overrides. [T]
-4. For each `enable` key set to `false` alone, the run builds and solves at 365H. [D]
+3. In each of three toggle modes (every `enable` key `true`, every `enable` key `false`, and a
+   mixed set of both), a dry run of `all_at` plans the `_at` rules of the all-`true` mode
+   minus only the rules of the disabled features, and no upstream rule that an `_at` rule
+   overrides. [T]
+4. In each of the three toggle modes, the myopic run builds and solves at 365H for every
+   planning horizon, and the solved networks show the changes of the enabled features only.
+   [D]
 
 **Rationale and sources.** The DAG may depend on configuration. Snakemake documentation,
 *Rules* (`ruleorder` uses a lower rule when the higher one cannot be applied; `branch()`).
+Three modes put every toggle into both states and prove the toggle mechanism; one run per
+toggle adds no evidence on it. Some features act only from 2030, so the runs cover every
+planning horizon.
 
 **Depends on.** [F-WF-02-REQ-01](#f-wf-02-req-01--one-enable-toggle-per-feature), [F-WF-03-REQ-03](#f-wf-03-req-03--required-at-overrides-appear-in-the-graph-of-all_at).
 

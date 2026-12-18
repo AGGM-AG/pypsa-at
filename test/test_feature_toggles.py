@@ -1,0 +1,689 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+"""
+Feature toggles switch the graph and the code together (F-WF-02).
+
+- F-WF-02-REQ-01: every block under ``mods`` is a mapping with ``enable`` first,
+  every ``enable`` key and every other key under ``mods`` is read by AT code.
+- F-WF-02-REQ-02: toggle-dependent inputs are selected with ``branch()`` and
+  their consumers read the same key. Three toggle modes (every toggle on, every
+  toggle off, a mixed set) build the ``all_at`` graph of the CI configuration:
+  the AT rules of a mode are the rules of the all-on mode minus only the rules
+  of the disabled features, and no lower rule of an AT ``ruleorder`` produces a
+  file of its ``_at`` rule.
+
+The toggles outside ``mods`` (``industry.*.enable``, ``demand.*``) take part in
+the modes until their blocks move into ``mods`` (F-WF-01-REQ-02).
+"""
+
+import ast
+import re
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from test.test_rule_interception import _at_ruleorders, _at_rules
+from test.workflow_graph import CONFIGS, ROOT
+from test.workflow_graph import graphs as build_graphs
+
+AT_CONFIG = ROOT / "config" / "config.at.yaml"
+AT_PYTHON_DIRS = ["mods", "scripts/pypsa-at"]
+# Rule files whose config reads count as AT code reads.
+AT_RULE_FILES = [
+    ROOT / "Snakefile",
+    *sorted((ROOT / "rules" / "pypsa-at").glob("*.smk")),
+    *sorted((ROOT / "rules" / "open-tyndp").glob("*.smk")),
+]
+
+# Toggles outside ``mods``; they move into ``mods`` with F-WF-01-REQ-02.
+OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
+    "demand_profiles": ("industry", "demand_profiles", "enable"),
+    "annual_demand_overrides": ("industry", "annual_demand_overrides", "enable"),
+    "use_nea_demand": ("demand", "transport", "use_nea_demand"),
+    "apply_at_demand": ("demand", "heat", "apply_at_demand"),
+}
+
+# Keys under a mods block that AT code reads by iteration, not by name.
+DYNAMIC_KEYS: dict[str, set[str]] = {
+    # country code -> first year of the constraint
+    "net_zero_electricity": {"AT"},
+}
+
+# AT rules that belong to features: {rule: toggles that need it}. A rule may
+# leave the graph only when every toggle that needs it is off, and it must
+# leave the graph then.
+FEATURE_RULES: dict[str, set[str]] = {
+    "build_electricity_base_load_at": {"electricity_base_load"},
+    "retrieve_energiemosaik_at": {"electricity_base_load"},
+    "build_heat_demand_at": {"apply_at_demand"},
+    "modify_district_heat_share_at": {"apply_at_demand"},
+    "recalibrate_heat_demand_at": {"apply_at_demand"},
+    "retrieve_heat_demand_at": {"apply_at_demand"},
+    "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
+    "build_industrial_demand_profiles_at": {"demand_profiles"},
+    "build_kfz_bestand_at": {"use_nea_demand"},
+    "retrieve_kfz_bestand_at": {"use_nea_demand"},
+    "build_transport_demand_at": {"use_nea_demand"},
+    "build_transport_pop_layout_at": {"use_nea_demand"},
+    "patch_transport_demand_at": {"use_nea_demand"},
+    "build_tyndp_trajectories_at": {"PEMMDB_trajectories"},
+    "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},
+    "build_anlagenregister_at": {"update_gas_capacities_AT"},
+    "build_gas_calibration_targets_at": {"update_gas_capacities_AT"},
+    "build_klien_hydro_trajectory_at": {"update_hydro_capacities_AT"},
+    "build_nea_at": {
+        "annual_demand_overrides",
+        "apply_at_demand",
+        "electricity_base_load",
+        "use_nea_demand",
+    },
+    "retrieve_nea_at": {
+        "annual_demand_overrides",
+        "apply_at_demand",
+        "electricity_base_load",
+        "use_nea_demand",
+    },
+}
+
+# Toggle-dependent inputs: (rule, input) -> toggle that selects them.
+TOGGLE_INPUTS: dict[tuple[str, str], str] = {
+    ("compose_network_at", "industrial_demand_profiles"): "demand_profiles",
+    ("compose_network_at", "annual_demand_overrides"): "annual_demand_overrides",
+    ("compose_network_at", "tyndp_trajectories"): "PEMMDB_trajectories",
+    ("compose_network_at", "tyndp_transmission_trajectories"): "tyndp_lower_bounds",
+    ("compose_network_at", "nuts3_buildings"): "klien_potential_limits",
+    ("compose_network_at", "nuts3_ground"): "klien_potential_limits",
+    ("compose_network_at", "nuts3_wind"): "klien_potential_limits",
+    ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
+    ("compose_network_at", "heat_demand_nea_at"): "apply_at_demand",
+    ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
+    ("solve_network_at", "tyndp_trajectories"): "PEMMDB_trajectories",
+    (
+        "solve_network_at",
+        "tyndp_transmission_trajectories",
+    ): "tyndp_cross_border_flow_limits",
+    ("solve_network_at", "trajectories"): "trajectories",
+    ("solve_network_at", "industrial_demand_profiles"): "demand_profiles",
+    ("solve_network_at", "industrial_demand_overrides"): "annual_demand_overrides",
+    ("solve_network_at", "heat_demand_nea_at"): "apply_at_demand",
+    ("solve_network_at", "electricity_base_load_at"): "electricity_base_load",
+    ("solve_network_at", "transport_data_at"): "use_nea_demand",
+    ("solve_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    ("overwrite_powerplants_at", "anlagenregister_nuts3"): "update_gas_capacities_AT",
+    ("overwrite_powerplants_at", "gas_targets"): "update_gas_capacities_AT",
+    (
+        "build_capacity_trajectories_at",
+        "klien_ror_trajectory",
+    ): "update_hydro_capacities_AT",
+    (
+        "build_inflow_totals_per_region_at",
+        "hydro_inflow_targets",
+    ): "update_hydro_capacities_AT",
+}
+
+# Consumers of toggle-dependent inputs: (file, function, input, guard) where
+# ``guard`` is the param or the mods block the early return of the function
+# tests. Inputs of solve_network_at that only enter the run metadata
+# (resource_meta, filtered by value) have no consumer here.
+CONSUMERS: list[tuple[str, str, str, str]] = [
+    (
+        "scripts/pypsa-at/overwrite_powerplants.py",
+        "gas_powerplants_AT",
+        "anlagenregister_nuts3",
+        "update_gas_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/overwrite_powerplants.py",
+        "gas_powerplants_AT",
+        "gas_targets",
+        "update_gas_capacities_AT",
+    ),
+    (
+        "mods/network/hydro.py",
+        "add_ror_vintages",
+        "klien_ror_trajectory",
+        "update_hydro_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/build_capacity_trajectories_at.py",
+        "apply_klien_hydro_buildout_at",
+        "klien_ror_trajectory",
+        "update_hydro_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/build_inflow_totals_per_region_at.py",
+        "<module>",
+        "hydro_inflow_targets",
+        "update_hydro_capacities_AT",
+    ),
+    (
+        "mods/demand/industrial_demand.py",
+        "apply_industrial_demand_profiles",
+        "industrial_demand_profiles",
+        "demand_profiles",
+    ),
+    (
+        "mods/demand/annual.py",
+        "apply_annual_demand_overrides",
+        "annual_demand_overrides",
+        "annual_demand_overrides",
+    ),
+    (
+        "mods/network/trajectories.py",
+        "apply_pemmdb_trajectories",
+        "tyndp_trajectories",
+        "PEMMDB_trajectories",
+    ),
+    (
+        "mods/network/electricity.py",
+        "apply_tyndp_transmission_lower_bounds",
+        "tyndp_transmission_trajectories",
+        "tyndp_lower_bounds",
+    ),
+    (
+        "mods/network/potentials.py",
+        "apply_klien_potential_limits",
+        "nuts3_wind",
+        "klien_potential_limits_enable",
+    ),
+    ("mods/network/h2.py", "add_h2_imports", "h2_imports_tyndp", "tyndp_h2_imports"),
+    (
+        "mods/demand/heat_demand.py",
+        "apply_heat_demand",
+        "heat_demand_nea_at",
+        "apply_at_heat_demand",
+    ),
+    (
+        "mods/demand/electricity.py",
+        "apply_electricity_base_load",
+        "electricity_base_load_at",
+        "electricity_base_load",
+    ),
+    (
+        "mods/constraints/tyndp.py",
+        "constraint_combined_solar_trajectories",
+        "tyndp_trajectories",
+        "PEMMDB_trajectories",
+    ),
+    (
+        "mods/constraints/tyndp.py",
+        "constraint_ntc_flow_limits",
+        "tyndp_transmission_trajectories",
+        "tyndp_cross_border_flow_limits",
+    ),
+    (
+        "mods/constraints/trajectories.py",
+        "constraint_generic_trajectories",
+        "trajectories",
+        "apply_trajectories",
+    ),
+]
+
+# Rule params that carry a toggle under another name: param -> toggle path.
+TOGGLE_PARAMS: dict[str, tuple[str, ...]] = {
+    "klien_potential_limits_enable": ("mods", "klien_potential_limits", "enable"),
+    "apply_at_heat_demand": OUTSIDE_TOGGLES["apply_at_demand"],
+    "apply_trajectories": ("mods", "trajectories", "enable"),
+}
+
+
+# --------------------------------------------------------------------------
+# Configuration and code
+# --------------------------------------------------------------------------
+
+
+@cache
+def _at_config() -> dict[str, Any]:
+    return yaml.safe_load(AT_CONFIG.read_text())
+
+
+def _mods() -> dict[str, Any]:
+    return _at_config()["mods"]
+
+
+def _toggles() -> dict[str, tuple[str, ...]]:
+    """Every toggle: {name: config path}."""
+    toggles = {
+        name: ("mods", name, "enable")
+        for name, block in _mods().items()
+        if isinstance(block, dict)
+    }
+    return toggles | OUTSIDE_TOGGLES
+
+
+@cache
+def _python_files() -> list[Path]:
+    return sorted(f for d in AT_PYTHON_DIRS for f in (ROOT / d).rglob("*.py"))
+
+
+@cache
+def _at_text() -> str:
+    """
+    Code of all AT files that may read configuration, without comments and docstrings.
+
+    Python files contribute their string constants and attribute names, so a key
+    named only in a comment or docstring does not count as read. Rule files are
+    not valid Python; they lose their comments and triple-quoted strings.
+    """
+    parts = []
+    for path in _python_files():
+        tree = ast.parse(_source(path))
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            )
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) not in docstrings:
+                    parts.append(f'"{node.value}"')
+            elif isinstance(node, ast.Attribute):
+                parts.append(f".{node.attr}")
+            elif isinstance(node, ast.keyword) and node.arg:
+                parts.append(f'"{node.arg}"')
+    for path in AT_RULE_FILES:
+        code = re.sub(r'"""[\s\S]*?"""', "", _source(path))
+        parts.append(re.sub(r"#[^\n]*", "", code))
+    return "\n".join(parts)
+
+
+@cache
+def _source(path: Path) -> str:
+    return path.read_text()
+
+
+@cache
+def _functions() -> list[tuple[Path, ast.FunctionDef, str]]:
+    found = []
+    for path in _python_files():
+        source = path.read_text()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.FunctionDef):
+                found.append((path, node, ast.get_source_segment(source, node)))
+    return found
+
+
+def _bound_params(path: tuple[str, ...]) -> list[str]:
+    """Rule params bound to the config value at ``path``."""
+    keys = r",\s*".join(f'"{k}"' for k in path)
+    pattern = re.compile(rf"(\w+)=config_provider\(\s*{keys}\s*,?\s*\)")
+    return sorted(
+        {m.group(1) for f in AT_RULE_FILES for m in pattern.finditer(f.read_text())}
+    )
+
+
+def _reads_param(name: str) -> bool:
+    pattern = re.compile(rf"params(\.{name}\b|\[\s*[\"']{name}[\"']\s*\])")
+    return any(pattern.search(f.read_text()) for f in _python_files())
+
+
+def _toggle_reads(func: ast.FunctionDef, source: str, token: str) -> list[ast.AST]:
+    """
+    Nodes in ``func`` that read the toggle ``token``.
+
+    ``token`` is a mods block, read as ``...[token]["enable"]`` (also through a
+    variable assigned from it), or a param that carries the toggle.
+    """
+    word = re.compile(rf"\b{re.escape(token)}\b")
+
+    def text(node: ast.AST) -> str:
+        return ast.get_source_segment(source, node) or ""
+
+    derived = {
+        t.id
+        for n in ast.walk(func)
+        if isinstance(n, ast.Assign) and word.search(text(n.value))
+        for t in n.targets
+        if isinstance(t, ast.Name)
+    }
+
+    def on_block(node: ast.AST) -> bool:
+        return bool(word.search(text(node))) or (
+            isinstance(node, ast.Name) and node.id in derived
+        )
+
+    reads = []
+    for n in ast.walk(func):
+        if (
+            isinstance(n, ast.Subscript)
+            and isinstance(n.slice, ast.Constant)
+            and n.slice.value == "enable"
+            and on_block(n.value)
+        ):
+            reads.append(n)
+        elif (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "get"
+            and n.args
+            and isinstance(n.args[0], ast.Constant)
+            and n.args[0].value == "enable"
+            and on_block(n.func.value)
+        ):
+            reads.append(n)
+        elif isinstance(n, ast.Attribute) and n.attr == token:
+            reads.append(n)
+        elif (
+            isinstance(n, ast.Subscript)
+            and isinstance(n.slice, ast.Constant)
+            and n.slice.value == token
+            and text(n.value).endswith("params")
+        ):
+            reads.append(n)
+    return reads
+
+
+# --------------------------------------------------------------------------
+# F-WF-02-REQ-01: one enable toggle per feature
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("block", list(_mods()))
+def test_mods_block_starts_with_enable(block: str) -> None:
+    value = _mods()[block]
+    assert isinstance(value, dict), f"mods.{block} is a scalar, not a block"
+    assert list(value)[0] == "enable", f"mods.{block} does not start with enable"
+    assert isinstance(value["enable"], bool), f"mods.{block}.enable is no boolean"
+
+
+def test_no_scalar_under_mods() -> None:
+    scalars = [k for k, v in _mods().items() if not isinstance(v, dict)]
+    assert not scalars, f"Scalars directly under mods: {scalars}"
+
+
+@pytest.mark.parametrize("block", list(_mods()))
+def test_enable_is_read_by_its_feature(block: str) -> None:
+    by_param = [p for p in _bound_params(("mods", block, "enable")) if _reads_param(p)]
+    by_function = [
+        f"{path.relative_to(ROOT)}:{node.name}"
+        for path, node, text in _functions()
+        if block in text
+        and any(
+            isinstance(r, (ast.Subscript, ast.Call))
+            and not (isinstance(r, ast.Subscript) and r.slice.value == block)
+            for r in _toggle_reads(node, _source(path), block)
+        )
+    ]
+    # Input functions in the rule files (not parseable as Python).
+    by_rule_function = [
+        f"{f.relative_to(ROOT)}:{m.group(1)}"
+        for f in AT_RULE_FILES
+        for m in re.finditer(r"^def (\w+)\(.*?(?=^\S)", f.read_text(), re.M | re.S)
+        if re.search(rf'config_provider\("mods", "{block}"\)', m.group(0))
+        and '["enable"]' in m.group(0)
+    ]
+    assert by_param or by_function or by_rule_function, (
+        f"No AT code reads mods.{block}.enable"
+    )
+
+
+@pytest.mark.parametrize(
+    ("block", "key"),
+    [(b, k) for b, v in _mods().items() if isinstance(v, dict) for k in v],
+)
+def test_mods_key_is_read(block: str, key: str) -> None:
+    if key in DYNAMIC_KEYS.get(block, set()):
+        pytest.skip(f"mods.{block}.{key} is read by iteration")
+    text = _at_text()
+    assert re.search(rf"\b{re.escape(block)}\b", text), f"mods.{block} is never read"
+    assert re.search(rf"[\"']{re.escape(key)}[\"']|\.{re.escape(key)}\b", text), (
+        f"mods.{block}.{key} is never read"
+    )
+
+
+# --------------------------------------------------------------------------
+# F-WF-02-REQ-02: a toggle switches the graph and the code together (static)
+# --------------------------------------------------------------------------
+
+
+def test_toggle_inputs_use_branch() -> None:
+    """Conditional inputs are written with branch(), not with if/else."""
+    inline = re.compile(r"\bif config_provider\(")
+    offenders = [
+        f"{f.relative_to(ROOT)}:{i}"
+        for f in sorted((ROOT / "rules" / "pypsa-at").glob("*.smk"))
+        for i, line in enumerate(f.read_text().splitlines(), 1)
+        if inline.search(line)
+    ]
+    assert not offenders, f"Select toggle inputs with branch(): {offenders}"
+
+
+def _reads_input(node: ast.AST, name: str) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == name
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "input"
+    )
+
+
+@pytest.mark.parametrize(
+    ("path", "function", "input_name", "guard"),
+    CONSUMERS,
+    ids=[f"{fn}-{name}" for _, fn, name, _ in CONSUMERS],
+)
+def test_consumer_reads_the_same_toggle(
+    path: str, function: str, input_name: str, guard: str
+) -> None:
+    """
+    The consumer tests its toggle before it reads the input.
+
+    The test is an early return before the read or an ``if`` around it.
+    """
+    source = (ROOT / path).read_text()
+    tree = ast.parse(source)
+    # "<module>": the script reads its inputs at module level
+    node = (
+        tree
+        if function == "<module>"
+        else next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and n.name == function
+        )
+    )
+    reads = [n.lineno for n in ast.walk(node) if _reads_input(n, input_name)]
+    assert reads, f"{function} does not read snakemake.input.{input_name}"
+    start = getattr(node, "lineno", 1)
+    head = "\n".join(source.splitlines()[start - 1 : min(reads) - 1])
+
+    def returns_early(n: ast.If) -> bool:
+        return n.lineno < min(reads) and any(isinstance(b, ast.Return) for b in n.body)
+
+    def encloses_read(n: ast.If) -> bool:
+        return any(_reads_input(m, input_name) for b in n.body for m in ast.walk(b))
+
+    toggle_reads = {id(r) for r in _toggle_reads(node, source, guard)}
+    guards = [
+        n
+        for n in ast.walk(node)
+        if isinstance(n, ast.If)
+        and (returns_early(n) or encloses_read(n))
+        and any(id(m) in toggle_reads for m in ast.walk(n.test))
+    ]
+    assert re.search(rf"\b{guard}\b", head), f"{function} does not read {guard}"
+    assert guards, f"{function} reads {input_name} without testing {guard}"
+
+    # The guard is the toggle that selects the input, by name or by a param
+    # bound to it.
+    selecting = {t for (_, name), t in TOGGLE_INPUTS.items() if name == input_name}
+    if guard in TOGGLE_PARAMS:
+        path = TOGGLE_PARAMS[guard]
+        assert guard in _bound_params(path), (
+            f"param {guard} is not bound to {'.'.join(path)}"
+        )
+        assert any(_toggles()[t] == path for t in selecting), (
+            f"{input_name} is selected by {selecting}, not by {'.'.join(path)}"
+        )
+    else:
+        assert guard in selecting, f"{input_name} is selected by {selecting}"
+
+
+# --------------------------------------------------------------------------
+# F-WF-02-REQ-02: three toggle modes (graph)
+# --------------------------------------------------------------------------
+
+
+# Toggles that stay on in every mode: {toggle: reason}.
+ALWAYS_ON = {
+    "modify_nuts3_shapes": "the AT rules need the custom clustering until "
+    "clustering.administrative is its single source (F-WF-08)",
+}
+
+
+def _mode_values(mode: str) -> dict[str, bool]:
+    names = sorted(set(_toggles()) - set(ALWAYS_ON))
+    if mode == "all_on":
+        values = dict.fromkeys(names, True)
+    elif mode == "all_off":
+        values = dict.fromkeys(names, False)
+    else:  # mixed: every second toggle off, in alphabetical order
+        values = {name: i % 2 == 0 for i, name in enumerate(names)}
+    return values | dict.fromkeys(ALWAYS_ON, True)
+
+
+def _overlay(values: dict[str, bool]) -> dict[str, Any]:
+    overlay: dict[str, Any] = {}
+    for name, value in values.items():
+        *parents, leaf = _toggles()[name]
+        node = overlay
+        for key in parents:
+            node = node.setdefault(key, {})
+        node[leaf] = value
+    return overlay
+
+
+def summarise(workflow: Any) -> dict[str, Any]:
+    """This module's summary of the ``all_at`` graph (runs in the subprocess)."""
+    at_rules = set(_at_rules())
+    jobs = [
+        {
+            "rule": job.rule.name,
+            "inputs": {
+                name: [str(f) for f in job.input[slice(*span)]]
+                for name, span in job.input._names.items()
+            },
+        }
+        for job in workflow.dag.jobs
+        if job.rule.name in {r for r, _ in TOGGLE_INPUTS} | at_rules
+    ]
+    fallbacks = []
+    for chain in _at_ruleorders():
+        for i, high in enumerate(chain):
+            if high not in at_rules or not workflow.is_rule(high):
+                continue
+            for low in chain[i + 1 :]:
+                for job in workflow.dag.jobs:
+                    if job.rule.name != low:
+                        continue
+                    fallbacks += [
+                        f"{low} -> {f}"
+                        for f in job.output
+                        if workflow.get_rule(high).is_producer(str(f))
+                    ]
+    return {
+        "at_rules": sorted({j.rule.name for j in workflow.dag.jobs} & at_rules),
+        "jobs": jobs,
+        "fallbacks": fallbacks,
+        "h2_topology_tyndp": workflow.config["sector"]["h2_topology_tyndp"],
+    }
+
+
+MODES = ["all_on", "all_off", "mixed"]
+
+
+def test_default_config_enables_every_toggle() -> None:
+    """New features default to ``enable: true``; the all-on mode is the default config."""
+    disabled = []
+    for name, path in _toggles().items():
+        value: Any = _at_config()
+        for key in path:
+            value = value[key]
+        if value is not True:
+            disabled.append(".".join(path))
+    assert not disabled, f"Toggles not true in config/config.at.yaml: {disabled}"
+
+
+@pytest.fixture(scope="session")
+def graphs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    """
+    Graph summary per toggle mode.
+
+    The all-on mode is the default configuration (see
+    ``test_default_config_enables_every_toggle``), whose graph the other graph
+    tests use as well. All graphs of the test run are built in parallel.
+    """
+    folder = tmp_path_factory.mktemp("toggle_modes")
+    configsets = {"all_on": tuple(CONFIGS["default"])}
+    for mode in MODES[1:]:
+        overlay = folder / f"{mode}.yaml"
+        overlay.write_text(yaml.safe_dump(_overlay(_mode_values(mode))))
+        configsets[mode] = (*CONFIGS["default"], str(overlay))
+    # also build the other shared configurations now, in the same batch
+    others = [tuple(files) for files in CONFIGS.values()]
+    built = build_graphs([*configsets.values(), *others])
+    return {mode: summary[__name__] for mode, summary in zip(configsets, built)}
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_mode_plans_baseline_minus_disabled_features(
+    graphs: dict[str, dict[str, Any]], mode: str
+) -> None:
+    values = _mode_values(mode)
+    baseline = set(graphs["all_on"]["at_rules"])
+    planned = set(graphs[mode]["at_rules"])
+    assert not planned - baseline, f"AT rules beyond the baseline: {planned - baseline}"
+    for rule in sorted(baseline - planned):
+        toggles = FEATURE_RULES.get(rule)
+        assert toggles, f"{rule} left the graph but belongs to no feature"
+        assert not any(values[t] for t in toggles), (
+            f"{rule} left the graph although {toggles} is on"
+        )
+    for rule, toggles in FEATURE_RULES.items():
+        if not any(values[t] for t in toggles):
+            assert rule not in planned, f"{rule} runs although {toggles} is off"
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_mode_has_no_upstream_fallback(
+    graphs: dict[str, dict[str, Any]], mode: str
+) -> None:
+    assert not graphs[mode]["fallbacks"], graphs[mode]["fallbacks"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_toggle_inputs_follow_their_toggle(
+    graphs: dict[str, dict[str, Any]], mode: str
+) -> None:
+    values = _mode_values(mode)
+    graph = graphs[mode]
+    for (rule, name), toggle in TOGGLE_INPUTS.items():
+        jobs = [j for j in graph["jobs"] if j["rule"] == rule]
+        assert jobs, f"{rule} is not planned"
+        expected = values[toggle]
+        if name == "h2_imports_tyndp":
+            expected = expected and graph["h2_topology_tyndp"]
+        for job in jobs:
+            present = bool(job["inputs"].get(name))
+            assert present == expected, (
+                f"{rule}.{name} present={present}, but {toggle}={values[toggle]}"
+            )
+
+
+def test_modes_switch_every_toggle() -> None:
+    on, off, mixed = (
+        {k: v for k, v in _mode_values(m).items() if k not in ALWAYS_ON} for m in MODES
+    )
+    assert all(on.values()) and not any(off.values())
+    assert any(mixed.values()) and not all(mixed.values())

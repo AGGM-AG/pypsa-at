@@ -10,6 +10,7 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
     Cross-reference H2 import buses, generators, and links in the solved network
     against the TYNDP CSV used to build them, verifying exact attribute values.
     """
+    require_config(nc, "mods", "tyndp_h2_imports", enable=False)
     carriers = require_config(nc, "sector", "imports", "carriers_tyndp")
     h2_tyndp = require_config(nc, "sector", "h2_topology_tyndp")
     if not h2_tyndp or "H2" not in carriers:

@@ -228,6 +228,21 @@ def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
     return sorted(found)
 
 
+def custom_clustering_at(w: "snakemake.io.Wildcards") -> str:
+    """Name of the AT custom clustering (F-WF-02).
+
+    The AT code needs the name of the custom clustering. Runs without it
+    follow once clustering.administrative is its single source (F-WF-08).
+    """
+    cfg = config_provider("mods", "modify_nuts3_shapes")(w)
+    if not cfg["enable"]:
+        raise ValueError(
+            "mods.modify_nuts3_shapes.enable: false is not supported yet; "
+            "the AT rules need the custom clustering."
+        )
+    return cfg["clustering"]
+
+
 # --- END: Block Maintained by PyPSA-AT ---
 
 

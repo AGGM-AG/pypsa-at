@@ -371,15 +371,9 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     Returns
     -------
     :
-        The corridor, or an empty frame when the feature is disabled.
+        The corridor. The rule runs only when
+        ``mods.update_hydro_capacities_AT.enable`` is true.
     """
-    if not snakemake.params.update_hydro_capacities_AT:
-        logger.info(
-            "Skipping the KLIEN ror buildout for AT. config option "
-            "mods.update_hydro_capacities_AT.enable is false."
-        )
-        return pd.DataFrame(columns=COLUMNS)
-
     planning_horizons = [int(year) for year in snakemake.params.planning_horizons]
     base_year = min(planning_horizons)
     if base_year != KLIEN_BASE_YEAR:

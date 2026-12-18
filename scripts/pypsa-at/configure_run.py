@@ -130,7 +130,7 @@ def configure(
     config["enable"] = config.get("enable", {}) | {"retrieve_cutout": False}
 
     logger.info(f"Configuring PyPSA-AT model for clustering {clustering}.")
-    config["mods"]["modify_nuts3_shapes"] = clustering
+    config["mods"]["modify_nuts3_shapes"]["clustering"] = clustering
 
     nuts_at = 2 if "AT10" in clustering else 3  # NUTS3
     nuts_de = 1 if "DE16" in clustering else 3  # DE5
