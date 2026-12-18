@@ -518,3 +518,38 @@ def inflow_turbine_weights(n: pypsa.Network, generators: pd.Index) -> pd.Series:
         )
     weights[on_store.to_numpy()] = store_buses.map(turbine_efficiency).to_numpy()
     return weights
+
+
+def check_complete(
+    table: pd.DataFrame, region: str, regions: set[str], what: str
+) -> None:
+    """
+    Stop if a region misses a year that another region has.
+
+    Parameters
+    ----------
+    table
+        Stacked data with a ``year`` column.
+    region
+        Name of the region column.
+    regions
+        Regions the data must cover.
+    what
+        Dataset name used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If a region is missing, or a region misses a year of the table.
+    """
+    missing = sorted(regions - set(table[region]))
+    if missing:
+        raise ValueError(f"The {what} data has no rows for {missing}.")
+    years = set(table["year"])
+    gaps = {
+        code: sorted(years - set(group["year"]))
+        for code, group in table.groupby(region)
+        if years - set(group["year"])
+    }
+    if gaps:
+        raise ValueError(f"The {what} data misses years per region: {gaps}.")

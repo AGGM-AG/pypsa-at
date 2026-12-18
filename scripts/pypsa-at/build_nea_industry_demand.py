@@ -232,6 +232,29 @@ def map_carriers(
     return table.loc[table["carrier"].notna()], excluded
 
 
+def check_year_complete(present: pd.Series, regions: pd.Series, what: str) -> None:
+    """
+    Stop if a Bundesland of the source has no rows in the selected year.
+
+    Parameters
+    ----------
+    present
+        NUTS-2 codes of the rows in the selected year.
+    regions
+        NUTS-2 codes of all rows of the source.
+    what
+        Source and year used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If a Bundesland of the source is missing in the selected year.
+    """
+    missing = sorted(set(regions) - set(present))
+    if missing:
+        raise ValueError(f"{what} has no rows for the Bundesländer {missing}.")
+
+
 def nea_rows(nea: pd.DataFrame, year: int, source_category: str) -> pd.DataFrame:
     """
     Return NEA energetic final use per Bundesland, sector and source carrier.
@@ -253,14 +276,16 @@ def nea_rows(nea: pd.DataFrame, year: int, source_category: str) -> pd.DataFrame
     Raises
     ------
     ValueError
-        If the year is missing or a sector has no mapping.
+        If the year is missing for any Bundesland or a sector has no mapping.
     """
-    rows = nea.loc[nea["Kategorie"].eq(source_category) & nea["year"].eq(year)]
+    category = nea.loc[nea["Kategorie"].eq(source_category)]
+    rows = category.loc[category["year"].eq(year)]
     if rows.empty:
         raise ValueError(
             f"The NEA dataset has no {source_category!r} data for {year}. "
             f"Available NEA years: {sorted(nea['year'].unique())}."
         )
+    check_year_complete(rows["NUTS-2 Code"], category["NUTS-2 Code"], f"The NEA {year}")
     unmapped = set(rows["Bereich"]) - set(SECTORS.index)
     if unmapped:
         raise ValueError(f"NEA sectors without mapping: {sorted(unmapped)}.")
@@ -300,15 +325,16 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
     Raises
     ------
     ValueError
-        If the year is missing.
+        If the year is missing for any Bundesland.
     """
-    rows = energiebilanz.loc[
-        energiebilanz["year"].eq(year)
-        & energiebilanz["item"].isin(GATE_ITEMS)
+    items = energiebilanz.loc[
+        energiebilanz["item"].isin(GATE_ITEMS)
         & energiebilanz["nuts"].isin(NUTS2_CODES.values())
     ]
+    rows = items.loc[items["year"].eq(year)]
     if rows.empty:
         raise ValueError(f"The Energiebilanz has no Bundesland data for {year}.")
+    check_year_complete(rows["nuts"], items["nuts"], f"The Energiebilanz {year}")
     return pd.DataFrame(
         {
             "parent": rows["nuts"],

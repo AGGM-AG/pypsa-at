@@ -203,8 +203,35 @@ def test_split_deviation_passes_for_known_cases(tmp_path, monkeypatch):
     assert data
 
 
+def edition(codes: list[str], years: list[int]) -> pd.DataFrame:
+    return pd.DataFrame(
+        [(code, year) for code in codes for year in years],
+        columns=["NUTS-2 Code", "year"],
+    )
+
+
 def test_edition_check():
-    nea = pd.DataFrame({"year": [2024, 2025]})
+    nea = edition(list(bna.NUTS2_CODES.values()), [2024, 2025])
     bna.check_edition(nea, "2025")
     with pytest.raises(ValueError, match="pins edition 2024"):
         bna.check_edition(nea, "2024")
+
+
+def test_edition_check_stops_on_a_missing_bundesland():
+    nea = edition(list(bna.NUTS2_CODES.values())[1:], [2024, 2025])
+    with pytest.raises(ValueError, match="no rows for"):
+        bna.check_edition(nea, "2025")
+
+
+def test_edition_check_stops_on_a_bundesland_without_the_newest_year():
+    codes = list(bna.NUTS2_CODES.values())
+    nea = pd.concat([edition(codes[1:], [2024, 2025]), edition(codes[:1], [2024])])
+    with pytest.raises(ValueError, match=rf"misses years per region: {{'{codes[0]}'"):
+        bna.check_edition(nea, "2025")
+
+
+def test_block_without_published_total_stops():
+    kept = pd.DataFrame({"Standmotoren": [1.0], "Verkehr": [2.0]})
+    total = pd.Series({"Standmotoren": 1.0})
+    with pytest.raises(ValueError, match="NaN: no total"):
+        bna.check_total(kept, total, "Wien 2025")

@@ -87,7 +87,7 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
         names = n.loads.index[
             load_regions.eq(row.region) & n.loads.carrier.eq(row.load_carrier)
         ]
-        check_target_loads(names, row)
+        check_target_loads(names, row.region, row.load_carrier, row.value_TWh)
         value = row.value_TWh * 1e6
         dynamic_names = names.intersection(n.loads_t.p_set.columns)
         annual_dynamic_energy = (
@@ -106,7 +106,9 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
         n.loads.loc[names.difference(dynamic_names), "p_set"] = value / total_weight
 
 
-def check_target_loads(names: pd.Index, row) -> None:
+def check_target_loads(
+    names: pd.Index, region: str, load_carrier: str, value_twh: float
+) -> None:
     """
     Stop unless exactly one Load receives a positive target.
 
@@ -119,8 +121,12 @@ def check_target_loads(names: pd.Index, row) -> None:
     ----------
     names
         Loads of the target's region and carrier.
-    row
-        Target with ``region``, ``load_carrier`` and ``value_TWh``.
+    region
+        Region of the target.
+    load_carrier
+        Load carrier of the target.
+    value_twh
+        Annual target in TWh.
 
     Raises
     ------
@@ -129,11 +135,11 @@ def check_target_loads(names: pd.Index, row) -> None:
     """
     if len(names) > 1:
         raise ValueError(
-            f"Several Loads {list(names)} match the target of {row.region} "
-            f"{row.load_carrier!r}."
+            f"Several Loads {list(names)} match the target of {region} "
+            f"{load_carrier!r}."
         )
-    if len(names) == 0 and row.value_TWh > 0:
+    if len(names) == 0 and value_twh > 0:
         raise ValueError(
-            f"No Load {row.load_carrier!r} in {row.region} for the target of "
-            f"{row.value_TWh:.4f} TWh."
+            f"No Load {load_carrier!r} in {region} for the target of "
+            f"{value_twh:.4f} TWh."
         )

@@ -143,7 +143,19 @@ def test_non_numeric_cell_stops(tmp_path):
         beb.read_workbook(write(tmp_path / "eb.ods", sheets), "Wien")
 
 
-def test_edition_check(table):
+def test_edition_check(table, monkeypatch):
+    monkeypatch.setattr(beb, "NUTS_CODES", {"Oberoesterreich": "AT31"})
     beb.check_edition(table, "2005")
     with pytest.raises(ValueError, match="pins edition 2025"):
         beb.check_edition(table, "2025")
+
+
+def test_edition_check_stops_on_a_missing_land(table):
+    with pytest.raises(ValueError, match="Energiebilanz data has no rows for"):
+        beb.check_edition(table, "2005")
+
+
+def test_aggregate_without_published_value_stops():
+    parts = pd.Series({"a": 1.0, "b": 2.0})
+    with pytest.raises(ValueError, match="do not add up"):
+        beb.check(parts, pd.Series({"a": 1.0}), "Wien")

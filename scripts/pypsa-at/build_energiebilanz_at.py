@@ -30,6 +30,7 @@ import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constants import NUTS2_CODES
+from mods.utils import check_complete
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -344,6 +345,8 @@ def check(parts: pd.Series, total: pd.Series, where: str) -> None:
         If any deviation exceeds TOTAL_ATOL_TJ.
     """
     deviation = (parts - total.reindex(parts.index)).abs()
+    # an entry without a published aggregate cannot be checked, so it stops too
+    deviation = deviation.fillna(float("inf"))
     if deviation.gt(TOTAL_ATOL_TJ).any():
         worst = deviation.sort_values(ascending=False).head(5)
         raise ValueError(
@@ -366,7 +369,8 @@ def check_edition(result: pd.DataFrame, version: str) -> None:
     Raises
     ------
     ValueError
-        If the newest year differs from the edition.
+        If the newest year differs from the edition, or a Bundesland misses a
+        year of the edition.
     """
     newest = int(result["year"].max())
     if str(newest) != str(version):
@@ -375,6 +379,7 @@ def check_edition(result: pd.DataFrame, version: str) -> None:
             f"edition {version}. Bump the version in data/versions.csv and the "
             "configuration."
         )
+    check_complete(result, "nuts", set(NUTS_CODES.values()), "Energiebilanz")
 
 
 def main(snakemake: Snakemake) -> None:

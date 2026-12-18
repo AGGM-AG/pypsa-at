@@ -267,3 +267,17 @@ def test_base_year_reads_no_nefi_input():
     assert "nefi" not in inputs.lower()
     assert "nea_at" in inputs
     assert "energiebilanz_at" in inputs
+
+
+def test_bundesland_without_the_year_stops(nea, energiebilanz, keys):
+    older = nea.loc[nea["NUTS-2 Code"].eq("AT13")].assign(year=2024)
+    nea = pd.concat([nea.loc[nea["NUTS-2 Code"].ne("AT13")], older])
+    with pytest.raises(ValueError, match=r"NEA 2025 has no rows for .*\['AT13'\]"):
+        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+
+
+def test_bundesland_without_gate_items_in_the_year_stops(nea, energiebilanz, keys):
+    extra = energiebilanz.iloc[[0]].assign(nuts="AT13", year=2024)
+    energiebilanz = pd.concat([energiebilanz, extra])
+    with pytest.raises(ValueError, match=r"Energiebilanz 2025 has no rows"):
+        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")

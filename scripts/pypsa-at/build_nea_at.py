@@ -20,6 +20,7 @@ import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constants import NUTS2_CODES, TJ_PER_TWH
+from mods.utils import check_complete
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -202,10 +203,12 @@ def check_total(
         deviation = deviation.drop(SPLIT_PROCESS_HEAT)
         deviation["Prozesswärme"] = merged
     deviation = deviation.abs()
-    if deviation.gt(TOTAL_ATOL_TJ).any():
+    # a column without a published total cannot be checked, so it stops too
+    failed = deviation.isna() | deviation.gt(TOTAL_ATOL_TJ)
+    if failed.any():
         raise ValueError(
             f"NEA rows of {where} do not reproduce the published total; "
-            f"deviation in TJ: {deviation[deviation.gt(TOTAL_ATOL_TJ)].to_dict()}."
+            f"deviation in TJ (NaN: no total): {deviation[failed].to_dict()}."
         )
 
 
@@ -393,7 +396,8 @@ def check_edition(nea: pd.DataFrame, version: str) -> None:
     Raises
     ------
     ValueError
-        If the newest year differs from the edition.
+        If the newest year differs from the edition, or a Bundesland misses a
+        year or a category of the edition.
     """
     newest = int(nea["year"].max())
     if str(newest) != str(version):
@@ -401,6 +405,7 @@ def check_edition(nea: pd.DataFrame, version: str) -> None:
             f"The NEA files hold data up to {newest}, but the registry pins edition "
             f"{version}. Bump the version in data/versions.csv and the configuration."
         )
+    check_complete(nea, "NUTS-2 Code", set(NUTS2_CODES.values()), "NEA")
 
 
 def main(snakemake: Snakemake) -> None:

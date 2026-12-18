@@ -23,6 +23,10 @@ REFERENCE_RTOL = 0.01
 # absolute deviation explained (TWh); owner decision D7 on #272. The NEA books
 # 90 TJ (0.025 TWh) petroleum coke to Chemie und Petrochemie in Lower Austria,
 # the Energiebilanz of Lower Austria has no petroleum coke in that sector.
+# Load energy allowed where the Energiebilanz reports none (rounding of the
+# distribution), in TWh.
+ZERO_REFERENCE_ATOL_TWH = 1e-6
+
 KNOWN_DEVIATIONS_TWH = {("AT12", "coal for industry"): 0.03}
 
 # Energiebilanz carrier -> Austrian industry Load carrier, written for this test
@@ -120,11 +124,11 @@ def test_annual_energy_independent_of_resolution(tmp_path, weightings, dynamic):
     assert energy["AT111 gas"] == pytest.approx(1.5)
 
 
-def test_profile_shape_is_kept(tmp_path):
+def test_profile_is_rescaled_with_its_shape(tmp_path):
     n = network([1.0, 1.0, 1.0], dynamic=True)
-    apply(n, tmp_path, [row("electricity", 6e-6)])
+    apply(n, tmp_path, [row("electricity", 12e-6)])  # twice the profile energy
     assert n.loads_t.p_set["AT111 industry electricity"].tolist() == pytest.approx(
-        [1.0, 2.0, 3.0]
+        [2.0, 4.0, 6.0]
     )
 
 
@@ -236,8 +240,13 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
         limit = pd.Series(KNOWN_DEVIATIONS_TWH).reindex(explained.index)
         assert gap.le(limit).all(), f"{year}: known deviation grew:\n{explained}"
         for table in (national, per_land[~known]):
+            positive = table["reference"].gt(0)
             deviation = (table["model"] / table["reference"] - 1).abs()
-            off = table[deviation.gt(REFERENCE_RTOL) & table["reference"].gt(0)]
+            # a carrier without reference energy must have no Load energy either
+            off = table[
+                (positive & deviation.gt(REFERENCE_RTOL))
+                | (~positive & table["model"].abs().gt(ZERO_REFERENCE_ATOL_TWH))
+            ]
             assert off.empty, f"{year}: deviation above {REFERENCE_RTOL:.0%}:\n{off}"
         checked = True
 
