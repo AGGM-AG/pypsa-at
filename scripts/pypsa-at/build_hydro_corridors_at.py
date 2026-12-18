@@ -4,19 +4,19 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 """
-Build capacity trajectories for components based on PEMMDB and other data.
+Write the hydro rows of the corridor register (F-SC-02, F-HY-03, F-HY-04).
+
+PEMMDB turbine, pump and storage capacities per country and the KLIEN
+run-of-river corridor per Austrian region become ``capacity`` rows of the
+register format (:mod:`mods.constraints.corridor_register`): ``total`` basis,
+horizon scope, upper bound, measured at port 0. Source years are interpolated
+to the planning horizons; no year or region is padded with zero, so a country,
+carrier or horizon without a source value has no bound.
 
 Outputs
 -------
 
-- ``resources/trajectories.csv``:
-
-    ===================  =======================  =========================================================
-    Field                Index                    Description
-    ===================  =======================  =========================================================
-    value                year, region, carrier,   Trajectory values (either p_nom_min or p_nom_max)
-                         variable, sense
-    ===================  =======================  =========================================================
+- ``resources/corridors/hydro.csv``: register rows, one column per planning horizon.
 """
 
 import logging
@@ -25,7 +25,8 @@ from pathlib import Path
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import HYDRO_CARRIER_MAPPING
+from mods.constants import HYDRO_CARRIER_MAPPING, PROXIES
+from mods.constraints.corridor_register import corridor_rows
 from mods.utils import resolve_tyndp_locations
 from scripts._helpers import (
     configure_logging,
@@ -138,7 +139,7 @@ def convert_storage_volumes_to_mwh(market_info: pd.Series) -> pd.Series:
     Parameters
     ----------
     market_info
-        Trajectory values indexed by (year, region, carrier, variable, sense).
+        Corridor values indexed by (year, region, carrier, variable, sense).
 
     Returns
     -------
@@ -149,69 +150,6 @@ def convert_storage_volumes_to_mwh(market_info: pd.Series) -> pd.Series:
     is_volume = market_info.index.get_level_values("variable") == "Store-e_nom"
     market_info[is_volume] *= 1e3
     return market_info
-
-
-def add_missing_years(s: pd.Series, snakemake: Snakemake) -> pd.Series:
-    """
-    Add missing planning horizons to the index in the given Series.
-
-    Missing entries are filled with value 0.
-
-    Parameters
-    ----------
-    s
-        The Series to extend
-    snakemake
-        The Snakemake workflow object.
-
-    Returns
-    -------
-    :
-        The extended Series
-
-    """
-    data = s.copy()
-    years_pemmdb = set(data.index.get_level_values("year"))
-    planning_horizons = snakemake.params.planning_horizons
-    missing_years = [
-        str(year) for year in planning_horizons if str(year) not in years_pemmdb
-    ]
-    for year in sorted(missing_years):
-        df_year = data.loc[data.index.get_level_values("year") == "2030"].copy()
-        df_year = df_year.rename(index={"2030": year}, level="year")
-        df_year[:] = 0
-        data = pd.concat([df_year, data]).abs()
-    return data
-
-
-def add_missing_regions(s: pd.Series, location_mapping: dict) -> pd.Series:
-    """
-    Add missing regions to the index in the given Series.
-
-    Missing entries are filled with value 0.
-
-    Parameters
-    ----------
-    s
-        The Series to extend
-    location_mapping
-        The resolved TYNDP location mapping for the clustering.
-
-    Returns
-    -------
-    :
-        The extended Series
-    """
-    data = s.copy()
-    regions_pemmdb = set(data.index.get_level_values("region"))
-    all_regions = {r for r in location_mapping.values() if r is not None}
-    missing_regions = [region for region in all_regions if region not in regions_pemmdb]
-    for region in sorted(missing_regions):
-        df_region = data.loc[data.index.get_level_values("region") == "AT"].copy()
-        df_region = df_region.rename(index={"AT": region}, level="region")
-        df_region[:] = 0
-        data = pd.concat([df_region, data]).abs()
-    return data
 
 
 def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.DataFrame:
@@ -278,9 +216,8 @@ def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.Da
     ]
 
     if len(missing):
-        raise ValueError(
-            f"Entries from Missing trajectories for countries: {list(missing)}"
-        )
+        # no row is no bound (F-SC-02-REQ-01 criterion 4)
+        logger.info(f"No PEMMDB hydro corridor for the plants of {sorted(missing)}.")
 
     return market_data[
         [
@@ -291,102 +228,134 @@ def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.Da
 
 
 def apply_klien_hydro_buildout_at(
-    trajectories: pd.Series, snakemake: Snakemake
+    corridors: pd.Series, snakemake: Snakemake
 ) -> pd.Series:
     """
     Replace the national Austrian ``ror`` upper bound by the regional KLIEN corridor.
 
-    The corridor is built by ``build_klien_hydro_trajectory_at`` from the KLIEN
+    The corridor is built by ``build_klien_ror_corridor_at`` from the KLIEN
     realisable hydropower pathway per catchment, located in the model regions
-    through the calibrated fleet. For every planning horizon after the base
-    year the national ``AT`` ror row is dropped and one row per Austrian
-    region is written with the region's ``p_nom_max``; the base horizon keeps
-    its PEMMDB row (zero, i.e. no buildout beyond the existing fleet).
-    Reservoir (``hydro discharger`` / ``hydro store``) and PHS keep their
-    PEMMDB rows. Guarded by ``mods.update_hydro_capacities_AT.enable``.
+    through the calibrated fleet. The national ``AT`` ror rows are dropped and
+    one row per Austrian region and corridor year is written with the region's
+    capacity. Reservoir (``hydro discharger`` / ``hydro store``) and PHS keep
+    their PEMMDB rows. Guarded by ``mods.update_hydro_capacities_AT.enable``.
 
     Parameters
     ----------
-    trajectories
-        Trajectory values indexed by (year, region, carrier, variable, sense).
+    corridors
+        Source values indexed by (year, region, carrier, variable, sense).
     snakemake
         The Snakemake workflow object.
 
     Returns
     -------
     :
-        The trajectories with the AT ror rows replaced by regional rows.
+        The source values with the AT ror rows replaced by regional rows.
 
     Raises
     ------
     ValueError
-        If the corridor lacks a horizon, or a region's lower bound exceeds
-        its corridor.
+        If the corridor lacks a planning horizon.
     """
     if not snakemake.params.update_hydro_capacities_AT:
         logger.info(
             "Skipping the KLIEN ror buildout for AT. config option "
             "mods.update_hydro_capacities_AT.enable is false."
         )
-        return trajectories
+        return corridors
 
-    corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
-    base_year = min(int(year) for year in snakemake.params.planning_horizons)
+    corridor = pd.read_csv(snakemake.input.klien_ror_corridor)
+    years = {int(year) for year in corridor["year"]}
+    if missing := sorted(
+        int(y) for y in snakemake.params.planning_horizons if int(y) not in years
+    ):
+        raise ValueError(
+            f"The KLIEN ror corridor has no entry for {missing}. "
+            "Check the build_klien_ror_corridor_at rule."
+        )
+    regions = corridors.index.get_level_values("region")
+    carriers = corridors.index.get_level_values("carrier")
+    corridors = corridors[~((regions == "AT") & (carriers == "ror"))]
+    regional = pd.Series(
+        corridor["value"].to_numpy(),
+        index=pd.MultiIndex.from_arrays(
+            [
+                corridor["year"].astype(str).to_numpy(),
+                corridor["region"].to_numpy(),
+                ["ror"] * len(corridor),
+                ["Generator-p_nom"] * len(corridor),
+                ["max"] * len(corridor),
+            ],
+            names=corridors.index.names,
+        ),
+        name=corridors.name,
+    )
+    logger.info(f"KLIEN ror corridor for AT: {corridor['region'].nunique()} regions.")
+    return pd.concat([corridors, regional]).sort_index()
 
-    trajectories = trajectories.copy()
-    names = trajectories.index.names
-    for year in snakemake.params.planning_horizons:
-        year = int(year)
-        if year == base_year:
-            continue
-        rows = corridor[corridor["year"] == year]
-        if rows.empty:
-            raise ValueError(
-                f"The KLIEN ror corridor has no entry for {year}. "
-                "Check the build_klien_hydro_trajectory_at rule."
-            )
-        idx = (str(year), "AT", "ror", "Generator-p_nom", "max")
-        if idx not in trajectories.index:
-            raise ValueError(
-                f"Expected AT ror trajectory row for {year} to replace, "
-                "but it is missing. Check the PEMMDB trajectory build."
-            )
-        trajectories = trajectories.drop(index=idx)
-        idx_min = (str(year), "AT", "ror", "Generator-p_nom", "min")
-        if (
-            idx_min in trajectories.index
-            and trajectories.loc[idx_min] > rows["value"].sum()
-        ):
-            raise ValueError(
-                f"The AT ror lower bound for {year} ({trajectories.loc[idx_min]:.0f} "
-                f"MW) exceeds the KLIEN corridor ({rows['value'].sum():.0f} MW); "
-                "the constraint would be infeasible."
-            )
-        regional = pd.Series(
-            rows["value"].to_numpy(),
-            index=pd.MultiIndex.from_arrays(
-                [
-                    [str(year)] * len(rows),
-                    rows["region"].to_numpy(),
-                    ["ror"] * len(rows),
-                    ["Generator-p_nom"] * len(rows),
-                    ["max"] * len(rows),
-                ],
-                names=names,
-            ),
-            name=trajectories.name,
-        )
-        trajectories = pd.concat([trajectories, regional])
-        logger.info(
-            f"KLIEN ror buildout for AT {year}: {len(rows)} regional rows, "
-            f"max {rows['value'].sum():.0f} MW in total."
-        )
-    return trajectories.sort_index()
+
+def to_register(corridors: pd.Series, horizons: list[int]) -> pd.DataFrame:
+    """
+    Turn hydro source values into register rows.
+
+    Parameters
+    ----------
+    corridors
+        Source values indexed by (year, region, carrier, variable, sense), with
+        ``variable`` as ``<component>-<attribute>``.
+    horizons
+        The planning horizons of the run.
+
+    Returns
+    -------
+    :
+        Register rows: ``capacity``, ``total``, horizon scope, measured at port
+        0 (empty ``bus_carrier``). Kosovo shares the Serbian row.
+    """
+    long = corridors.rename("value").reset_index()
+    long["component"] = long["variable"].str.split("-").str[0]
+    proxied = {source: proxy for proxy, source in PROXIES.items()}
+    long["location"] = long["region"].map(
+        lambda region: f"{region}+{proxied[region]}" if region in proxied else region
+    )
+    return corridor_rows(
+        long[["location", "component", "carrier", "sense", "year", "value"]],
+        horizons,
+        defaults={
+            "bus_carrier": "",
+            "accessor": "capacity",
+            "basis": "total",
+            "scope": "horizon",
+        },
+    )
+
+
+def drop_skip_countries(market_info: pd.Series, skip_countries: list[str]) -> pd.Series:
+    """
+    Drop the PEMMDB rows of Austria and Germany (F-HY-03-REQ-01).
+
+    Austria follows KLIEN and the project register, Germany the PyPSA-DE layer;
+    the Austrian run-of-river rows of the KLIEN corridor are added afterwards.
+
+    Parameters
+    ----------
+    market_info
+        PEMMDB capacities indexed by ``year, region, carrier, variable, sense``.
+    skip_countries
+        Country codes without PEMMDB rows.
+
+    Returns
+    -------
+    :
+        The rows of the other countries.
+    """
+    region = market_info.index.get_level_values("region")
+    return market_info[~region.str.startswith(tuple(skip_countries))]
 
 
 def main(snakemake: Snakemake) -> pd.DataFrame:
     """
-    Main function to calculate and return trajectories
+    Build the hydro rows of the corridor register.
 
     Parameters
     ----------
@@ -396,7 +365,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     Returns
     -------
     :
-        The calculated trajectories DataFrame
+        The register rows.
     """
     market_info = extract_hydro_capacities_tyndp(snakemake.input.hydro_inflows)
 
@@ -410,12 +379,12 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     market_info = market_info[market_info.index.isin(market_info.index.dropna())]
     market_info = market_info.groupby(level=market_info.index.names).sum().abs()
     market_info = convert_storage_volumes_to_mwh(market_info)
-    market_info = add_missing_regions(market_info, location_mapping)
+    market_info = drop_skip_countries(market_info, snakemake.params.skip_countries)
     market_info = filter_market_data(snakemake, market_info)
-    market_info = add_missing_years(market_info, snakemake)
     market_info = market_info.sort_index()
     market_info = apply_klien_hydro_buildout_at(market_info, snakemake)
-    return market_info
+    horizons = [int(year) for year in snakemake.params.planning_horizons]
+    return to_register(market_info, horizons)
 
 
 if __name__ == "__main__":
@@ -423,7 +392,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "build_capacity_trajectories_at",
+            "build_hydro_corridors_at",
             run="AT_KN2040",
             # configfiles="config/test/config.at10.yaml",
         )
@@ -431,7 +400,8 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
-    logger.info("Calculating capacity trajectories...")
-    trajectories = main(snakemake)
-    trajectories.to_csv(snakemake.output.trajectories)
-    logger.info(f"Saved trajectories to {snakemake.output.trajectories}")
+    rows = main(snakemake)
+    rows.to_csv(snakemake.output.corridors, index=False)
+    logger.info(
+        f"Saved {len(rows)} hydro corridor rows to {snakemake.output.corridors}"
+    )

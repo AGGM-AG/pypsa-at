@@ -47,12 +47,12 @@ from mods.network.h2 import (
 )
 from mods.network.hydro import process_hydro
 from mods.network.onwind import apply_onwind_brownfield
+from mods.network.pemmdb import register_pemmdb_nuclear
 from mods.network.potentials import (
     apply_klien_potential_limits,
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
-from mods.network.trajectories import apply_pemmdb_trajectories
 
 logger = getLogger(__name__)
 
@@ -171,7 +171,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     deduct_retrofitted_gas_capacity(n, snakemake)
     check_retrofit_pairing(n)
 
-    apply_pemmdb_trajectories(n, snakemake, costs)
+    register_pemmdb_nuclear(n, snakemake, costs)
     apply_onwind_brownfield(n, snakemake)
     add_existing_biogas_chp_at(n, snakemake, costs)
     override_gas_storage_capacities(n, snakemake)

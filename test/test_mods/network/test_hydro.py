@@ -175,7 +175,7 @@ def test_ror_vintages_inherit_the_fleet_profile(nc):
 
 
 def test_ror_vintages_respect_their_corridor(nc):
-    """A run-of-river vintage never exceeds its regional headroom."""
+    """A run-of-river vintage never exceeds its share of the headroom (F-HY-03-REQ-01)."""
     for year, n in nc.networks.items():
         ror = n.generators[
             (n.generators.carrier == "ror") & (n.generators.build_year == int(year))
@@ -200,22 +200,28 @@ class TestRorVintages:
             index=["AT130 ror", "AT121 ror", "RS1 ror", "XK ror"],
         )
 
-    def _trajectories(self):
-        return pd.DataFrame(
+    def _corridors(self):
+        rows = pd.DataFrame(
             {
-                "year": [2025, 2030, 2030, 2030, 2030],
-                "region": ["AT", "AT130", "AT121", "RS", "AT"],
-                "carrier": ["ror"] * 5,
-                "variable": ["Generator-p_nom"] * 5,
-                "sense": ["max"] * 5,
-                "value": [0.0, 110.0, 300.0, 90.0, 0.0],
+                "location": ["AT", "AT130", "AT121", "RS+XK"],
+                "2025": [0.0, None, None, None],
+                "2030": [None, 110.0, 300.0, 90.0],
             }
+        )
+        return rows.assign(
+            component="Generator",
+            carrier="ror",
+            bus_carrier="",
+            accessor="capacity",
+            basis="total",
+            scope="horizon",
+            sense="max",
         )
 
     def test_headroom_per_bus_follows_the_regional_and_national_rows(self):
         from mods.network.hydro import ror_expansion_headroom
 
-        headroom = ror_expansion_headroom(self._fleet(), self._trajectories(), 2030)
+        headroom = ror_expansion_headroom(self._fleet(), self._corridors(), 2030)
 
         # regional row: the whole headroom lands on the region's bus
         assert headroom["AT130 ror"] == pytest.approx(10.0)
@@ -228,7 +234,7 @@ class TestRorVintages:
     def test_headroom_is_zero_without_rows(self):
         from mods.network.hydro import ror_expansion_headroom
 
-        headroom = ror_expansion_headroom(self._fleet(), self._trajectories(), 2025)
+        headroom = ror_expansion_headroom(self._fleet(), self._corridors(), 2025)
         assert (headroom == 0).all()
 
     def _network(self):
@@ -260,9 +266,9 @@ class TestRorVintages:
     def _snakemake(self, tmp_path, corridor: bool = True):
         from types import SimpleNamespace
 
-        trajectories = tmp_path / "trajectories.csv"
-        self._trajectories().to_csv(trajectories, index=False)
-        klien = tmp_path / "klien_ror_trajectory.csv"
+        corridors = tmp_path / "corridors.csv"
+        self._corridors().to_csv(corridors, index=False)
+        klien = tmp_path / "klien_ror_corridor.csv"
         rows = (
             pd.DataFrame(
                 {
@@ -278,7 +284,7 @@ class TestRorVintages:
         return SimpleNamespace(
             wildcards=SimpleNamespace(horizon="2030"),
             input=SimpleNamespace(
-                trajectories=str(trajectories), klien_ror_trajectory=str(klien)
+                corridors=str(corridors), klien_ror_corridor=str(klien)
             ),
             params=SimpleNamespace(update_hydro_capacities_AT={"enable": True}),
         )

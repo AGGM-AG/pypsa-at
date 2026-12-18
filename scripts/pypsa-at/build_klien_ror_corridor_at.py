@@ -35,7 +35,7 @@ the same header is written so the DAG does not depend on the configuration.
 Outputs
 -------
 
-- ``resources/klien_ror_trajectory.csv``:
+- ``resources/klien_ror_corridor.csv``:
 
     ===================  =======================  =========================================================
     Field                Index                    Description
@@ -437,7 +437,7 @@ if __name__ == "__main__":
         from scripts._helpers import mock_snakemake
 
         snakemake = mock_snakemake(
-            "build_klien_hydro_trajectory_at",
+            "build_klien_ror_corridor_at",
             run="AT_KN2040",
         )
 
@@ -446,5 +446,5 @@ if __name__ == "__main__":
 
     logger.info("Building the KLIEN run-of-river capacity corridor per AT region...")
     corridor = main(snakemake)
-    corridor.to_csv(snakemake.output.klien_ror_trajectory, index=False)
-    logger.info(f"Saved corridor to {snakemake.output.klien_ror_trajectory}")
+    corridor.to_csv(snakemake.output.klien_ror_corridor, index=False)
+    logger.info(f"Saved corridor to {snakemake.output.klien_ror_corridor}")

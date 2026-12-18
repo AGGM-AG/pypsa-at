@@ -250,6 +250,13 @@ renewable:
     # PyPSA-AT builds PHS and hydro storage itself
     carriers: [ror]
 
+# Bounds come from the corridor register (mods.corridors), costs from the cost
+# files; the register fails the run when an adjustments block is enabled
+# (F-SC-02-REQ-01 criterion 7). The PyPSA-Eur default was a factor of 1.0.
+adjustments:
+  electricity: false
+  sector: false
+
 solving:
   options:
     custom_extra_functionality: "../scripts/pypsa-at/additional_functionality.py"
@@ -294,7 +301,7 @@ solving:
           # EAG §4 (4): hydropower generation is to rise by 5 TWh/a by 2030
           # on basis of about 42 TWh (Statistik Austria accounting, incl. PHS inflow).
           # Note, that this constraint cannot be reached for dry weather years and
-          # limited RoR capacity expansion trajectories.
+          # limited RoR capacity expansion corridors.
           2030: 47
       biomass:
         AT:
@@ -409,7 +416,7 @@ mods:
     enable: true
     scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
-  PEMMDB_trajectories:
+  PEMMDB_corridors:
     enable: true
     tyndp_scenario: All  # All — default TYNDP 2024 scenario with complete list of techs.
                          # Other options fail during runtime due to missing techs.
@@ -448,9 +455,11 @@ mods:
     h2_sources: ["AC", "low voltage", "solid biomass"]  # green hydrogen may be produced from these carriers
     AT: "2030"  # start year: constraints will be added from including this year onwards
 
-  trajectories:
+  # corridor register (F-SC-02): every bound per horizon, location and carrier,
+  # read from resources/<prefix>/<run>/corridors.csv
+  corridors:
     enable: true
-    tol: 0.1  # slack applied to upper/lower capacity bounds (MW / MWh)
+    tol: 0.1  # allowed violation of a row on the solved network (unit of the row)
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to
