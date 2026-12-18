@@ -47,12 +47,12 @@ from mods.network.h2 import (
 )
 from mods.network.hydro import process_hydro
 from mods.network.onwind import apply_onwind_brownfield
+from mods.network.pemmdb import register_pemmdb_nuclear
 from mods.network.potentials import (
     apply_klien_potential_limits,
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
-from mods.network.trajectories import register_pemmdb_nuclear
 
 logger = getLogger(__name__)
 

@@ -536,6 +536,8 @@ other technology, PEMMDB from the first TYNDP year.
 1. From the first TYNDP year on, the existing capacity per non-AT/DE country and technology
    does not exceed the PEMMDB value of the horizon. [T]
 2. Capacity retired to meet criterion 1 is retired oldest first. [T]
+3. The exception for a fleet above its corridor in [F-SC-02-REQ-02](solve-constraints.md#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints) criterion 4 is removed:
+   an upper `capacity` row below the existing capacity fails the run again. [T]
 
 **Rationale and sources.** PEMMDB provides the European fleet outside AT and DE from the first
 TYNDP year on. PEMMDB years: TYNDP 2024 2030/2040/2050, TYNDP 2026 2030/2035/2040/2050

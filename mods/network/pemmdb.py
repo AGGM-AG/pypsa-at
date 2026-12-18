@@ -28,12 +28,12 @@ logger = getLogger(__name__)
 
 
 def aggregate_by_cluster_and_country(
-    trajectories: pd.DataFrame,
+    bands: pd.DataFrame,
     location_mapping: dict,
     skip_countries: tuple[str] | None = None,
 ) -> pd.DataFrame:
     """
-    Aggregate TYNDP trajectory data to PyPSA-AT cluster regions and country codes.
+    Aggregate TYNDP PEMMDB bands to PyPSA-AT cluster regions and country codes.
 
     Maps raw TYNDP bus codes to PyPSA-AT location codes via the resolved
     location mapping, sums ``p_nom_min`` / ``p_nom_max`` per
@@ -41,8 +41,8 @@ def aggregate_by_cluster_and_country(
 
     Parameters
     ----------
-    trajectories:
-        Raw trajectory DataFrame with at minimum the columns ``bus``,
+    bands:
+        Raw PEMMDB band DataFrame with at minimum the columns ``bus``,
         ``pypsa_eur_carrier``, ``p_nom_min``, and ``p_nom_max``.
     location_mapping:
         The TYNDP location mapping resolved for the clustering
@@ -61,10 +61,10 @@ def aggregate_by_cluster_and_country(
     Raises
     ------
     ValueError
-        If any ``bus`` value in *trajectories* is absent from
+        If any ``bus`` value in *bands* is absent from
         the location mapping.
     """
-    df = trajectories.copy()  # to prevent mutating input
+    df = bands.copy()  # to prevent mutating input
     df["location"] = df["bus"].map(location_mapping)
 
     # make sure clustering is as expected
@@ -97,9 +97,9 @@ def register_extendable_nuclear(
     Nuclear is a conventional carrier represented by one or more non-extendable
     *vintage* Links per location (``bus0="EU uranium"``, ``bus1`` = electricity
     bus, ``bus2="co2 atmosphere"``), all created by ``add_existing_baseyear``.
-    Because no extendable variant exists, the trajectory bounds would have nothing
+    Because no extendable variant exists, the corridor rows would have nothing
     to attach to.  This function creates that missing component — a single
-    extendable Link per location that carries a non-zero nuclear trajectory band.
+    extendable Link per location that carries a non-zero nuclear PEMMDB band.
     An arbitrary existing nuclear Link acts as the schema donor (buses, ramp
     limits, custom PyPSA-Eur columns, ...), while the meaningful attributes
     (``efficiency``, ``capital_cost``, ``marginal_cost``, ``lifetime``) are taken
@@ -118,7 +118,7 @@ def register_extendable_nuclear(
         The PyPSA network object to modify in-place.  Must contain at least one
         nuclear Link to act as the schema donor.
     traj:
-        Aggregated trajectory DataFrame as returned by
+        Aggregated band DataFrame as returned by
         :func:`aggregate_by_cluster_and_country`, indexed by
         ``(location, pypsa_eur_carrier)``.
     pyear:
@@ -139,9 +139,7 @@ def register_extendable_nuclear(
     where_carrier_non_zero = (
         "pypsa_eur_carrier == @carrier & (p_nom_min > 0 | p_nom_max > 0)"
     )
-    nuclear_trajectories = traj.query(where_carrier_non_zero).droplevel(
-        "pypsa_eur_carrier"
-    )
+    nuclear_bands = traj.query(where_carrier_non_zero).droplevel("pypsa_eur_carrier")
 
     # Schema donor: an existing nuclear Link whose row supplies valid defaults
     # for all (incl. custom PyPSA-Eur) columns. All meaningful attributes are
@@ -160,7 +158,7 @@ def register_extendable_nuclear(
     template["lifetime"] = costs.at[carrier, "lifetime"]
     template["reversed"] = False  # keep the custom column bool-clean (pandas 3)
 
-    for loc in nuclear_trajectories.index:
+    for loc in nuclear_bands.index:
         name = f"{loc} {carrier}-{pyear}"
         if name in n.links.index:
             if n.links.at[name, "p_nom"] == 0:
@@ -185,7 +183,7 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
     and adds an extendable nuclear Link where a band is non-zero
     (:func:`register_extendable_nuclear`). Nuclear stays non-extendable in the
     base year. The bands themselves reach the model as rows of the corridor
-    register. A no-op when ``mods.PEMMDB_trajectories.enable`` is ``false``.
+    register. A no-op when ``mods.PEMMDB_corridors.enable`` is ``false``.
 
     Parameters
     ----------
@@ -200,9 +198,9 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
     Raises
     ------
     ValueError
-        If the trajectory CSV contains no rows for the current planning horizon.
+        If the PEMMDB band CSV contains no rows for the current planning horizon.
     """
-    cfg = snakemake.params.mods["PEMMDB_trajectories"]
+    cfg = snakemake.params.mods["PEMMDB_corridors"]
     if not cfg["enable"]:
         logger.info("PEMMDB bands disabled. Skipping.")
         return
@@ -212,18 +210,16 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
         # nuclear capacity that does not exist in the base year is not added
         return
 
-    trajectories = pd.read_csv(snakemake.input.tyndp_trajectories).query(
-        "pyear == @pyear"
-    )
-    if trajectories.empty:
-        raise ValueError(f"No trajectory data for horizon {pyear}.")
+    bands = pd.read_csv(snakemake.input.tyndp_trajectories).query("pyear == @pyear")
+    if bands.empty:
+        raise ValueError(f"No PEMMDB bands for horizon {pyear}.")
 
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
         snakemake.params.custom_clustering,
     )
     traj_clustered = aggregate_by_cluster_and_country(
-        trajectories, location_mapping, tuple(cfg["skip_countries"])
+        bands, location_mapping, tuple(cfg["skip_countries"])
     )
     # only locations the network models (a reduced test network models fewer)
     model_locations = n.buses.location.unique()

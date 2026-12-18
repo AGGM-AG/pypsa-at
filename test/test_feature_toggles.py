@@ -71,13 +71,13 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_transport_demand_at": {"use_nea_demand"},
     "build_transport_pop_layout_at": {"use_nea_demand"},
     "patch_transport_demand_at": {"use_nea_demand"},
-    "build_tyndp_trajectories_at": {"PEMMDB_trajectories"},
-    "build_pemmdb_corridors_at": {"PEMMDB_trajectories"},
+    "build_tyndp_trajectories_at": {"PEMMDB_corridors"},
+    "build_pemmdb_corridors_at": {"PEMMDB_corridors"},
     "check_corridors_at": {"corridors"},
     "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},
     "build_anlagenregister_at": {"update_gas_capacities_AT"},
     "build_gas_calibration_targets_at": {"update_gas_capacities_AT"},
-    "build_klien_hydro_trajectory_at": {"update_hydro_capacities_AT"},
+    "build_klien_ror_corridor_at": {"update_hydro_capacities_AT"},
     "build_nea_at": {
         "annual_demand_overrides",
         "apply_at_demand",
@@ -96,7 +96,7 @@ FEATURE_RULES: dict[str, set[str]] = {
 TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "industrial_demand_profiles"): "demand_profiles",
     ("compose_network_at", "annual_demand_overrides"): "annual_demand_overrides",
-    ("compose_network_at", "tyndp_trajectories"): "PEMMDB_trajectories",
+    ("compose_network_at", "tyndp_trajectories"): "PEMMDB_corridors",
     ("compose_network_at", "tyndp_transmission_trajectories"): "tyndp_lower_bounds",
     ("compose_network_at", "nuts3_buildings"): "klien_potential_limits",
     ("compose_network_at", "nuts3_ground"): "klien_potential_limits",
@@ -110,13 +110,13 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ): "tyndp_cross_border_flow_limits",
     ("solve_network_at", "corridors"): "corridors",
     ("validate_pypsa_at", "corridors_check"): "corridors",
-    ("build_corridors_at", "pemmdb"): "PEMMDB_trajectories",
-    ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    ("build_corridors_at", "pemmdb"): "PEMMDB_corridors",
+    ("compose_network_at", "klien_ror_corridor"): "update_hydro_capacities_AT",
     ("overwrite_powerplants_at", "anlagenregister_nuts3"): "update_gas_capacities_AT",
     ("overwrite_powerplants_at", "gas_targets"): "update_gas_capacities_AT",
     (
         "build_hydro_corridors_at",
-        "klien_ror_trajectory",
+        "klien_ror_corridor",
     ): "update_hydro_capacities_AT",
     (
         "build_inflow_totals_per_region_at",
@@ -143,13 +143,13 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
     (
         "mods/network/hydro.py",
         "add_ror_vintages",
-        "klien_ror_trajectory",
+        "klien_ror_corridor",
         "update_hydro_capacities_AT",
     ),
     (
         "scripts/pypsa-at/build_hydro_corridors_at.py",
         "apply_klien_hydro_buildout_at",
-        "klien_ror_trajectory",
+        "klien_ror_corridor",
         "update_hydro_capacities_AT",
     ),
     (
@@ -171,10 +171,10 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "annual_demand_overrides",
     ),
     (
-        "mods/network/trajectories.py",
+        "mods/network/pemmdb.py",
         "register_pemmdb_nuclear",
         "tyndp_trajectories",
-        "PEMMDB_trajectories",
+        "PEMMDB_corridors",
     ),
     (
         "mods/network/electricity.py",
@@ -225,7 +225,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
 TOGGLE_PARAMS: dict[str, tuple[str, ...]] = {
     "klien_potential_limits_enable": ("mods", "klien_potential_limits", "enable"),
     "apply_at_heat_demand": OUTSIDE_TOGGLES["apply_at_demand"],
-    "pemmdb_enable": ("mods", "PEMMDB_trajectories", "enable"),
+    "pemmdb_enable": ("mods", "PEMMDB_corridors", "enable"),
 }
 
 

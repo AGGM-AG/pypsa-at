@@ -139,7 +139,7 @@ def convert_storage_volumes_to_mwh(market_info: pd.Series) -> pd.Series:
     Parameters
     ----------
     market_info
-        Trajectory values indexed by (year, region, carrier, variable, sense).
+        Corridor values indexed by (year, region, carrier, variable, sense).
 
     Returns
     -------
@@ -228,12 +228,12 @@ def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.Da
 
 
 def apply_klien_hydro_buildout_at(
-    trajectories: pd.Series, snakemake: Snakemake
+    corridors: pd.Series, snakemake: Snakemake
 ) -> pd.Series:
     """
     Replace the national Austrian ``ror`` upper bound by the regional KLIEN corridor.
 
-    The corridor is built by ``build_klien_hydro_trajectory_at`` from the KLIEN
+    The corridor is built by ``build_klien_ror_corridor_at`` from the KLIEN
     realisable hydropower pathway per catchment, located in the model regions
     through the calibrated fleet. The national ``AT`` ror rows are dropped and
     one row per Austrian region and corridor year is written with the region's
@@ -242,7 +242,7 @@ def apply_klien_hydro_buildout_at(
 
     Parameters
     ----------
-    trajectories
+    corridors
         Source values indexed by (year, region, carrier, variable, sense).
     snakemake
         The Snakemake workflow object.
@@ -262,20 +262,20 @@ def apply_klien_hydro_buildout_at(
             "Skipping the KLIEN ror buildout for AT. config option "
             "mods.update_hydro_capacities_AT.enable is false."
         )
-        return trajectories
+        return corridors
 
-    corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
+    corridor = pd.read_csv(snakemake.input.klien_ror_corridor)
     years = {int(year) for year in corridor["year"]}
     if missing := sorted(
         int(y) for y in snakemake.params.planning_horizons if int(y) not in years
     ):
         raise ValueError(
             f"The KLIEN ror corridor has no entry for {missing}. "
-            "Check the build_klien_hydro_trajectory_at rule."
+            "Check the build_klien_ror_corridor_at rule."
         )
-    regions = trajectories.index.get_level_values("region")
-    carriers = trajectories.index.get_level_values("carrier")
-    trajectories = trajectories[~((regions == "AT") & (carriers == "ror"))]
+    regions = corridors.index.get_level_values("region")
+    carriers = corridors.index.get_level_values("carrier")
+    corridors = corridors[~((regions == "AT") & (carriers == "ror"))]
     regional = pd.Series(
         corridor["value"].to_numpy(),
         index=pd.MultiIndex.from_arrays(
@@ -286,21 +286,21 @@ def apply_klien_hydro_buildout_at(
                 ["Generator-p_nom"] * len(corridor),
                 ["max"] * len(corridor),
             ],
-            names=trajectories.index.names,
+            names=corridors.index.names,
         ),
-        name=trajectories.name,
+        name=corridors.name,
     )
     logger.info(f"KLIEN ror corridor for AT: {corridor['region'].nunique()} regions.")
-    return pd.concat([trajectories, regional]).sort_index()
+    return pd.concat([corridors, regional]).sort_index()
 
 
-def to_register(trajectories: pd.Series, horizons: list[int]) -> pd.DataFrame:
+def to_register(corridors: pd.Series, horizons: list[int]) -> pd.DataFrame:
     """
     Turn hydro source values into register rows.
 
     Parameters
     ----------
-    trajectories
+    corridors
         Source values indexed by (year, region, carrier, variable, sense), with
         ``variable`` as ``<component>-<attribute>``.
     horizons
@@ -312,7 +312,7 @@ def to_register(trajectories: pd.Series, horizons: list[int]) -> pd.DataFrame:
         Register rows: ``capacity``, ``total``, horizon scope, measured at port
         0 (empty ``bus_carrier``). Kosovo shares the Serbian row.
     """
-    long = trajectories.rename("value").reset_index()
+    long = corridors.rename("value").reset_index()
     long["component"] = long["variable"].str.split("-").str[0]
     proxied = {source: proxy for proxy, source in PROXIES.items()}
     long["location"] = long["region"].map(

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Unit tests for mods/network/trajectories.py — PEMMDB trajectory aggregation and KLIEN regional mapping."""
+"""Unit tests for mods/network/pemmdb.py — PEMMDB band aggregation and KLIEN regional mapping."""
 
 import re
 
@@ -19,24 +19,24 @@ from shapely.geometry import box
 from mods.constants import TYNDP_TO_PYPSA_LOCATION
 from mods.constraints.corridor_register import validate_register
 from mods.constraints.corridors import prepare_corridors
-from mods.network.trajectories import (
+from mods.network.pemmdb import (
     aggregate_by_cluster_and_country,
     register_extendable_nuclear,
 )
 
 # ---------------------------------------------------------------------------
-# PEMMDB trajectory aggregation
+# PEMMDB band aggregation
 # ---------------------------------------------------------------------------
 
 
-def _make_trajectories(rows: list[dict]) -> pd.DataFrame:
+def _make_bands(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(
         rows, columns=["bus", "pypsa_eur_carrier", "p_nom_min", "p_nom_max"]
     )
 
 
 def test_basic_aggregation():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "BE00",
@@ -54,7 +54,7 @@ def test_basic_aggregation():
 
 def test_multiple_tyndp_buses_sum_to_location():
     # NO has three TYNDP nodes: NOS0, NOM1, NON1 → all map to "NO"
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "NOS0",
@@ -84,7 +84,7 @@ def test_multiple_tyndp_buses_sum_to_location():
 def test_sub_national_locations_kept_separate():
     # DK has DKW1 → DK0 and DKE1 → DK1; the locations stay separate — no
     # country-level ("DK") roll-up is produced.
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "DKW1",
@@ -109,7 +109,7 @@ def test_sub_national_locations_kept_separate():
 
 
 def test_skip_countries_filters_locations():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "BE00",
@@ -133,7 +133,7 @@ def test_skip_countries_filters_locations():
 
 
 def test_unmapped_bus_raises():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "XX99",
@@ -148,7 +148,7 @@ def test_unmapped_bus_raises():
 
 
 def test_multiple_carriers():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "PL00",
@@ -170,7 +170,7 @@ def test_multiple_carriers():
 
 
 def test_result_index_names():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "CH00",
@@ -352,12 +352,14 @@ def test_nuclear_row_counts_every_vintage_in_electrical_units():
     assert report.loc[0, "method"] == "constraint"
 
 
-def test_nuclear_corridor_below_the_fleet_is_reported():
+def test_nuclear_corridor_below_the_fleet_keeps_the_fleet():
     n = _nuclear_network({"CZ": [12000.0]})  # 3912 MW_el
     register_extendable_nuclear(n, _nuclear_traj(0.0, 3000.0), 2040, _COSTS)
 
-    with pytest.raises(ValueError, match="below the existing"):
-        prepare_corridors(n, _nuclear_row("CZ", 3000.0), 2040, 2025, 0.1)
+    report = prepare_corridors(n, _nuclear_row("CZ", 3000.0), 2040, 2025, 0.1)
+
+    assert report.loc[0, "bound"] == pytest.approx(12000.0 * _NUCLEAR_EFF)
+    assert report.loc[0, "raised_by"] == "fleet_above_corridor"
 
 
 # ---------------------------------------------------------------------------

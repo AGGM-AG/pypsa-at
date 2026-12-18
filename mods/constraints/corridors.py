@@ -61,6 +61,9 @@ NOMINAL = {
     "StorageUnit": "p_nom",
 }
 GLOBAL_PREFIX = "GlobalConstraint-"
+# Temporary (D5 on PR #273): keep a fleet above its PEMMDB corridor until the
+# fleet follows PEMMDB (F-HY-01-REQ-05, F-OT-04); see fleet_floor().
+KEEP_FLEET_ABOVE_CORRIDOR = True
 SNAPSHOT_PREFIX = "Corridor-"
 
 
@@ -583,6 +586,51 @@ def _check_locations_exist(n: pypsa.Network, row: pd.Series) -> None:
             )
 
 
+def fleet_floor(
+    row: pd.Series, horizon: int, base_year: int, fleet: float
+) -> tuple[float, str]:
+    """
+    Raise an upper capacity bound to the existing fleet where the fleet is larger.
+
+    Two rules keep a fleet that already exceeds its corridor instead of failing
+    the run:
+
+    - ``base_year``: in the base year the ceiling outside Austria and Germany is
+      the larger of the existing fleet and the corridor (F-TC-10-REQ-01). This
+      rule is permanent.
+    - ``fleet_above_corridor``: in later horizons the PEMMDB upper bands of
+      several countries lie below the fleet, because the fleet does not follow
+      PEMMDB yet (F-HY-01-REQ-05, F-OT-04). This rule is temporary: set
+      :data:`KEEP_FLEET_ABOVE_CORRIDOR` to ``False`` when those features are
+      implemented; ``test_no_upper_row_below_the_fleet`` then passes and its
+      strict ``xfail`` marker fails until it is removed.
+
+    Parameters
+    ----------
+    row
+        A capacity row.
+    horizon
+        Planning horizon.
+    base_year
+        First planning horizon.
+    fleet
+        Existing capacity plus the minimum of the extendable components.
+
+    Returns
+    -------
+    :
+        The bound to apply and the rule that raised it (empty if none).
+    """
+    bound = float(row[str(horizon)])
+    if row["accessor"] != "capacity" or row["sense"] != "max" or fleet <= bound:
+        return bound, ""
+    if horizon == base_year:
+        return fleet, "base_year"
+    if KEEP_FLEET_ABOVE_CORRIDOR:
+        return fleet, "fleet_above_corridor"
+    return bound, ""
+
+
 def prepare_corridors(
     n: pypsa.Network,
     register: pd.DataFrame,
@@ -654,15 +702,18 @@ def prepare_corridors(
             line["fid_vintages"] = (
                 ranges["existing"] if row["basis"] == "additions" else 0.0
             )
-            if (
-                horizon == base_year
-                and method != "calibration"
-                and row["sense"] == "max"
-            ):
-                # F-TC-10-REQ-01: outside AT and DE the base-year ceiling is the
-                # larger of the existing fleet and the corridor
-                fleet = ranges["existing"] + ranges["ext_min"]
-                line["bound"] = max(line["bound"], fleet)
+            line["corridor"] = line["bound"]
+            line["raised_by"] = ""
+            if method in ("constraint", "attribute"):
+                line["bound"], line["raised_by"] = fleet_floor(
+                    row, horizon, base_year, ranges["existing"] + ranges["ext_min"]
+                )
+                if line["raised_by"] == "fleet_above_corridor":
+                    logger.warning(
+                        f"{name}: existing fleet {line['bound']:.2f} is above the "
+                        f"corridor {line['corridor']:.2f}; the fleet is kept and "
+                        "nothing is added (until F-OT-04)."
+                    )
         lines.append(line)
         selections[name] = selection
     report = pd.DataFrame(lines)
@@ -860,14 +911,12 @@ def check_corridors(
         if isinstance(value, pd.Series):
             value = value.max() if row["sense"] == "max" else value.min()
         value = float(value)
-        if (
-            method == "applied"
-            and row["accessor"] == "capacity"
-            and horizon == base_year
-        ):
-            if row["sense"] == "max" and not row["location"].startswith("DE"):
-                fleet = capacity_ranges(n, row, selection, base_year)
-                bound = max(bound, fleet["existing"] + fleet["ext_min"])
+        raised_by = ""
+        if method == "applied" and row["accessor"] == "capacity":
+            fleet = capacity_ranges(n, row, selection, base_year)
+            bound, raised_by = fleet_floor(
+                row, horizon, base_year, fleet["existing"] + fleet["ext_min"]
+            )
         slack = bound - value if row["sense"] == "max" else value - bound
         dual = (
             n.global_constraints.at[names[0], "mu"]
@@ -879,6 +928,8 @@ def check_corridors(
             | {
                 "horizon": horizon,
                 "method": method,
+                "corridor": float(row[column]),
+                "raised_by": raised_by,
                 "bound": bound,
                 "value": value,
                 "slack": slack,
@@ -889,7 +940,17 @@ def check_corridors(
     return pd.DataFrame(
         lines,
         columns=KEY_COLUMNS
-        + ["horizon", "method", "bound", "value", "slack", "dual", "violated"],
+        + [
+            "horizon",
+            "method",
+            "corridor",
+            "raised_by",
+            "bound",
+            "value",
+            "slack",
+            "dual",
+            "violated",
+        ],
     )
 
 

@@ -125,13 +125,13 @@ def test_hydro_rows_equal_klien_corridor(nc: NetworkCollection, run_resource) ->
     """
     The AT ror rows of the register equal the KLIEN corridor (F-SC-02-REQ-01 crit. 6).
 
-    The corridor is ``klien_ror_trajectory.csv`` built by
-    ``build_klien_hydro_trajectory_at``, one row per Austrian region and horizon;
+    The corridor is ``klien_ror_corridor.csv`` built by
+    ``build_klien_ror_corridor_at``, one row per Austrian region and horizon;
     no national AT ror row remains.
     """
     require_config(nc, "mods", "update_hydro_capacities_AT", enable=False)
     n = next(iter(nc.networks.values()))
-    corridor = run_resource(n, "klien_ror_trajectory.csv")
+    corridor = run_resource(n, "klien_ror_corridor.csv")
     rows = run_resource(n, "corridors/hydro.csv")
     ror = rows[rows["carrier"] == "ror"].set_index("location")
     assert "AT" not in ror.index, "national AT ror row still present"
@@ -165,7 +165,7 @@ def test_storage_volumes_are_converted_to_mwh():
 def _corridor_snakemake(tmp_path, enabled: bool = True, years=(2025, 2030)):
     from types import SimpleNamespace
 
-    corridor = tmp_path / "klien_ror_trajectory.csv"
+    corridor = tmp_path / "klien_ror_corridor.csv"
     pd.DataFrame(
         {
             "year": [2025, 2025, 2030, 2030],
@@ -177,7 +177,7 @@ def _corridor_snakemake(tmp_path, enabled: bool = True, years=(2025, 2030)):
         params=SimpleNamespace(
             update_hydro_capacities_AT=enabled, planning_horizons=list(years)
         ),
-        input=SimpleNamespace(klien_ror_trajectory=str(corridor)),
+        input=SimpleNamespace(klien_ror_corridor=str(corridor)),
     )
 
 

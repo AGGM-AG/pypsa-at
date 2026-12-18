@@ -388,7 +388,7 @@ def add_ror_vintages(
         The pre-network to be modified in place.
     snakemake
         The Snakemake workflow object; ``input.corridors`` and
-        ``input.klien_ror_trajectory`` are read, ``wildcards.horizon``
+        ``input.klien_ror_corridor`` are read, ``wildcards.horizon``
         gives the year.
     costs
         Processed cost DataFrame for the current planning horizon.
@@ -424,7 +424,7 @@ def add_ror_vintages(
 
     ror_yield = pd.Series(1.0, index=vintages.index)
     if snakemake.params.update_hydro_capacities_AT["enable"]:
-        corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
+        corridor = pd.read_csv(snakemake.input.klien_ror_corridor)
         factors = corridor[corridor["year"].astype(int) == year].set_index("region")[
             "yield_factor"
         ]

@@ -115,7 +115,7 @@ def test_utility_solar_proxy_only_without_own_band():
 
 def test_bands_are_summed_per_location():
     location_mapping = {"CZ00": "CZ", "DKE1": "DK1", "DKW1": "DK1"}
-    trajectories = pd.DataFrame(
+    bands = pd.DataFrame(
         {
             "bus": ["CZ00", "DKE1", "DKW1"],
             "pypsa_eur_carrier": ["onwind"] * 3,
@@ -124,27 +124,25 @@ def test_bands_are_summed_per_location():
             "p_nom_max": [10.0, 20.0, 30.0],
         }
     )
-    bands = bands_per_location(trajectories, location_mapping).set_index("location")
+    bands = bands_per_location(bands, location_mapping).set_index("location")
     assert bands.loc["DK1", "p_nom_max"] == 50.0
 
 
 def test_pemmdb_rows_equal_the_bands(nc: NetworkCollection, project_root: Path) -> None:
     """Every PEMMDB row equals the summed band of its location in a TYNDP year."""
-    require_config(nc, "mods", "PEMMDB_trajectories", enable=False)
+    require_config(nc, "mods", "PEMMDB_corridors", enable=False)
     n = next(iter(nc.networks.values()))
     config = network_config(n)
     rows = pd.read_csv(run_resource_path(n, project_root, "corridors/pemmdb.csv"))
-    trajectories = pd.read_csv(
-        run_resource_path(n, project_root, "tyndp_trajectories.csv")
-    )
+    bands = pd.read_csv(run_resource_path(n, project_root, "tyndp_trajectories.csv"))
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
         config["mods"]["modify_nuts3_shapes"]["clustering"],
     )
-    bands = bands_per_location(trajectories, location_mapping)
+    bands = bands_per_location(bands, location_mapping)
     carriers = {carrier: pemmdb for pemmdb, (_, carrier, _) in TECHNOLOGIES.items()}
     years = [y for y in config["planning_horizons"] if y in set(bands["year"])]
-    skip = tuple(config["mods"]["PEMMDB_trajectories"]["skip_countries"])
+    skip = tuple(config["mods"]["PEMMDB_corridors"]["skip_countries"])
     proxied = {"BE", "CH", "NO", "SI", "GB1"}
     compared = 0
     for _, row in rows.iterrows():

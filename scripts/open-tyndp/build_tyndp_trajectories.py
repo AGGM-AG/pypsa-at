@@ -44,7 +44,7 @@ def collapse_nuclear_scenarios(df: pd.DataFrame, tyndp_scenario: str) -> pd.Data
         ``pyear``, ``p_nom_min``, ``p_nom_max``, ``index_carrier``, and the
         remaining metadata columns.
     tyndp_scenario:
-        Configured TYNDP scenario key (``mods.PEMMDB_trajectories.tyndp_scenario``).
+        Configured TYNDP scenario key (``mods.PEMMDB_corridors.tyndp_scenario``).
 
     Returns
     -------

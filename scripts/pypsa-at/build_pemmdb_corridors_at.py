@@ -6,7 +6,7 @@
 Write the PEMMDB rows of the corridor register (F-SC-02, F-OT-01).
 
 The TYNDP PEMMDB capacity bands (``tyndp_trajectories.csv``) of every modelled
-country outside ``mods.PEMMDB_trajectories.skip_countries`` become ``capacity``
+country outside ``mods.PEMMDB_corridors.skip_countries`` become ``capacity``
 rows of the register format (:mod:`mods.constraints.corridor_register`):
 ``total`` basis, horizon scope, one row per bound. A band counts every vintage,
 the existing fleet included; the constraint code adds no brownfield arithmetic.
@@ -43,7 +43,7 @@ from snakemake.script import Snakemake
 
 from mods.constants import PROXIES
 from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
-from mods.network.trajectories import aggregate_by_cluster_and_country
+from mods.network.pemmdb import aggregate_by_cluster_and_country
 from mods.utils import resolve_tyndp_locations
 from scripts._helpers import configure_logging, set_scenario_config
 
@@ -65,15 +65,13 @@ SOLAR_PROXIES = {"BE": "NL", "CH": "AT", "NO": "SE", "SI": "SK"}
 ZERO_BANDS = {("GB1", "H2 Electrolysis")}
 
 
-def bands_per_location(
-    trajectories: pd.DataFrame, location_mapping: dict
-) -> pd.DataFrame:
+def bands_per_location(bands: pd.DataFrame, location_mapping: dict) -> pd.DataFrame:
     """
     Sum the bands of the TYNDP nodes per model location, carrier and year.
 
     Parameters
     ----------
-    trajectories
+    bands
         ``tyndp_trajectories.csv``.
     location_mapping
         The TYNDP location mapping of the clustering.
@@ -85,7 +83,7 @@ def bands_per_location(
         ``p_nom_max``.
     """
     parts = []
-    for year, group in trajectories.groupby("pyear"):
+    for year, group in bands.groupby("pyear"):
         bands = aggregate_by_cluster_and_country(group, location_mapping)
         parts.append(bands.reset_index().assign(year=int(year)))
     return pd.concat(parts, ignore_index=True)
@@ -234,8 +232,8 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels, snakemake.params.custom_clustering
     )
-    trajectories = pd.read_csv(snakemake.input.tyndp_trajectories)
-    bands = bands_per_location(trajectories, location_mapping)
+    bands = pd.read_csv(snakemake.input.tyndp_trajectories)
+    bands = bands_per_location(bands, location_mapping)
     # the model locations of the countries the run models; Kosovo is covered
     # by the joint Serbian row
     locations = sorted(

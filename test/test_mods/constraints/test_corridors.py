@@ -18,6 +18,7 @@ import pypsa
 import pytest
 from pypsa import NetworkCollection
 
+from mods.constraints import corridors
 from mods.constraints.corridor_register import row_name, validate_register
 from mods.constraints.corridors import (
     GLOBAL_PREFIX,
@@ -562,6 +563,7 @@ class TestBaseYear:
         reg = register(row(location="CH", carrier="ror", value=1.0))
         report = solve(n, reg, horizon=BASE_YEAR)
         assert report.loc[0, "bound"] == pytest.approx(3.0)
+        assert report.loc[0, "raised_by"] == "base_year"
         assert n.generators.at["CH ror-2030", "p_nom_opt"] == pytest.approx(
             0.0, abs=TOL
         )
@@ -573,18 +575,27 @@ class TestBaseYear:
         assert report.loc[0, "method"] == "calibration"
 
 
-class TestStaticConflicts:
-    def test_upper_bound_below_fixed_capacity(self):
-        n = network()
-        with pytest.raises(ValueError, match="below the existing"):
-            prepare_corridors(
-                n,
-                register(row(location="DE", carrier="gas", value=10.0)),
-                HORIZON,
-                BASE_YEAR,
-                TOL,
-            )
+class TestFleetAboveCorridor:
+    """Temporary rule of D5 (PR #273) until the fleet follows PEMMDB (F-OT-04)."""
 
+    def _report(self):
+        n = network()
+        reg = register(row(location="DE", carrier="gas", value=10.0))
+        return prepare_corridors(n, reg, HORIZON, BASE_YEAR, TOL)
+
+    def test_fleet_above_the_corridor_is_kept(self):
+        report = self._report()
+        assert report.loc[0, "corridor"] == pytest.approx(10.0)
+        assert report.loc[0, "bound"] > 10.0
+        assert report.loc[0, "raised_by"] == "fleet_above_corridor"
+
+    def test_without_the_rule_the_conflict_fails(self, monkeypatch):
+        monkeypatch.setattr(corridors, "KEEP_FLEET_ABOVE_CORRIDOR", False)
+        with pytest.raises(ValueError, match="below the existing"):
+            self._report()
+
+
+class TestStaticConflicts:
     def test_lower_bound_above_reachable_capacity(self):
         n = network()
         n.generators.loc["AT12 solar-hsat-2030", "p_nom_max"] = 1.0
@@ -666,3 +677,23 @@ def test_corridors_hold_on_the_solved_networks(
                 assert n.global_constraints.at[name, "constant"] == pytest.approx(
                     c["bound"]
                 )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Temporary until the fleet follows PEMMDB (F-HY-01-REQ-05, F-OT-04): "
+    "when this passes, set corridors.KEEP_FLEET_ABOVE_CORRIDOR to False and "
+    "remove this marker (D5 on PR #273).",
+)
+def test_no_upper_row_below_the_fleet(nc: NetworkCollection, run_resource) -> None:
+    """After the base year no upper capacity row lies below the existing fleet."""
+    cfg = require_config(nc, "mods", "corridors", enable=False)
+    raised = []
+    for year, n in nc.networks.items():
+        horizons = [int(y) for y in network_config(n)["planning_horizons"]]
+        register = validate_register(run_resource(n, "corridors.csv"), horizons)
+        check = check_corridors(n, register, int(year), min(horizons), cfg["tol"])
+        raised += check.loc[check["raised_by"] == "fleet_above_corridor"].to_dict(
+            "records"
+        )
+    assert not raised, pd.DataFrame(raised)[["location", "carrier", "horizon"]]

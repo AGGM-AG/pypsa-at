@@ -268,7 +268,7 @@ class TestRorVintages:
 
         corridors = tmp_path / "corridors.csv"
         self._corridors().to_csv(corridors, index=False)
-        klien = tmp_path / "klien_ror_trajectory.csv"
+        klien = tmp_path / "klien_ror_corridor.csv"
         rows = (
             pd.DataFrame(
                 {
@@ -284,7 +284,7 @@ class TestRorVintages:
         return SimpleNamespace(
             wildcards=SimpleNamespace(horizon="2030"),
             input=SimpleNamespace(
-                corridors=str(corridors), klien_ror_trajectory=str(klien)
+                corridors=str(corridors), klien_ror_corridor=str(klien)
             ),
             params=SimpleNamespace(update_hydro_capacities_AT={"enable": True}),
         )

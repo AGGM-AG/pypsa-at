@@ -301,7 +301,7 @@ solving:
           # EAG §4 (4): hydropower generation is to rise by 5 TWh/a by 2030
           # on basis of about 42 TWh (Statistik Austria accounting, incl. PHS inflow).
           # Note, that this constraint cannot be reached for dry weather years and
-          # limited RoR capacity expansion trajectories.
+          # limited RoR capacity expansion corridors.
           2030: 47
       biomass:
         AT:
@@ -416,7 +416,7 @@ mods:
     enable: true
     scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
-  PEMMDB_trajectories:
+  PEMMDB_corridors:
     enable: true
     tyndp_scenario: All  # All — default TYNDP 2024 scenario with complete list of techs.
                          # Other options fail during runtime due to missing techs.

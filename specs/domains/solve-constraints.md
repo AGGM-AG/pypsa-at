@@ -109,7 +109,7 @@ from any file but the register. The register serves any planning horizon between
 
 Today one configured callback exists, but bounds also reach the model through four separate
 mechanisms: PyPSA-DE `limits_capacity_*`/`limits_volume_*` (used by [F-RG-02](../FEATURE-MAP.md#f-rg-02)),
-`mods.PEMMDB_trajectories` ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), `mods.tyndp_lower_bounds` ([F-EG-05](../FEATURE-MAP.md#f-eg-05)) and
+`mods.PEMMDB_corridors` ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), `mods.tyndp_lower_bounds` ([F-EG-05](../FEATURE-MAP.md#f-eg-05)) and
 `add_ror_vintages`, which writes `p_nom_max` from the trajectories file ([F-HY-04](../FEATURE-MAP.md#f-hy-04),
 `mods/network/hydro.py:379-431` on pypsa-at `main` after `b51d772ee`). `trajectories.csv`
 covers nominal capacities only and is written by the hydro corridors of [F-HY-03](../FEATURE-MAP.md#f-hy-03). Years and
@@ -214,7 +214,11 @@ reported and a violated row to fail the run.
    same row; a row that contradicts `p_nom_min`/`p_nom_max` or the existing capacity of the
    components it addresses; an `additions` lower bound above a `total` upper bound of the same
    components and horizon minus their existing capacity; a constraint name that already exists
-   in the Linopy model or in `n.global_constraints`. [T]
+   in the Linopy model or in `n.global_constraints`. Until the fleet outside AT and DE follows
+   PEMMDB ([F-HY-01-REQ-05](hydropower.md#f-hy-01-req-05--fleet-outside-austria-powerplantmatching-in-the-base-year-pemmdb-from-the-first-tyndp-year) criterion 3, [F-OT-04-REQ-01](opentyndp.md#f-ot-04-req-01--eu-fleet-follows-pemmdb-from-the-first-tyndp-year)), an upper `capacity` row below the
+   existing capacity is an exception: the bound becomes the existing capacity, nothing is
+   added, and the report and the check table name the row. A strict expected-failure test
+   that no such row remains marks when the exception is removed. [T]
 5. Unknown quantities, components, carriers, locations, bases or scopes, invalid bounds and
    rows with the same key are explicit errors; nothing is silently skipped. [T]
 6. Before the solve, a report lists for every `total` lower-bound row the existing capacity of

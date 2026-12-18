@@ -6,7 +6,7 @@
 
 import pandas as pd
 import pytest
-from build_klien_hydro_trajectory_at import (
+from build_klien_ror_corridor_at import (
     COLUMNS,
     KLIEN_BASE_YEAR,
     KLIEN_LAST_YEAR,
