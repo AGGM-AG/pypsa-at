@@ -5,21 +5,23 @@
 """Shared utilities used by both `mods.constraints` and `mods.network` subpackages."""
 
 import logging
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit, urlunsplit
 
-import geopandas as gpd
 import pandas as pd
 import pypsa
-import xarray as xr
 from pypsa import Network
 from snakemake.script import Snakemake
 
 from mods.constants import ISLAND_SPLIT_NODES, TYNDP_TO_PYPSA_LOCATION
-from scripts._helpers import load_costs
-from scripts.add_electricity import load_and_aggregate_powerplants
 
 logger = logging.getLogger(__name__)
+
+# root of the pypsa-at working tree that holds this code
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 __all__ = ["get_tyndp_location", "get_relevant_links_and_lines"]
 
@@ -242,72 +244,179 @@ def network_config(n: Network) -> dict:
 
 def attach_resources_to_network_meta(n: Network, snakemake: Snakemake) -> None:
     """
-    Attaches given resources to the mets object of the network.
+    Attach the AT input tables that reports read to the network metadata.
 
-    This function adds a dictionary under n.meta["resources"] containing relevant resource data for testing and
-    post-processing.
+    The tables go under ``n.meta["resources"]``. Reports (statistics store,
+    evaluations, IAMC export) read them from an archived network without the
+    source code; tables that only tests read stay out (F-SC-08-REQ-01).
 
     Parameters
     ----------
     n
         The pypsa network
     snakemake
-        The Snakemake workflow object providing inputs, params, and config.
+        The Snakemake workflow object; ``params.report_tables`` maps table
+        names to their input files.
+
+    Returns
+    -------
+    :
+        Modifies network inplace.
+
+    Raises
+    ------
+    ValueError
+        If a table has no reader.
+    """
+    for name, file in snakemake.params.report_tables.items():
+        if name not in REPORT_TABLE_READERS:
+            raise ValueError(f"No reader for the report table '{name}' ({file}).")
+        table = REPORT_TABLE_READERS[name](Path(file), snakemake)
+        attach_resource_to_network_meta(n, {name: table})
+    n.name = f"PyPSA-AT Network {snakemake.wildcards.horizon}"
+
+
+def _read_energy_totals(path: Path, snakemake: Snakemake) -> dict:
+    """
+    Read the energy totals of the energy-totals year as a tight dictionary.
+
+    Parameters
+    ----------
+    path
+        The ``energy_totals.csv`` resource.
+    snakemake
+        The Snakemake object of the solve; ``params.energy_totals_year``
+        selects the year.
+
+    Returns
+    -------
+    :
+        The table in ``orient="tight"`` form, as ``evals`` reads it.
+    """
+    return (
+        pd.read_csv(path, index_col=[0, 1])
+        .xs(snakemake.params["energy_totals_year"], level="year")
+        .to_dict(orient="tight")
+    )
+
+
+# readers of the tables in REPORT_TABLES of rules/pypsa-at/solve.smk
+REPORT_TABLE_READERS: dict[str, Callable[[Path, Snakemake], dict]] = {
+    "energy_totals": _read_energy_totals,
+}
+
+
+def _git(*args: str, cwd: Path) -> str:
+    """
+    Run a git command and return its stripped standard output.
+
+    Parameters
+    ----------
+    *args
+        Arguments of the git command, e.g. ``"rev-parse", "HEAD"``.
+    cwd
+        The directory git runs in.
+
+    Returns
+    -------
+    :
+        The output of the command.
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        If git exits with an error.
+    """
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _strip_credentials(url: str) -> str:
+    """
+    Remove user information, query and fragment from a remote URL.
+
+    A URL with a scheme (``https://``, ``ssh://``, ...) keeps only scheme,
+    host and path, so no token or password reaches ``n.meta`` or the logs.
+    The scp-like form ``user@host:path`` has no field for a secret and stays.
+
+    Parameters
+    ----------
+    url
+        The remote URL as git reports it.
+
+    Returns
+    -------
+    :
+        The URL without credentials.
+    """
+    parts = urlsplit(url)
+    if not parts.scheme:
+        return url
+    host = parts.netloc.rsplit("@", 1)[-1]
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))
+
+
+def code_provenance(repo: Path = REPO_ROOT) -> dict[str, Any]:
+    """
+    Return the commit, repository URL and dirty flag of a pypsa-at checkout.
+
+    The repository URL is the ``origin`` remote, so a fork reports its own
+    URL; credentials are removed. The tree is dirty when a
+    tracked file has uncommitted changes; untracked files do not count.
+
+    Parameters
+    ----------
+    repo
+        Root of the git working tree.
+
+    Returns
+    -------
+    :
+        ``{"commit": str, "repository": str, "dirty": bool}``
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        If ``repo`` is no git working tree or has no ``origin`` remote.
+    """
+    # one status call gives commit and dirty flag of the same checkout state
+    status = _git(
+        "status", "--porcelain=v2", "--branch", "--untracked-files=no", cwd=repo
+    ).splitlines()
+    commit = next(
+        line.removeprefix("# branch.oid ")
+        for line in status
+        if line.startswith("# branch.oid ")
+    )
+    return {
+        "commit": commit,
+        "repository": _strip_credentials(_git("remote", "get-url", "origin", cwd=repo)),
+        "dirty": any(not line.startswith("#") for line in status),
+    }
+
+
+def attach_provenance_to_network_meta(n: Network, repo: Path = REPO_ROOT) -> None:
+    """
+    Write the code provenance of the run into ``n.meta["provenance"]``.
+
+    Called before the solve, so a failure stops the run before a network is
+    written (F-SC-08-REQ-01).
+
+    Parameters
+    ----------
+    n
+        The pypsa network
+    repo
+        Root of the git working tree of the code that runs.
 
     Returns
     -------
     :
         Modifies network inplace.
     """
-    resources = snakemake.params.resource_meta
-    energy_year = snakemake.params["energy_totals_year"]
-    investment_year = snakemake.wildcards.horizon
-
-    filename_readers = {
-        "energy_totals": lambda path: (
-            pd.read_csv(path, index_col=[0, 1])
-            .xs(energy_year, level="year")
-            .to_dict(orient="tight")
-        ),
-        # one row per country: the 1990 baseline of the national CO2 budgets
-        "co2_totals": lambda path: (
-            pd.read_csv(path, index_col=[0, 1])
-            .xs(1990, level="year")
-            .to_dict(orient="tight")
-        ),
-        "aggm_gas_pipeline_data": lambda path: pd.read_csv(path, index_col=0).to_dict(),
-        "inflow_data": lambda path: (
-            xr.open_dataarray(path)
-            .assign_coords(time=lambda ds: pd.to_datetime(ds.time.values).astype(str))
-            .to_dict()
-        ),
-        "powerplants": lambda path: load_and_aggregate_powerplants(
-            path,
-            load_costs(snakemake.input.costs),
-            snakemake.params.consider_efficiency_classes,
-            snakemake.params.aggregation_strategies,
-            snakemake.params.exclude_carriers,
-        ).to_dict(),
-    }
-    suffix_readers = {
-        ".nc": lambda path: xr.open_dataarray(path).to_dict(),
-        ".csv": lambda path: pd.read_csv(path).to_dict(),
-        ".geopandas": lambda path: gpd.read_file(path).to_dict(),
-    }
-
-    for name, file in resources.items():
-        path = Path(file)
-        suffix = path.suffix
-        if name in filename_readers:
-            attach_resource_to_network_meta(n, {name: filename_readers[name](path)})
-        elif suffix in suffix_readers:
-            attach_resource_to_network_meta(n, {name: suffix_readers[suffix](path)})
-        else:
-            logger.warning(
-                f"Unknown file name {name} and extension {path.suffix}. Attaching file path"
-            )
-            attach_resource_to_network_meta(n, {name: file})
-    n.name = f"PyPSA-AT Network {investment_year}"
+    n.meta["provenance"] = code_provenance(repo)
+    logger.info(f"Attached code provenance {n.meta['provenance']} to network meta.")
 
 
 def resolve_tyndp_locations(

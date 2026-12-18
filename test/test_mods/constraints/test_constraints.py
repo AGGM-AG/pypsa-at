@@ -22,7 +22,7 @@ from mods.constraints.production import (
 )
 from mods.utils import get_relevant_links_and_lines, network_config
 from scripts.prepare_sector_network import determine_emission_sectors
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 
 def test_production_targets(nc):
@@ -293,7 +293,7 @@ class TestComputeElectricityFraction:
         assert result["AT0 gas CHP"] == pytest.approx(0.5)
 
 
-def test_national_co2_budget_constraint(nc):
+def test_national_co2_budget_constraint(nc, run_resource):
     """
     Make sure the national CO2 budget constraints are adhered to.
     """
@@ -317,8 +317,9 @@ def test_national_co2_budget_constraint(nc):
         energy_totals = pd.DataFrame.from_dict(
             n.meta["resources"]["energy_totals"], orient="tight"
         )
-        co2_totals = pd.DataFrame.from_dict(
-            n.meta["resources"]["co2_totals"], orient="tight"
+        # one row per country: the 1990 baseline of the national CO2 budgets
+        co2_totals = run_resource(n, "co2_totals.csv", index_col=[0, 1]).xs(
+            1990, level="year"
         )
         sectors = determine_emission_sectors(
             network_config(n)["sector"], international_bunkers=True
@@ -833,9 +834,8 @@ def test_tyndp_ntc_flow_limits_satisfied(nc, pytestconfig):
     require_config(nc, "mods", "tyndp_cross_border_flow_limits", enable=False)
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
 
-    ntc_path = (
-        run_resources_path(nc[nc.index[0]], pytestconfig.rootpath)
-        / "tyndp_transmission_trajectories.csv"
+    ntc_path = run_resource_path(
+        nc[nc.index[0]], pytestconfig.rootpath, "tyndp_transmission_trajectories.csv"
     )
     ntc_df = pd.read_csv(ntc_path)
 

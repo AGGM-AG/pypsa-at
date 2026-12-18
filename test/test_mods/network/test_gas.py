@@ -778,13 +778,13 @@ class TestBrownfieldGasNetworkLinks:
         return nc.networks["2025"]
 
     @pytest.fixture(scope="class")
-    def aggm_data(self, brownfield_network) -> pd.DataFrame:
+    def aggm_data(self, brownfield_network, run_resource) -> pd.DataFrame:
         """
         Raw corridors touching AT are all dropped by update_gas_transport_data.
         Any AT corridor left in the merged resource originates from the AGGM input data.
         """
-        merged = pd.DataFrame.from_dict(
-            brownfield_network.meta["resources"]["aggm_gas_pipeline_data"]
+        merged = run_resource(
+            brownfield_network, "gas_network_clustered.csv", index_col=0
         )
         at_bus0 = merged["bus0"].str.startswith("AT")
         at_bus1 = merged["bus1"].str.startswith("AT")
@@ -1759,10 +1759,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         return nc.networks["2025"]
 
     @pytest.fixture(scope="class")
-    def asymmetric_corridors(self, brownfield_network) -> pd.DataFrame:
+    def asymmetric_corridors(self, brownfield_network, run_resource) -> pd.DataFrame:
         """Built corridors whose two flow directions differ."""
-        merged = pd.DataFrame.from_dict(
-            brownfield_network.meta["resources"]["aggm_gas_pipeline_data"]
+        merged = run_resource(
+            brownfield_network, "gas_network_clustered.csv", index_col=0
         )
         asymmetric = merged[merged["p_min_pu"].between(-1, 0, inclusive="neither")]
         built = asymmetric[asymmetric.index.isin(brownfield_network.links.index)]
@@ -1824,10 +1824,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         assert (costs == 0).all()
 
     @pytest.fixture(scope="class")
-    def one_way_corridors(self, brownfield_network) -> pd.DataFrame:
+    def one_way_corridors(self, brownfield_network, run_resource) -> pd.DataFrame:
         """Built Austrian one-way corridors."""
-        merged = pd.DataFrame.from_dict(
-            brownfield_network.meta["resources"]["aggm_gas_pipeline_data"]
+        merged = run_resource(
+            brownfield_network, "gas_network_clustered.csv", index_col=0
         )
         austrian = merged["bus0"].str.startswith("AT") | merged["bus1"].str.startswith(
             "AT"
@@ -1966,9 +1966,9 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
         return links
 
     @staticmethod
-    def austrian_targets(n: pypsa.Network) -> pd.Series:
+    def austrian_targets(n: pypsa.Network, run_resource) -> pd.Series:
         """AGGM target capacity per built Austrian gas pipeline corridor."""
-        merged = pd.DataFrame.from_dict(n.meta["resources"]["aggm_gas_pipeline_data"])
+        merged = run_resource(n, "gas_network_clustered.csv", index_col=0)
         austrian = merged["bus0"].str.startswith("AT") | merged["bus1"].str.startswith(
             "AT"
         )
@@ -2028,7 +2028,7 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
             )
 
     def test_reverse_legs_follow_the_forward_legs_in_the_retrofit_years(
-        self, nc, horizons
+        self, nc, horizons, run_resource
     ):
         """In the retrofit window both gas pipeline legs are extendable and synced."""
         if not horizons["retrofit"]:
@@ -2036,7 +2036,7 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
 
         for year in horizons["retrofit"]:
             n = nc.networks[year]
-            forward = self.austrian_targets(n).index
+            forward = self.austrian_targets(n, run_resource).index
             reverse = forward + "-reversed"
             missing = reverse.difference(n.links.index)
             assert missing.empty, (
@@ -2049,14 +2049,16 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
                 n.links.loc[forward, "p_nom_opt"].to_numpy(), rel=1e-4, abs=1.0
             ), f"Reverse legs not synced to the forward legs in {year}"
 
-    def test_gas_and_retrofitted_capacity_sum_to_the_target(self, nc, horizons, ratio):
+    def test_gas_and_retrofitted_capacity_sum_to_the_target(
+        self, nc, horizons, ratio, run_resource
+    ):
         """Per Austrian corridor, gas capacity plus retrofitted H2 over the ratio is the target."""
         if not horizons["retrofit"]:
             pytest.skip("No planning horizon in the retrofit window.")
 
         for year in horizons["retrofit"]:
             n = nc.networks[year]
-            target = self.austrian_targets(n)
+            target = self.austrian_targets(n, run_resource)
             gas = n.links.loc[target.index, "p_nom_opt"]
             retrofitted = self.retrofit_capacity(n, target.index, "p_nom_opt")
             total = gas + retrofitted / ratio
@@ -2066,7 +2068,7 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
             ), f"Gas plus retrofitted capacity misses the target in {year}"
 
     def test_gas_capacity_is_lowered_by_carried_over_retrofits(
-        self, nc, horizons, ratio
+        self, nc, horizons, ratio, run_resource
     ):
         """With carried-over retrofits both gas legs start at the target minus the carry-over."""
         if not horizons["carried"]:
@@ -2074,7 +2076,7 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
 
         for year in horizons["carried"]:
             n = nc.networks[year]
-            target = self.austrian_targets(n)
+            target = self.austrian_targets(n, run_resource)
             forward = target.index
             legs = forward.append(forward + "-reversed")
             carried = self.retrofit_capacity(n, legs, "p_nom", before=int(year))

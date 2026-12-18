@@ -440,15 +440,13 @@ def _at_load_energy(network: pypsa.Network) -> pd.Series:
     return energy[at].groupby([regions[at], network.loads.carrier[at]]).sum()
 
 
-def test_austrian_base_loads_match_nea_table(nc):
+def test_austrian_base_loads_match_nea_table(nc, run_resource):
     """Every Austrian base-load Load carries table value × horizon factor."""
     cfg = require_config(nc, "mods", "electricity_base_load")
     if not cfg["enable"]:
         pytest.skip("Austrian base load override disabled.")
     for year, network in nc.networks.items():
-        table = pd.DataFrame.from_dict(
-            network.meta["resources"]["electricity_base_load_at"]
-        )
+        table = run_resource(network, "electricity_base_load_at.csv")
         nyears = network.snapshot_weightings["generators"].sum() / 8760.0
         expected = table.set_index(["region", "carrier"])["value_TWh"] * 1e6
         expected *= cfg["scaling_factors"][str(year)] * nyears
@@ -458,15 +456,13 @@ def test_austrian_base_loads_match_nea_table(nc):
         )
 
 
-def test_austrian_base_load_carriers_within_nea_band(nc):
+def test_austrian_base_load_carriers_within_nea_band(nc, run_resource):
     """Per carrier, the base year Austrian energy is within ±10 % of the NEA target."""
     cfg = require_config(nc, "mods", "electricity_base_load")
     if not cfg["enable"]:
         pytest.skip("Austrian base load override disabled.")
     year, network = min(nc.networks.items(), key=lambda item: int(item[0]))
-    table = pd.DataFrame.from_dict(
-        network.meta["resources"]["electricity_base_load_at"]
-    )
+    table = run_resource(network, "electricity_base_load_at.csv")
     nea = table.groupby("carrier")["value_TWh"].sum()
     nyears = network.snapshot_weightings["generators"].sum() / 8760.0
     actual = _at_load_energy(network).groupby(level=1).sum().reindex(nea.index) / 1e6
