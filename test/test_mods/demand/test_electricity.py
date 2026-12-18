@@ -511,6 +511,9 @@ def _at_electricity_withdrawal(network: pypsa.Network) -> pd.Series:
 
 def test_austrian_electricity_demand_matches_onip(nc):
     """Load plus conversion withdrawal in Austria is within ±10 % of ÖNIP."""
+    require_config(nc, "mods", "electricity_base_load", enable=False)
+    if not require_config(nc, "demand", "transport", "use_nea_demand"):
+        pytest.xfail("config 'demand.transport.use_nea_demand' == False")
     for year, network in nc.networks.items():
         if int(year) not in ONIP_TWH:
             continue

@@ -37,7 +37,7 @@ def test_klien_potentials(nc, project_root, is_testrun):
     handle this case, mirroring the TYNDP test pattern.
     Only AT regions are compared. Skips when no KLIEN technologies are configured.
     """
-    klien_cfg = require_config(nc, "mods", "klien_potential_limits")
+    klien_cfg = require_config(nc, "mods", "klien_potential_limits", enable=False)
     technologies = klien_cfg["technologies"]
     if not technologies:
         pytest.skip("klien_potential_limits.technologies is empty — nothing to verify.")

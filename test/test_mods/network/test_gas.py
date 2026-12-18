@@ -71,6 +71,7 @@ def test_gas_storage_update(nc, project_root, is_testrun):
     nc
         The solved networks.
     """
+    require_config(nc, "mods", "override_gas_storage_capacities", enable=False)
     file_name = "gas_input_locations_s_AT35DE16_updated.csv"
     file_path = project_root / "data" / "pypsa-at" / file_name
     expected = pd.read_csv(file_path, index_col=0)["storage update (GWh)"]
@@ -1838,9 +1839,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         return built
 
     def test_one_way_reverse_legs_carry_no_capacity(
-        self, brownfield_network, one_way_corridors
+        self, nc, brownfield_network, one_way_corridors
     ):
         """One-way reverse legs have zero capacity."""
+        require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
 
         missing = set(reverse_legs) - set(brownfield_network.links.index)
@@ -1851,9 +1853,10 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         assert not np.signbit(built.to_numpy()).any(), "Reverse legs hold -0.0"
 
     def test_one_way_corridors_carry_no_reverse_flow(
-        self, brownfield_network, one_way_corridors
+        self, nc, brownfield_network, one_way_corridors
     ):
         """One-way corridors carry no reverse flow."""
+        require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
         flow = brownfield_network.links_t.p0[reverse_legs]
 
