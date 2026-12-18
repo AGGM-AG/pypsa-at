@@ -25,7 +25,7 @@ and that no upstream heuristic leaves a negative load behind. The domain owns th
 interfaces; the meaning of each limit stays with its feature domain.
 
 Only the myopic solve is supported ([F-WF-04-REQ-01](workflow.md#f-wf-04-req-01--network-changes-at-the-latest-possible-hook)). The provenance of the solved network (the
-AT input tables, the pypsa-at git SHA and a dirty flag in `n.meta`) is [F-SC-08](../FEATURE-MAP.md#f-sc-08) of this domain
+AT input tables its reports read, the pypsa-at git SHA and a dirty flag in `n.meta`) is [F-SC-08](../FEATURE-MAP.md#f-sc-08) of this domain
 ([F-SC-08-REQ-01](#f-sc-08-req-01--the-solved-network-carries-its-commit-and-input-tables)). SC owns the constraints and their duals: every other domain that reads a
 shadow price points here ([F-SC-01-REQ-01](#f-sc-01-req-01--single-austrian-constraint-entry-point) criterion 5).
 
@@ -636,30 +636,37 @@ reporting line.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-SC-08](../FEATURE-MAP.md#f-sc-08); [F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files); [F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version); [F-PF-01-REQ-02](performance.md#f-pf-01-req-02--the-record-identifies-the-run-and-its-configuration); [F-MC-01](../FEATURE-MAP.md#f-mc-01); `rules/pypsa-at/solve.smk` (`RESOURCE_META`); `mods/utils.py:attach_resources_to_network_meta` |
+| AT / EU | MUST | [T] | [F-SC-08](../FEATURE-MAP.md#f-sc-08); [F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files); [F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version); [F-PF-01-REQ-02](performance.md#f-pf-01-req-02--the-record-identifies-the-run-and-its-configuration); [F-MC-01](../FEATURE-MAP.md#f-mc-01); `rules/pypsa-at/solve.smk` (`REPORT_TABLES`); `mods/utils.py:attach_resources_to_network_meta` |
 
 **User story.** As an AGGM modeller, I want every solved network to name the code it was
-produced with and to carry the AT input tables it was built from, so that tests and evaluations
-need no filesystem access and every result is traceable to a commit.
+produced with and to carry the AT input tables its reports read, so that the statistics store and
+the evaluations can be built from an archived network without the source code or the
+`resources/` folder, and every result is traceable to a commit.
 
 **Description.** Before solving, an AT step writes into `n.meta` the pypsa-at git commit, the
-repository URL, a dirty flag (uncommitted changes in tracked files) and the AT input tables
-needed by tests and evaluations, including the cost inputs TC names ([F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version)
-criterion 2) and the result licence ([F-DA-09-REQ-03](data.md#f-da-09-req-03--every-result-states-its-licence)). The data provenance (registry hash) is DA's ([F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files)), the run
-metadata and the statistics store manifest are WF's. Today the input tables are attached
-(`attach_resources_to_network_meta`); commit, repository URL and dirty flag are missing.
+repository URL, a dirty flag (uncommitted changes in tracked files) and the AT input tables that
+reports read: the statistics store ([F-WF-16](../FEATURE-MAP.md#f-wf-16)), the evaluations and the IAMC export
+([F-MC-01](../FEATURE-MAP.md#f-mc-01)), including the cost inputs TC names ([F-TC-06-REQ-01](technology-costs.md#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version) criterion 2) and the result
+licence ([F-DA-09-REQ-03](data.md#f-da-09-req-03--every-result-states-its-licence)). Tables that only tests read stay out: tests are part of the source
+code and read them from the `resources/` folder of the run, and every table makes the archived
+network larger. The data provenance (registry hash) is DA's ([F-DA-05-REQ-01](data.md#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files)), the run
+metadata and the statistics store manifest are WF's.
 
 **Acceptance criteria.**
 1. Every solved network carries the pypsa-at git commit, the repository URL and the dirty flag
    in `n.meta`, written before the solve. [T]
 2. A run from a working tree with uncommitted changes in tracked files sets the dirty flag; a
    clean tree does not. [T]
-3. Every AT input table that tests and evaluations read is in `n.meta`; a test reads one table
-   from the solved network without the `resources/` folder. [T]
-4. A failed provenance step fails the solve rule; no network is written without its commit. [T]
+3. Every AT input table that the statistics store, the evaluations or the IAMC export read is in
+   `n.meta`; an evaluation reads one table from the solved network without the `resources/`
+   folder. [T]
+4. `n.meta` carries no AT input table that only tests read. [T]
+5. A failed provenance step fails the solve rule; no network is written without its commit. [T]
 
 **Rationale and sources.** Results are cited by commit ([F-EQ-10-REQ-02](engineering.md#f-eq-10-req-02--the-documentation-says-what-pypsa-at-can-and-cannot-do)); the benchmark
-record, the IAMC export and the statistics store read the commit from the network.
+record, the IAMC export and the statistics store read the commit from the network. Archived
+networks in the NetCDF store are evaluated without the source code ([F-WF-16](../FEATURE-MAP.md#f-wf-16)); tests run from
+the source tree, where `resources/` exists.
 
 **Benefit / effort.** Low: traceability of results without effect on them. Low: one step next to
 the existing table attachment.

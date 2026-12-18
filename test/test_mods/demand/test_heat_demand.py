@@ -10,12 +10,12 @@ import pytest
 from test.conftest import require_config
 
 
-def test_heat_loads_match_recalibrated_input(nc):
+def test_heat_loads_match_recalibrated_input(nc, run_resource):
     apply_at_demand = require_config(nc, "demand", "heat", "apply_at_demand")
     if not apply_at_demand:
         pytest.skip("No at heat demand applied.")
     for year, network in nc.networks.items():
-        demand = pd.DataFrame.from_dict(network.meta["resources"]["heat_demand_nea_at"])
+        demand = run_resource(network, "heat_demand_nea_at.csv")
         expected = (
             demand[demand["year"].eq(int(year))]
             .groupby(["region", "carrier"])["value"]
