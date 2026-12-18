@@ -72,6 +72,8 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_transport_pop_layout_at": {"use_nea_demand"},
     "patch_transport_demand_at": {"use_nea_demand"},
     "build_tyndp_trajectories_at": {"PEMMDB_trajectories"},
+    "build_pemmdb_corridors_at": {"PEMMDB_trajectories"},
+    "check_corridors_at": {"corridors"},
     "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},
     "build_anlagenregister_at": {"update_gas_capacities_AT"},
     "build_gas_calibration_targets_at": {"update_gas_capacities_AT"},
@@ -102,17 +104,18 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
     ("compose_network_at", "heat_demand_nea_at"): "apply_at_demand",
     ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
-    ("solve_network_at", "tyndp_trajectories"): "PEMMDB_trajectories",
     (
         "solve_network_at",
         "tyndp_transmission_trajectories",
     ): "tyndp_cross_border_flow_limits",
-    ("solve_network_at", "trajectories"): "trajectories",
+    ("solve_network_at", "corridors"): "corridors",
+    ("validate_pypsa_at", "corridors_check"): "corridors",
+    ("build_corridors_at", "pemmdb"): "PEMMDB_trajectories",
     ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
     ("overwrite_powerplants_at", "anlagenregister_nuts3"): "update_gas_capacities_AT",
     ("overwrite_powerplants_at", "gas_targets"): "update_gas_capacities_AT",
     (
-        "build_capacity_trajectories_at",
+        "build_hydro_corridors_at",
         "klien_ror_trajectory",
     ): "update_hydro_capacities_AT",
     (
@@ -144,7 +147,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "update_hydro_capacities_AT",
     ),
     (
-        "scripts/pypsa-at/build_capacity_trajectories_at.py",
+        "scripts/pypsa-at/build_hydro_corridors_at.py",
         "apply_klien_hydro_buildout_at",
         "klien_ror_trajectory",
         "update_hydro_capacities_AT",
@@ -169,7 +172,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
     ),
     (
         "mods/network/trajectories.py",
-        "apply_pemmdb_trajectories",
+        "register_pemmdb_nuclear",
         "tyndp_trajectories",
         "PEMMDB_trajectories",
     ),
@@ -200,21 +203,21 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
     ),
     (
         "mods/constraints/tyndp.py",
-        "constraint_combined_solar_trajectories",
-        "tyndp_trajectories",
-        "PEMMDB_trajectories",
-    ),
-    (
-        "mods/constraints/tyndp.py",
         "constraint_ntc_flow_limits",
         "tyndp_transmission_trajectories",
         "tyndp_cross_border_flow_limits",
     ),
     (
-        "mods/constraints/trajectories.py",
-        "constraint_generic_trajectories",
-        "trajectories",
-        "apply_trajectories",
+        "mods/constraints/corridors.py",
+        "constraint_corridors",
+        "corridors",
+        "corridors",
+    ),
+    (
+        "scripts/pypsa-at/build_corridors_at.py",
+        "main",
+        "pemmdb",
+        "pemmdb_enable",
     ),
 ]
 
@@ -222,7 +225,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
 TOGGLE_PARAMS: dict[str, tuple[str, ...]] = {
     "klien_potential_limits_enable": ("mods", "klien_potential_limits", "enable"),
     "apply_at_heat_demand": OUTSIDE_TOGGLES["apply_at_demand"],
-    "apply_trajectories": ("mods", "trajectories", "enable"),
+    "pemmdb_enable": ("mods", "PEMMDB_trajectories", "enable"),
 }
 
 

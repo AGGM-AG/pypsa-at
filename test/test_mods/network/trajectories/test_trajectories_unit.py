@@ -17,9 +17,10 @@ from build_klien_potentials_at import (
 from shapely.geometry import box
 
 from mods.constants import TYNDP_TO_PYPSA_LOCATION
+from mods.constraints.corridor_register import validate_register
+from mods.constraints.corridors import prepare_corridors
 from mods.network.trajectories import (
     aggregate_by_cluster_and_country,
-    apply_trajectories,
     register_extendable_nuclear,
 )
 
@@ -184,68 +185,7 @@ def test_result_index_names():
 
 
 # ---------------------------------------------------------------------------
-# apply_trajectories — port-consistent brownfield deduction (regression guard)
-# ---------------------------------------------------------------------------
-
-
-def test_apply_trajectories_brownfield_is_port_consistent():
-    """
-    For at_port=1 carriers the brownfield must be deducted in bus1 (output) units.
-
-    Regression guard: the trajectory p_nom_max is in bus1 MW, so the existing
-    brownfield must also be measured in bus1 units (``p_nom * efficiency``) before
-    subtraction. Using bus0 units leaves a ~(1-eff) error per MW of brownfield.
-    """
-    eff = 0.9
-    brownfield_p_nom = 1000.0  # bus0 (input) MW
-    traj_max = 5000.0
-
-    n = pypsa.Network()
-    n.add("Carrier", ["AC", "battery", "battery discharger"])
-    n.add("Bus", "CZ0 0", carrier="AC", location="CZ0")
-    n.add("Bus", "CZ0 battery", carrier="battery", location="CZ0")
-    # existing non-extendable vintage providing the brownfield
-    n.add(
-        "Link",
-        "CZ0 battery discharger-2025",
-        bus0="CZ0 battery",
-        bus1="CZ0 0",
-        carrier="battery discharger",
-        efficiency=eff,
-        p_nom=brownfield_p_nom,
-        p_nom_extendable=False,
-    )
-    # the extendable component the bounds are written onto
-    n.add(
-        "Link",
-        "CZ0 battery discharger-2030",
-        bus0="CZ0 battery",
-        bus1="CZ0 0",
-        carrier="battery discharger",
-        efficiency=eff,
-        p_nom_extendable=True,
-    )
-    traj = pd.DataFrame(
-        {"p_nom_min": [0.0], "p_nom_max": [traj_max]},
-        index=pd.MultiIndex.from_tuples(
-            [("CZ0", "battery discharger")], names=["location", "pypsa_eur_carrier"]
-        ),
-    )
-
-    apply_trajectories(
-        n, "Link", traj, "battery discharger", [], is_myopic_year=True, at_port=1
-    )
-
-    # brownfield in bus1 units = p_nom * efficiency
-    brownfield_el = brownfield_p_nom * eff
-    expected = (traj_max - brownfield_el) / eff
-    assert n.links.at["CZ0 battery discharger-2030", "p_nom_max"] == pytest.approx(
-        expected
-    )
-
-
-# ---------------------------------------------------------------------------
-# register_extendable_nuclear (+ apply_trajectories) — conventional nuclear path
+# register_extendable_nuclear — conventional nuclear path
 # ---------------------------------------------------------------------------
 
 _NUCLEAR_EFF = 0.326
@@ -309,14 +249,6 @@ def _nuclear_traj(p_nom_min: float, p_nom_max: float, loc: str = "CZ") -> pd.Dat
 
 def _extendable_nuclear(n: pypsa.Network) -> pd.DataFrame:
     return n.links.query("carrier == 'nuclear' & p_nom_extendable")
-
-
-def _bound_nuclear(n, traj, skip_countries, is_myopic_year, pyear):
-    """Run the production nuclear path: register the Link, then bound it."""
-    register_extendable_nuclear(n, traj, pyear, _COSTS)
-    apply_trajectories(
-        n, "Link", traj, "nuclear", skip_countries, is_myopic_year, at_port=1
-    )
 
 
 # --- register_extendable_nuclear (component creation) -----------------------
@@ -388,46 +320,44 @@ def test_existing_brownfield_link_on_target_name_is_left_untouched():
     assert (n.links.carrier == "nuclear").sum() == 1
 
 
-# --- end-to-end bounds (register + apply_trajectories) ----------------------
+# --- the corridor register bounds every vintage at the AC port ----------------
 
 
-def test_nuclear_myopic_year_sets_floor_from_trajectory():
-    """Myopic year: p_nom_min = (traj_min - brownfield) / eff."""
-    n = _nuclear_network({"CZ": [1000.0]})
-    traj = _nuclear_traj(3500.0, 9000.0)
+def _nuclear_row(location: str, value: float) -> pd.DataFrame:
+    row = {
+        "location": location,
+        "component": "Link",
+        "carrier": "nuclear",
+        "bus_carrier": "AC",
+        "accessor": "capacity",
+        "basis": "total",
+        "scope": "horizon",
+        "sense": "max",
+        "2025": value,
+        "2040": value,
+    }
+    return validate_register(pd.DataFrame([row]), [2025, 2040])
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
 
-    link = _extendable_nuclear(n).iloc[0]
-    bf_el = 1000.0 * _NUCLEAR_EFF
-    assert link["p_nom_min"] == pytest.approx((3500.0 - bf_el) / _NUCLEAR_EFF)
-    assert link["p_nom_max"] == pytest.approx((9000.0 - bf_el) / _NUCLEAR_EFF)
-
-
-def test_nuclear_multiple_vintages_sum_brownfield_electrically():
-    """Multi-vintage location (the FR/FI case) sums all vintages; no `.item()` crash."""
+def test_nuclear_row_counts_every_vintage_in_electrical_units():
+    """The FR/FI case: all vintages and the registered Link count at the AC port."""
     caps = [9570.55, 9576.69, 5061.35]
     n = _nuclear_network({"FR": caps})
-    traj = _nuclear_traj(0.0, 30000.0, loc="FR")
+    register_extendable_nuclear(n, _nuclear_traj(0.0, 30000.0, loc="FR"), 2040, _COSTS)
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
+    report = prepare_corridors(n, _nuclear_row("FR", 30000.0), 2040, 2025, 0.1)
 
-    added = _extendable_nuclear(n)
-    assert len(added) == 1
-    bf_el = sum(caps) * _NUCLEAR_EFF
-    assert added.iloc[0]["p_nom_max"] == pytest.approx((30000.0 - bf_el) / _NUCLEAR_EFF)
+    assert report.loc[0, "existing"] == pytest.approx(sum(caps) * _NUCLEAR_EFF)
+    assert report.loc[0, "extendable"] == 1
+    assert report.loc[0, "method"] == "constraint"
 
 
-def test_nuclear_brownfield_exceeding_trajectory_clamps_to_zero():
-    """When brownfield exceeds the trajectory, bounds clamp to 0 (never negative)."""
-    n = _nuclear_network({"CZ": [12000.0]})  # bf_el = 3912 > traj_min 3500
-    traj = _nuclear_traj(3500.0, 3000.0)  # also traj_max < bf_el
+def test_nuclear_corridor_below_the_fleet_is_reported():
+    n = _nuclear_network({"CZ": [12000.0]})  # 3912 MW_el
+    register_extendable_nuclear(n, _nuclear_traj(0.0, 3000.0), 2040, _COSTS)
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
-
-    link = _extendable_nuclear(n).iloc[0]
-    assert link["p_nom_min"] == 0.0
-    assert link["p_nom_max"] == 0.0
+    with pytest.raises(ValueError, match="below the existing"):
+        prepare_corridors(n, _nuclear_row("CZ", 3000.0), 2040, 2025, 0.1)
 
 
 # ---------------------------------------------------------------------------

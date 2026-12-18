@@ -35,6 +35,14 @@ rule validate_pypsa_at:
             horizon=config["planning_horizons"],
             allow_missing=True,
         ),
+        corridors_check=branch(
+            config_provider("mods", "corridors", "enable"),
+            expand(
+                RESULTS + "networks/corridors_check_{horizon}.csv",
+                horizon=config["planning_horizons"],
+                allow_missing=True,
+            ),
+        ),
     output:
         validity_report=RESULTS + "test_report.html",
     resources:

@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 import pytest
+from pypsa import NetworkCollection
 
 from mods.constraints.corridor_register import row_name, validate_register
 from mods.constraints.corridors import (
@@ -26,6 +27,8 @@ from mods.constraints.corridors import (
     constraint_names,
     prepare_corridors,
 )
+from mods.utils import network_config
+from test.conftest import require_config
 
 HORIZONS = [2025, 2030]
 BASE_YEAR = 2025
@@ -418,10 +421,23 @@ class TestLocations:
             prepare_corridors(n, reg, HORIZON, BASE_YEAR, TOL).loc[0, "components"] == 3
         )
 
-    def test_row_without_components_fails(self):
+    def test_location_without_bus_fails(self):
         n = network()
-        with pytest.raises(ValueError, match="selects no component"):
+        with pytest.raises(ValueError, match="matches no bus"):
             prepare_corridors(n, register(row(location="FR")), HORIZON, BASE_YEAR, TOL)
+
+    def test_location_without_matching_component_is_reported(self):
+        n = network()
+        reg = register(row(location="CH", carrier="solar", value=5.0))
+        report = prepare_corridors(n, reg, HORIZON, BASE_YEAR, TOL)
+        assert report.loc[0, "method"] == "empty"
+        assert report.loc[0, "components"] == 0
+
+    def test_empty_row_with_a_positive_lower_bound_fails(self):
+        n = network()
+        reg = register(row(location="CH", carrier="solar", sense="min", value=5.0))
+        with pytest.raises(ValueError, match="lower bound 5.00 is above"):
+            prepare_corridors(n, reg, HORIZON, BASE_YEAR, TOL)
 
     def test_carrier_is_matched_exactly(self):
         n = network()
@@ -526,11 +542,20 @@ class TestBaseYear:
         assert check.loc[0, "method"] == "calibration"
         assert not check.loc[0, "violated"]
 
-    def test_german_row_builds_a_bound(self):
+    def test_net_flow_row_builds_a_bound(self):
         n = network()
-        reg = register(row(location="DE", carrier="gas", value=100.0))
+        reg = register(
+            row(
+                location="AT->DE",
+                component="Link+Line",
+                carrier="DC+AC",
+                accessor="transmission",
+                scope="snapshot",
+                value=5.0,
+            )
+        )
         report = prepare_corridors(n, reg, BASE_YEAR, BASE_YEAR, TOL)
-        assert report.loc[0, "method"] != "calibration"
+        assert report.loc[0, "method"] == "constraint"
 
     def test_ceiling_outside_at_and_de_keeps_the_existing_fleet(self):
         n = network()
@@ -618,3 +643,26 @@ def test_no_value_in_a_horizon_is_no_bound():
     reg = register(row(value=12.0))
     reg[str(HORIZON)] = np.nan
     assert prepare_corridors(n, reg, HORIZON, BASE_YEAR, TOL).empty
+
+
+def test_corridors_hold_on_the_solved_networks(
+    nc: NetworkCollection, run_resource
+) -> None:
+    """
+    Every register row holds on the solved network of its horizon (F-SC-02).
+
+    Rows applied as named constraints carry the bound as ``constant`` of their
+    GlobalConstraint (F-SC-02-REQ-02 criterion 2).
+    """
+    cfg = require_config(nc, "mods", "corridors", enable=False)
+    for year, n in nc.networks.items():
+        horizons = [int(y) for y in network_config(n)["planning_horizons"]]
+        register = validate_register(run_resource(n, "corridors.csv"), horizons)
+        check = check_corridors(n, register, int(year), min(horizons), cfg["tol"])
+        assert not check["violated"].any(), check[check["violated"]]
+        for (_, r), (_, c) in zip(register.iterrows(), check.iterrows()):
+            name = row_name(r, int(year))
+            if name in n.global_constraints.index:
+                assert n.global_constraints.at[name, "constant"] == pytest.approx(
+                    c["bound"]
+                )

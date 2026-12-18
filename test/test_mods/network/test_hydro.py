@@ -174,22 +174,20 @@ def test_ror_vintages_inherit_the_fleet_profile(nc):
         assert np.isinf(ror.loc[fleet.unique(), "lifetime"]).all()
 
 
-def test_ror_vintages_respect_their_corridor(nc):
-    """A run-of-river vintage never exceeds its regional headroom."""
+def test_ror_vintages_are_bounded_by_the_register_only(nc):
+    """A run-of-river vintage has no own ceiling; its register row bounds it (F-SC-02)."""
     for year, n in nc.networks.items():
         ror = n.generators[
             (n.generators.carrier == "ror") & (n.generators.build_year == int(year))
         ]
         if ror.empty:
             continue
-        assert (ror.p_nom_opt <= ror.p_nom_max + 1e-3).all(), (
-            f"{year}: vintages above p_nom_max {ror[ror.p_nom_opt > ror.p_nom_max]}"
-        )
+        assert np.isinf(ror.p_nom_max).all(), f"{year}: vintages with a p_nom_max"
         assert (ror.p_nom == 0).all(), f"{year}: vintage p_nom must be zero"
 
 
 class TestRorVintages:
-    """Run-of-river buildout: fixed fleet plus a bounded vintage per bus."""
+    """Run-of-river buildout: fixed fleet plus a vintage per bus with headroom."""
 
     def _fleet(self):
         return pd.DataFrame(
@@ -200,22 +198,28 @@ class TestRorVintages:
             index=["AT130 ror", "AT121 ror", "RS1 ror", "XK ror"],
         )
 
-    def _trajectories(self):
-        return pd.DataFrame(
+    def _corridors(self):
+        rows = pd.DataFrame(
             {
-                "year": [2025, 2030, 2030, 2030, 2030],
-                "region": ["AT", "AT130", "AT121", "RS", "AT"],
-                "carrier": ["ror"] * 5,
-                "variable": ["Generator-p_nom"] * 5,
-                "sense": ["max"] * 5,
-                "value": [0.0, 110.0, 300.0, 90.0, 0.0],
+                "location": ["AT", "AT130", "AT121", "RS+XK"],
+                "2025": [0.0, None, None, None],
+                "2030": [None, 110.0, 300.0, 90.0],
             }
+        )
+        return rows.assign(
+            component="Generator",
+            carrier="ror",
+            bus_carrier="",
+            accessor="capacity",
+            basis="total",
+            scope="horizon",
+            sense="max",
         )
 
     def test_headroom_per_bus_follows_the_regional_and_national_rows(self):
         from mods.network.hydro import ror_expansion_headroom
 
-        headroom = ror_expansion_headroom(self._fleet(), self._trajectories(), 2030)
+        headroom = ror_expansion_headroom(self._fleet(), self._corridors(), 2030)
 
         # regional row: the whole headroom lands on the region's bus
         assert headroom["AT130 ror"] == pytest.approx(10.0)
@@ -228,7 +232,7 @@ class TestRorVintages:
     def test_headroom_is_zero_without_rows(self):
         from mods.network.hydro import ror_expansion_headroom
 
-        headroom = ror_expansion_headroom(self._fleet(), self._trajectories(), 2025)
+        headroom = ror_expansion_headroom(self._fleet(), self._corridors(), 2025)
         assert (headroom == 0).all()
 
     def _network(self):
@@ -260,8 +264,8 @@ class TestRorVintages:
     def _snakemake(self, tmp_path, corridor: bool = True):
         from types import SimpleNamespace
 
-        trajectories = tmp_path / "trajectories.csv"
-        self._trajectories().to_csv(trajectories, index=False)
+        corridors = tmp_path / "corridors.csv"
+        self._corridors().to_csv(corridors, index=False)
         klien = tmp_path / "klien_ror_trajectory.csv"
         rows = (
             pd.DataFrame(
@@ -278,7 +282,7 @@ class TestRorVintages:
         return SimpleNamespace(
             wildcards=SimpleNamespace(horizon="2030"),
             input=SimpleNamespace(
-                trajectories=str(trajectories), klien_ror_trajectory=str(klien)
+                corridors=str(corridors), klien_ror_trajectory=str(klien)
             ),
             params=SimpleNamespace(update_hydro_capacities_AT={"enable": True}),
         )
@@ -303,7 +307,8 @@ class TestRorVintages:
         vintage = n.generators.loc["AT130 ror-2030"]
         assert vintage["bus"] == "AT130" and vintage["carrier"] == "ror"
         assert vintage["p_nom"] == 0.0 and vintage["p_nom_min"] == 0.0
-        assert vintage["p_nom_max"] == pytest.approx(10.0)
+        # the register row bounds the region; the vintage has no own ceiling
+        assert np.isinf(vintage["p_nom_max"])
         assert vintage["p_nom_extendable"]
         assert vintage["lifetime"] == ROR_VINTAGE_LIFETIME
         assert vintage["build_year"] == 2030

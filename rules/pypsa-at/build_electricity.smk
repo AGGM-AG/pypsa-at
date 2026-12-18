@@ -7,7 +7,7 @@ PyPSA-AT electricity build rules.
 
 Overrides of upstream rules in ``rules/build_electricity.smk`` and AT-specific
 electricity datasets (OSM network, NUTS3 shapes, power plants, hydro inflow,
-costs, capacity trajectories).
+costs, corridor register).
 """
 
 
@@ -672,7 +672,7 @@ rule build_klien_hydro_trajectory_at:
         scripts("pypsa-at/build_klien_hydro_trajectory_at.py")
 
 
-rule build_capacity_trajectories_at:
+rule build_hydro_corridors_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
         powerplants=resources("powerplants.csv"),
@@ -681,14 +681,14 @@ rule build_capacity_trajectories_at:
             resources("klien_ror_trajectory.csv"),
         ),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
-        code_files=at_code(scripts("pypsa-at/build_capacity_trajectories_at.py"))
+        code_files=at_code(scripts("pypsa-at/build_hydro_corridors_at.py"))
         + ["scripts/_helpers.py"],
     output:
-        trajectories=resources("trajectories.csv"),
+        corridors=resources("corridors/hydro.csv"),
     log:
-        logs("trajectories.log"),
+        logs("build_hydro_corridors_at.log"),
     benchmark:
-        benchmarks("trajectories")
+        benchmarks("build_hydro_corridors_at")
     resources:
         mem_mb=5000,
     params:
@@ -705,9 +705,56 @@ rule build_capacity_trajectories_at:
             "mods", "update_hydro_capacities_AT", "enable"
         ),
     message:
-        "Building capacity trajectories"
+        "Building the hydro rows of the corridor register"
     script:
-        scripts("pypsa-at/build_capacity_trajectories_at.py")
+        scripts("pypsa-at/build_hydro_corridors_at.py")
+
+
+rule build_pemmdb_corridors_at:
+    input:
+        tyndp_trajectories=resources("tyndp_trajectories.csv"),
+        code_files=at_code(scripts("pypsa-at/build_pemmdb_corridors_at.py")),
+    output:
+        corridors=resources("corridors/pemmdb.csv"),
+    log:
+        logs("build_pemmdb_corridors_at.log"),
+    benchmark:
+        benchmarks("build_pemmdb_corridors_at")
+    params:
+        countries=config_provider("countries"),
+        planning_horizons=config_provider("planning_horizons"),
+        skip_countries=config_provider("mods", "PEMMDB_trajectories", "skip_countries"),
+        admin_levels=config_provider("clustering", "administrative"),
+        custom_clustering=custom_clustering_at,
+    message:
+        "Building the PEMMDB rows of the corridor register"
+    script:
+        scripts("pypsa-at/build_pemmdb_corridors_at.py")
+
+
+rule build_corridors_at:
+    input:
+        hydro=resources("corridors/hydro.csv"),
+        pemmdb=branch(
+            config_provider("mods", "PEMMDB_trajectories", "enable"),
+            resources("corridors/pemmdb.csv"),
+        ),
+        code_files=at_code(scripts("pypsa-at/build_corridors_at.py")),
+    output:
+        corridors=resources("corridors.csv"),
+    log:
+        logs("build_corridors_at.log"),
+    benchmark:
+        benchmarks("build_corridors_at")
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        corridors=config_provider("mods", "corridors"),
+        pemmdb_enable=config_provider("mods", "PEMMDB_trajectories", "enable"),
+        adjustments=config_provider("adjustments"),
+    message:
+        "Joining the sources into the corridor register"
+    script:
+        scripts("pypsa-at/build_corridors_at.py")
 
 
 if ANLAGENREGISTER["source"] in ("build", "archive"):

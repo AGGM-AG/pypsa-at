@@ -447,17 +447,16 @@ def _is_base_year_bound(row: pd.Series) -> bool:
     """
     Whether a base-year row builds a bound (F-SC-02-REQ-01 criterion 3).
 
-    Three kinds do: NTC rows (``transmission``), the PyPSA-DE limits for
-    Germany, and the upper capacity corridor outside Austria and Germany
-    (F-TC-10-REQ-01). Every other base-year row is a calibration check only.
+    NTC rows (``transmission``) and the upper capacity corridor outside
+    Austria and Germany (F-TC-10-REQ-01) do. Every other base-year row is a
+    calibration check only. The third exception, the PyPSA-DE limits for
+    Germany, arrives with their rows.
     """
     if row["accessor"] == "transmission":
         return True
     if split_direction(row["location"]):
         return False
     tokens = split_cell(row["location"])
-    if all(token.startswith("DE") for token in tokens):
-        return True
     outside = all(
         token not in ("All", "EU") and not token.startswith(("AT", "DE"))
         for token in tokens
@@ -557,6 +556,33 @@ def _conflicts(report: pd.DataFrame, tol: float) -> list[str]:
     return messages
 
 
+def _check_locations_exist(n: pypsa.Network, row: pd.Series) -> None:
+    """
+    Fail for a location cell that matches no bus of the network.
+
+    Parameters
+    ----------
+    n
+        The network.
+    row
+        A register row.
+
+    Raises
+    ------
+    ValueError
+        If a side of the location matches no bus location.
+    """
+    locations = _bus_location(n, n.buses.index.to_series())
+    direction = split_direction(row["location"])
+    cells = [direction[0], direction[2]] if direction else [row["location"]]
+    for cell in cells:
+        if not _location_matches(locations, cell).any():
+            raise ValueError(
+                f"Corridor register row {row[KEY_COLUMNS].to_dict()}: location "
+                f"{cell!r} matches no bus of the network."
+            )
+
+
 def prepare_corridors(
     n: pypsa.Network,
     register: pd.DataFrame,
@@ -599,13 +625,14 @@ def prepare_corridors(
     for _, row in register[register[column].notna()].iterrows():
         selection = select(n, row)
         if selection.empty:
-            raise ValueError(
-                f"Corridor register row {row[KEY_COLUMNS].to_dict()} selects no "
-                "component of the network."
-            )
+            _check_locations_exist(n, row)
         name = row_name(row, horizon)
         if horizon == base_year and not _is_base_year_bound(row):
             method = "calibration"
+        elif selection.empty:
+            # the location exists but holds no matching component, e.g. a
+            # carrier that is added only in later horizons (criterion 3)
+            method = "empty"
         elif _attribute_target(n, row, selection, base_year):
             method = "attribute"
         else:
@@ -631,7 +658,6 @@ def prepare_corridors(
                 horizon == base_year
                 and method != "calibration"
                 and row["sense"] == "max"
-                and not row["location"].startswith("DE")
             ):
                 # F-TC-10-REQ-01: outside AT and DE the base-year ceiling is the
                 # larger of the existing fleet and the corridor
@@ -642,8 +668,8 @@ def prepare_corridors(
     report = pd.DataFrame(lines)
     if report.empty:
         return report
-    bound = report[report["method"] != "calibration"]
-    messages = _conflicts(bound, tol)
+    bound = report[~report["method"].isin(["calibration", "empty"])]
+    messages = _conflicts(report[report["method"] != "calibration"], tol)
     for _, line in bound.iterrows():
         for name in constraint_names(line, line["name"]):
             if name in n.global_constraints.index:
@@ -727,7 +753,7 @@ def apply_corridors(
     selections = report.attrs["selections"]
     existing_names = set(n.model.constraints)
     for _, line in report.iterrows():
-        if line["method"] == "calibration":
+        if line["method"] in ("calibration", "empty"):
             continue
         row = line[KEY_COLUMNS]
         selection = selections[line["name"]]
