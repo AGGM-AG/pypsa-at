@@ -330,6 +330,29 @@ def to_register(trajectories: pd.Series, horizons: list[int]) -> pd.DataFrame:
     )
 
 
+def drop_skip_countries(market_info: pd.Series, skip_countries: list[str]) -> pd.Series:
+    """
+    Drop the PEMMDB rows of Austria and Germany (F-HY-03-REQ-01).
+
+    Austria follows KLIEN and the project register, Germany the PyPSA-DE layer;
+    the Austrian run-of-river rows of the KLIEN corridor are added afterwards.
+
+    Parameters
+    ----------
+    market_info
+        PEMMDB capacities indexed by ``year, region, carrier, variable, sense``.
+    skip_countries
+        Country codes without PEMMDB rows.
+
+    Returns
+    -------
+    :
+        The rows of the other countries.
+    """
+    region = market_info.index.get_level_values("region")
+    return market_info[~region.str.startswith(tuple(skip_countries))]
+
+
 def main(snakemake: Snakemake) -> pd.DataFrame:
     """
     Build the hydro rows of the corridor register.
@@ -356,6 +379,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     market_info = market_info[market_info.index.isin(market_info.index.dropna())]
     market_info = market_info.groupby(level=market_info.index.names).sum().abs()
     market_info = convert_storage_volumes_to_mwh(market_info)
+    market_info = drop_skip_countries(market_info, snakemake.params.skip_countries)
     market_info = filter_market_data(snakemake, market_info)
     market_info = market_info.sort_index()
     market_info = apply_klien_hydro_buildout_at(market_info, snakemake)

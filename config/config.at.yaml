@@ -456,7 +456,7 @@ mods:
     AT: "2030"  # start year: constraints will be added from including this year onwards
 
   # corridor register (F-SC-02): every bound per horizon, location and carrier,
-  # read from resources/corridors.csv
+  # read from resources/<prefix>/<run>/corridors.csv
   corridors:
     enable: true
     tol: 0.1  # allowed violation of a row on the solved network (unit of the row)

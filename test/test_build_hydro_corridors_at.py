@@ -101,8 +101,10 @@ def test_hydro_rows_equal_pemmdb(nc: NetworkCollection, project_root: Path) -> N
     compared = 0
     for _, row in rows.iterrows():
         location = row["location"].split("+")[0]
-        if location not in to_tyndp:
-            assert _uses_klien_ror_corridor(n) and location.startswith("AT")
+        assert not location.startswith("DE"), "German rows come from PyPSA-DE"
+        if location.startswith("AT"):
+            # Austria follows KLIEN, see test_hydro_rows_equal_klien_corridor
+            assert _uses_klien_ror_corridor(n) and row["carrier"] == "ror"
             continue
         for year in years:
             files = [
@@ -257,3 +259,11 @@ class TestToRegister:
         rows = self._rows()
         assert ("RS+XK", "ror") in rows.index
         assert ("RS", "ror") not in rows.index
+
+
+def test_austria_and_germany_get_no_pemmdb_rows():
+    from build_hydro_corridors_at import drop_skip_countries
+
+    out = drop_skip_countries(_sources(), ["AT", "DE"])
+
+    assert set(out.index.get_level_values("region")) == {"RS"}

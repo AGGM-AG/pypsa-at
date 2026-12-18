@@ -5,7 +5,7 @@
 """
 Format of the corridor register (F-SC-02-REQ-01).
 
-The corridor register ``resources/corridors.csv`` is the one file of bounds the
+The corridor register ``resources/<prefix>/<run>/corridors.csv`` is the one file of bounds the
 solve step reads. Every source writes its rows with :func:`corridor_rows`, the
 assembling rule joins them with :func:`concat_registers`, and the constraint
 code reads them with :func:`read_register`. A row names what it bounds in the

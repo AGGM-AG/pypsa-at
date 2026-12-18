@@ -321,8 +321,8 @@ def ror_expansion_headroom(
     fleet of that location is distributed over its buses in proportion to their
     existing run-of-river capacity: a regional row (the KLIEN corridor of an
     Austrian NUTS3 region) maps to one bus and gets the whole headroom; a
-    national PEMMDB row is shared by the country's nodes. The headroom only
-    decides which buses get a vintage; the register row bounds the total.
+    national PEMMDB row is shared by the country's nodes, so every node,
+    Kosovo included, is bounded by its own share (F-HY-03-REQ-01 criterion 3).
 
     Parameters
     ----------
@@ -375,7 +375,7 @@ def add_ror_vintages(
     ``add_brownfield`` carries it into the next horizon at its optimised
     capacity, while the existing fleet stays fixed. The cumulative bound over
     all vintages of a region is a row of the corridor register (F-SC-02); the
-    vintage itself has no upper bound.
+    vintage is bounded by its bus's share of the headroom.
 
     For Austrian buses the KLIEN corridor also states a yield factor: the
     energy per added megawatt the study attributes to the region relative to
@@ -415,7 +415,7 @@ def add_ror_vintages(
     vintages["p_nom"] = 0.0
     vintages["p_nom_min"] = 0.0
     vintages["p_nom_opt"] = 0.0
-    vintages["p_nom_max"] = np.inf
+    vintages["p_nom_max"] = headroom
     vintages["p_nom_extendable"] = True
     vintages["lifetime"] = ROR_VINTAGE_LIFETIME
     vintages["build_year"] = year

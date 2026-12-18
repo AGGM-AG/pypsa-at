@@ -89,7 +89,7 @@ capacities and costs. Medium: catalogue, naming and one test per constraint.
 of one register, so that I can read all limits of a run in one file and a new limit needs no
 bespoke constraint code.
 
-**Description.** The corridor register (`resources/corridors.csv`, configured under `mods.corridors`) is the single register of bounds. A row names its
+**Description.** The corridor register (`resources/<prefix>/<run>/corridors.csv`, one per scenario, configured under `mods.corridors`) is the single register of bounds. A row names its
 location(s), component class(es), carrier(s), the bus carrier at which a flow is measured, the
 bounded quantity (`accessor`), the basis (`total` or `additions`), the scope (planning horizon or
 snapshot) and the sense of the bound, with one column per planning horizon of the run

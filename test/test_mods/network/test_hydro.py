@@ -174,20 +174,22 @@ def test_ror_vintages_inherit_the_fleet_profile(nc):
         assert np.isinf(ror.loc[fleet.unique(), "lifetime"]).all()
 
 
-def test_ror_vintages_are_bounded_by_the_register_only(nc):
-    """A run-of-river vintage has no own ceiling; its register row bounds it (F-SC-02)."""
+def test_ror_vintages_respect_their_corridor(nc):
+    """A run-of-river vintage never exceeds its share of the headroom (F-HY-03-REQ-01)."""
     for year, n in nc.networks.items():
         ror = n.generators[
             (n.generators.carrier == "ror") & (n.generators.build_year == int(year))
         ]
         if ror.empty:
             continue
-        assert np.isinf(ror.p_nom_max).all(), f"{year}: vintages with a p_nom_max"
+        assert (ror.p_nom_opt <= ror.p_nom_max + 1e-3).all(), (
+            f"{year}: vintages above p_nom_max {ror[ror.p_nom_opt > ror.p_nom_max]}"
+        )
         assert (ror.p_nom == 0).all(), f"{year}: vintage p_nom must be zero"
 
 
 class TestRorVintages:
-    """Run-of-river buildout: fixed fleet plus a vintage per bus with headroom."""
+    """Run-of-river buildout: fixed fleet plus a bounded vintage per bus."""
 
     def _fleet(self):
         return pd.DataFrame(
@@ -307,8 +309,7 @@ class TestRorVintages:
         vintage = n.generators.loc["AT130 ror-2030"]
         assert vintage["bus"] == "AT130" and vintage["carrier"] == "ror"
         assert vintage["p_nom"] == 0.0 and vintage["p_nom_min"] == 0.0
-        # the register row bounds the region; the vintage has no own ceiling
-        assert np.isinf(vintage["p_nom_max"])
+        assert vintage["p_nom_max"] == pytest.approx(10.0)
         assert vintage["p_nom_extendable"]
         assert vintage["lifetime"] == ROR_VINTAGE_LIFETIME
         assert vintage["build_year"] == 2030

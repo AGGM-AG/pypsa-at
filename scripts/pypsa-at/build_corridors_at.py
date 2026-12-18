@@ -5,7 +5,7 @@
 """
 Join the rows of every source into the corridor register (F-SC-02-REQ-01).
 
-The register ``resources/corridors.csv`` is built once per scenario from its
+The register ``resources/<prefix>/<run>/corridors.csv`` is built once per scenario from its
 effective configuration and is the only file of bounds the solve step reads.
 Sources write register rows themselves; this step joins them, rejects rows with
 the same key from two sources, and fails when the ``adjustments`` block of
@@ -14,7 +14,7 @@ PyPSA-Eur is enabled next to the register (criterion 7).
 Outputs
 -------
 
-- ``resources/corridors.csv``: the corridor register.
+- ``resources/<prefix>/<run>/corridors.csv``: the corridor register.
 """
 
 import logging
