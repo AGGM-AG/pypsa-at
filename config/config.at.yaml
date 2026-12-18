@@ -209,8 +209,11 @@ data:
     source: archive
     version: 2026-v3
   nea-at:
-    source: primary
-    version: latest
+    source: build # switch to archive once the Zenodo mirror of nea_at.csv exists
+    version: '2025'
+  energiebilanz-at:
+    source: build # switch to archive once the Zenodo mirror of energiebilanz_at.csv exists
+    version: '2025'
   anlagenregister:
     source: archive
     version: latest
