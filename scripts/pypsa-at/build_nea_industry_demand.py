@@ -2,51 +2,120 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build model-region industry totals from the NEA dataset."""
+"""
+Build Austrian industry demand on the gate boundary per model region.
+
+The base year comes from the NEA (energetic final use of *Produzierender
+Bereich*) plus two Energiebilanz items of the gate boundary (F-IN-01-REQ-07,
+F-IN-07-REQ-01):
+
+- non-energy use, without bitumen and lubricants, booked to *Chemie und
+  Petrochemie*;
+- blast-furnace input, booked to *Eisen- und Stahlerzeugung*.
+
+Items produced behind the gate (Gichtgas, Kokereigas, ambient heat) are left
+out. Coke enters the coal carrier in coal equivalent with the factor of
+upstream ``add_industry``. Every Bundesland total is distributed to model
+regions with the site key of its NEA sector. The build stops on unmapped
+carriers or sectors, on a Bundesland without key (unless a fallback key is
+configured) and when the distribution changes a carrier total.
+"""
 
 import logging
 
 import pandas as pd
 from snakemake.script import Snakemake
 
+from mods.constants import NUTS2_CODES, TJ_PER_TWH
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
 
-# Possible Keys:
-#       'Iron and steel', 'Cement', 'Refineries', 'Paper and printing',
-#       'Chemical industry', 'Glass', 'Non-ferrous metals',
-#       'Non-metallic mineral products', 'Other non-classified', 'population',
-#       'EAF', 'DRI + EAF', 'Integrated steelworks', 'Ammonia'
+# Upstream ``add_industry`` (scripts/prepare_sector_network.py) converts coke
+# to coal with this factor; a test pins both to the same value.
+MWH_COAL_PER_MWH_COKE = 1.366
 
-SECTOR_DISTRIBUTION_KEYS = {
-    "Eisen- und Stahlerzeugung": "Iron and steel",
-    "Chemie und Petrochemie": "Chemical industry",
-    "Nicht-Eisen Metalle": "Non-ferrous metals",
-    "Papier und Druck": "Paper and printing",
-    "Bau": "Other non-classified",
-    "Bergbau": "Other non-classified",
-    "Fahrzeugbau": "Other non-classified",
-    "Holzverarbeitung": "Other non-classified",
-    "Maschinenbau": "Other non-classified",
-    "Nahrungs- und Genussmittel, Tabak": "Other non-classified",
-    "Sonstiger Produzierender Bereich": "Other non-classified",
-    "Steine und Erden, Glas": "Other non-classified",
-    "Textil und Leder": "Other non-classified",
-}
+# The 13 NEA industry sectors (Standarddokumentation NEA, Table 4) are the
+# PyPSA-AT industry sectors (F-IN-01-REQ-08). Columns: name in the
+# Energiebilanz, name in NEFI and the column of the industrial distribution key.
+# NEFI reports the same 13 sectors; its labels are taken as the NEA names until
+# the NEFI archive of F-IN-11 confirms them.
+SECTORS = pd.DataFrame(
+    [
+        (
+            "Eisen- und Stahlerzeugung",
+            "Eisen- und Stahlerzeugung",
+            "Eisen- und Stahlerzeugung",
+            "Iron and steel",
+        ),
+        (
+            "Chemie und Petrochemie",
+            "Chemie und Petrochemie",
+            "Chemie und Petrochemie",
+            "Chemical industry",
+        ),
+        (
+            "Nicht-Eisen Metalle",
+            "Nicht Eisen Metalle",
+            "Nicht-Eisen Metalle",
+            "Non-ferrous metals",
+        ),
+        (
+            "Steine und Erden, Glas",
+            "Steine und Erden, Glas",
+            "Steine und Erden, Glas",
+            "Other non-classified",
+        ),
+        ("Fahrzeugbau", "Fahrzeugbau", "Fahrzeugbau", "Other non-classified"),
+        ("Maschinenbau", "Maschinenbau", "Maschinenbau", "Other non-classified"),
+        ("Bergbau", "Bergbau", "Bergbau", "Other non-classified"),
+        (
+            "Nahrungs- und Genussmittel, Tabak",
+            "Nahrungs- und Genußmittel, Tabak",
+            "Nahrungs- und Genussmittel, Tabak",
+            "Other non-classified",
+        ),
+        (
+            "Papier und Druck",
+            "Papier und Druck",
+            "Papier und Druck",
+            "Paper and printing",
+        ),
+        (
+            "Holzverarbeitung",
+            "Holzverarbeitung",
+            "Holzverarbeitung",
+            "Other non-classified",
+        ),
+        ("Bau", "Bau", "Bau", "Other non-classified"),
+        (
+            "Textil und Leder",
+            "Textil und Leder",
+            "Textil und Leder",
+            "Other non-classified",
+        ),
+        (
+            "Sonstiger Produzierender Bereich",
+            "Sonst. Produzierender Bereich",
+            "Sonstiger Produzierender Bereich",
+            "Other non-classified",
+        ),
+    ],
+    columns=["sector", "energiebilanz", "nefi", "distribution_key"],
+).set_index("sector")
 
-CARRIER_MAPPING = {
+STEEL = "Eisen- und Stahlerzeugung"
+CHEMICALS = "Chemie und Petrochemie"
+
+# NEA carrier -> carrier of the demand table (keys of
+# demand.carrier_to_load_mapping.industry); None: left out.
+NEA_CARRIERS = {
     "Elektrische Energie": "electricity",
-    "Strom": "electricity",
     "Erdgas": "methane",
-    "Gichtgas": "methane",
-    "Kokereigas": "methane",
-    "Wasserstoff": "hydrogen",
     "Biogene Brenn- und Treibstoffe": "solid biomass",
     "Scheitholz": "solid biomass",
-    "Brennbare Abfälle": "solid biomass",
+    "Brennbare Abfälle": "waste",
     "Fernwärme": "low-temperature heat",
-    "Umgebungswärme etc.": "low-temperature heat",
     "Steinkohle": "coal",
     "Braunkohle": "coal",
     "Brenntorf": "coal",
@@ -58,8 +127,45 @@ CARRIER_MAPPING = {
     "Gasöl für Heizzwecke": "naphtha",
     "Heizöl": "naphtha",
     "Petroleum": "naphtha",
-    "Methanol": "methanol",
-    "Ammoniak": "ammonia",
+    "Gichtgas": None,
+    "Kokereigas": None,
+    "Umgebungswärme etc.": None,
+}
+BEHIND_THE_GATE = "produced behind the gate (F-IN-07-REQ-01)"
+
+# Energiebilanz carrier -> carrier of the demand table for the gate items;
+# None: in no Load. A carrier missing here stops the build when it carries
+# energy in a gate item.
+ENERGIEBILANZ_CARRIERS = {
+    "Steinkohle": "coal",
+    "Braunkohle": "coal",
+    "Brenntorf": "coal",
+    "Petrolkoks": "coal",
+    "Koks": "coke",
+    "Erdöl": "naphtha",
+    "Sonstiger Raffinerieeinsatz": "naphtha",
+    "Benzin": "naphtha",
+    "Petroleum": "naphtha",
+    "Diesel": "naphtha",
+    "Gasöl für Heizzwecke": "naphtha",
+    "Heizöl": "naphtha",
+    "Flüssiggas": "naphtha",
+    "Naphta": "naphtha",
+    "Sonstige": "naphtha",
+    "Raffinerie-Restgas": "naphtha",
+    "Wasserstoff": "hydrogen",
+    "Erdgas": "methane",
+    "Biogene Brenn- u  Treibstoffe": "solid biomass",
+    "Brennbare Abfälle": "waste",
+    "Bitumen": None,
+    "Schmiermittel": None,
+}
+NOT_BURNED = "mostly not burned (F-IN-07-REQ-01)"
+
+# Energiebilanz item -> NEA sector it is booked to
+GATE_ITEMS = {
+    "Nichtenergetischer Verbrauch": CHEMICALS,
+    "Umwandlungseinsatz Hochofen": STEEL,
 }
 
 
@@ -76,6 +182,11 @@ def nuts2_parent(region: str) -> str:
     -------
     :
         Austrian NUTS2 code used as the Bundesland identifier.
+
+    Raises
+    ------
+    ValueError
+        If the region is not Austrian.
     """
     if region == "AT333":
         return "AT33"
@@ -84,129 +195,370 @@ def nuts2_parent(region: str) -> str:
     raise ValueError(f"Cannot determine Bundesland for model region {region!r}.")
 
 
-def allocate_to_regions(
-    parent_totals: pd.DataFrame, distribution_keys: pd.DataFrame
-) -> pd.DataFrame:
+def map_carriers(
+    table: pd.DataFrame, mapping: dict, reason: str, where: str
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Allocate Bundesland totals to model regions.
+    Map source carriers to demand carriers and split off the excluded rows.
 
     Parameters
     ----------
-    parent_totals
-        Bundesland totals with their selected distribution-key columns.
-    distribution_keys
-        Regional industrial and population distribution keys.
+    table
+        Rows with ``source_carrier`` and ``value_TWh``.
+    mapping
+        Source carrier -> demand carrier, None for excluded carriers.
+    reason
+        Reason written for the excluded carriers.
+    where
+        Source name used in the error message.
 
     Returns
     -------
     :
-        Regional annual demand totals.
+        Kept rows with a ``carrier`` column, and the excluded rows.
+
+    Raises
+    ------
+    ValueError
+        If a carrier with energy has no mapping (F-IN-01-REQ-04 criterion 1).
     """
-    keys = distribution_keys.loc[distribution_keys.index.str.startswith("AT")]
-    keys = keys / keys.groupby(keys.index.map(nuts2_parent)).transform("sum")
-    keys = keys.mask(keys.isna(), keys["population"], axis=0)
-    keys_long = keys.stack().reset_index()
-    keys_long.columns = ["region", "distribution_key", "key_value"]
-    keys_long["parent"] = keys_long["region"].map(nuts2_parent)
-    merged = parent_totals.merge(
-        keys_long, on=["parent", "distribution_key"], how="left"
-    )
-    merged["value_TWh"] *= merged["key_value"]
-    return merged[["year", "region", "sector", "carrier", "value_TWh"]]
+    known = table["source_carrier"].isin(mapping)
+    unmapped = table.loc[~known & table["value_TWh"].ne(0), "source_carrier"]
+    if not unmapped.empty:
+        raise ValueError(f"{where} carriers without mapping: {sorted(set(unmapped))}.")
+    table = table.loc[known].copy()
+    table["carrier"] = table["source_carrier"].map(mapping)
+    excluded = table.loc[table["carrier"].isna()].assign(reason=reason)
+    return table.loc[table["carrier"].notna()], excluded
 
 
-def build_demand(
-    nea: pd.DataFrame,
-    distribution_keys: pd.DataFrame,
-    target_years: list[int],
-    source_category: str,
-) -> pd.DataFrame:
+def check_year_complete(present: pd.Series, regions: pd.Series, what: str) -> None:
     """
-    Transform NEA rows into regional model-carrier totals.
+    Stop if a Bundesland of the source has no rows in the selected year.
+
+    Parameters
+    ----------
+    present
+        NUTS-2 codes of the rows in the selected year.
+    regions
+        NUTS-2 codes of all rows of the source.
+    what
+        Source and year used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If a Bundesland of the source is missing in the selected year.
+    """
+    missing = sorted(set(regions) - set(present))
+    if missing:
+        raise ValueError(f"{what} has no rows for the Bundesländer {missing}.")
+
+
+def nea_rows(nea: pd.DataFrame, year: int, source_category: str) -> pd.DataFrame:
+    """
+    Return NEA energetic final use per Bundesland, sector and source carrier.
 
     Parameters
     ----------
     nea
         Prepared NEA data in long format.
-    distribution_keys
-        Regional industrial and population distribution keys.
-    target_years
-        Model years to create from the NEA data of the same year.
+    year
+        Data year.
     source_category
-        NEA category to include in the output.
+        NEA category to include.
 
     Returns
     -------
     :
-        Annual demand totals by year, region, sector, and carrier.
+        Columns parent, sector, source_carrier, source and value_TWh.
 
     Raises
     ------
     ValueError
-        If the NEA data has no rows for a target year.
+        If the year is missing for any Bundesland or a sector has no mapping.
     """
-    nea = nea.loc[nea["Kategorie"].eq(source_category)].copy()
-    nea["carrier"] = nea["Energieträger"].map(CARRIER_MAPPING)
-    nea["sector"] = "industry"
-    nea["distribution_key"] = (
-        nea["Bereich"].map(SECTOR_DISTRIBUTION_KEYS).fillna("population")
+    category = nea.loc[nea["Kategorie"].eq(source_category)]
+    rows = category.loc[category["year"].eq(year)]
+    if rows.empty:
+        raise ValueError(
+            f"The NEA dataset has no {source_category!r} data for {year}. "
+            f"Available NEA years: {sorted(nea['year'].unique())}."
+        )
+    check_year_complete(rows["NUTS-2 Code"], category["NUTS-2 Code"], f"The NEA {year}")
+    unmapped = set(rows["Bereich"]) - set(SECTORS.index)
+    if unmapped:
+        raise ValueError(f"NEA sectors without mapping: {sorted(unmapped)}.")
+    rows = (
+        rows.groupby(["NUTS-2 Code", "Bereich", "Energieträger"], as_index=False)[
+            "value_TWh"
+        ]
+        .sum()
+        .rename(
+            columns={
+                "NUTS-2 Code": "parent",
+                "Bereich": "sector",
+                "Energieträger": "source_carrier",
+            }
+        )
+    )
+    rows["source"] = "NEA"
+    return rows
+
+
+def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
+    """
+    Return the Energiebilanz gate items per Bundesland and source carrier.
+
+    Parameters
+    ----------
+    energiebilanz
+        Long Energiebilanz table.
+    year
+        Data year.
+
+    Returns
+    -------
+    :
+        Columns parent, sector, source_carrier, source and value_TWh.
+
+    Raises
+    ------
+    ValueError
+        If the year is missing for any Bundesland.
+    """
+    items = energiebilanz.loc[
+        energiebilanz["item"].isin(GATE_ITEMS)
+        & energiebilanz["nuts"].isin(NUTS2_CODES.values())
+    ]
+    rows = items.loc[items["year"].eq(year)]
+    if rows.empty:
+        raise ValueError(f"The Energiebilanz has no Bundesland data for {year}.")
+    check_year_complete(rows["nuts"], items["nuts"], f"The Energiebilanz {year}")
+    return pd.DataFrame(
+        {
+            "parent": rows["nuts"],
+            "sector": rows["item"].map(GATE_ITEMS),
+            "source_carrier": rows["carrier"],
+            "source": rows["item"],
+            "value_TWh": rows["value_TJ"] / TJ_PER_TWH,
+        }
     )
 
-    totals = []
-    for target_year in target_years:
-        source = nea[nea["year"].eq(target_year)]
-        if source.empty:
-            raise ValueError(
-                f"The NEA dataset has no '{source_category}' data for {target_year}. "
-                f"Available NEA years: {sorted(nea['year'].unique())}."
-            )
-        parent_totals = (
-            source.groupby(
-                [
-                    "NUTS-2 Code",
-                    "Bereich",
-                    "sector",
-                    "carrier",
-                    "distribution_key",
-                ],
-                as_index=False,
-                dropna=False,
-            )["value_TWh"]
-            .sum()
-            .rename(columns={"NUTS-2 Code": "parent"})
-        )
-        parent_totals["year"] = target_year
-        allocated = allocate_to_regions(parent_totals, distribution_keys)
-        allocated = allocated.groupby(
-            ["year", "region", "sector", "carrier"], as_index=False
-        )["value_TWh"].sum()
-        totals.append(allocated)
 
-    return pd.concat(totals, ignore_index=True)
+def coke_to_coal(table: pd.DataFrame) -> pd.DataFrame:
+    """
+    Convert coke to coal equivalent with the upstream ``add_industry`` factor.
+
+    Parameters
+    ----------
+    table
+        Rows with ``carrier`` and ``value_TWh``.
+
+    Returns
+    -------
+    :
+        The rows with coke booked as coal.
+    """
+    table = table.copy()
+    coke = table["carrier"].eq("coke")
+    table.loc[coke, "value_TWh"] *= MWH_COAL_PER_MWH_COKE
+    table.loc[coke, "carrier"] = "coal"
+    return table
+
+
+def region_keys(distribution_keys: pd.DataFrame) -> pd.DataFrame:
+    """
+    Normalise the distribution keys to shares within each Bundesland.
+
+    Parameters
+    ----------
+    distribution_keys
+        Regional industrial distribution keys (one column per key).
+
+    Returns
+    -------
+    :
+        Long table region, distribution_key, share, parent; a key without
+        weight in a Bundesland has no rows there.
+    """
+    keys = distribution_keys.loc[distribution_keys.index.str.startswith("AT")]
+    parents = keys.index.map(nuts2_parent)
+    keys = keys / keys.groupby(parents).transform("sum")
+    long = keys.stack().rename("share").reset_index()
+    long.columns = ["region", "distribution_key", "share"]
+    long["parent"] = long["region"].map(nuts2_parent)
+    return long.dropna(subset="share")
+
+
+def allocate_to_regions(
+    parent_totals: pd.DataFrame,
+    distribution_keys: pd.DataFrame,
+    key_fallback: str | None,
+) -> pd.DataFrame:
+    """
+    Allocate Bundesland totals to model regions with the sector keys.
+
+    Parameters
+    ----------
+    parent_totals
+        Totals per parent, sector and carrier.
+    distribution_keys
+        Regional industrial distribution keys.
+    key_fallback
+        Key used where the sector key has no weight in a Bundesland; None
+        stops the build instead (F-IN-01-REQ-04 criterion 2).
+
+    Returns
+    -------
+    :
+        Totals per region, sector and carrier.
+
+    Raises
+    ------
+    ValueError
+        If a key has no weight in a Bundesland and no fallback resolves it, or
+        if the allocation changes a carrier total (criterion 4).
+    """
+    keys = region_keys(distribution_keys)
+    available = set(zip(keys["parent"], keys["distribution_key"]))
+
+    def lacking(table: pd.DataFrame) -> pd.Series:
+        pairs = zip(table["parent"], table["distribution_key"])
+        return pd.Series([p not in available for p in pairs], index=table.index) & (
+            table["value_TWh"].ne(0)
+        )
+
+    totals = parent_totals.copy()
+    totals["distribution_key"] = totals["sector"].map(SECTORS["distribution_key"])
+    missing = lacking(totals)
+    if missing.any():
+        pairs = totals.loc[missing, ["parent", "sector", "distribution_key"]]
+        pairs = pairs.drop_duplicates().to_string(index=False)
+        if key_fallback is None:
+            raise ValueError(
+                "No distribution key for these Bundesland and sector pairs; set "
+                f"industry.annual_demand_overrides.key_fallback to allow one:\n{pairs}"
+            )
+        logger.info(f"Fallback key {key_fallback!r} for:\n{pairs}")
+        totals.loc[missing, "distribution_key"] = key_fallback
+        unresolved = lacking(totals)
+        if unresolved.any():
+            raise ValueError(
+                f"The fallback key {key_fallback!r} has no weight in "
+                f"{sorted(set(totals.loc[unresolved, 'parent']))}."
+            )
+
+    merged = totals.merge(keys, on=["parent", "distribution_key"], how="inner")
+    merged["value_TWh"] *= merged["share"]
+    result = merged.groupby(["region", "sector", "carrier"], as_index=False)[
+        "value_TWh"
+    ].sum()
+
+    before = parent_totals.groupby("carrier")["value_TWh"].sum()
+    after = result.groupby("carrier")["value_TWh"].sum().reindex(before.index)
+    if not ((before - after).abs() <= 1e-9 * before.abs().clip(lower=1)).all():
+        raise ValueError(
+            "The distribution to regions changes the carrier totals:\n"
+            f"{pd.concat([before, after], axis=1, keys=['before', 'after'])}"
+        )
+    return result
+
+
+def build_demand(
+    nea: pd.DataFrame,
+    energiebilanz: pd.DataFrame,
+    distribution_keys: pd.DataFrame,
+    target_years: list[int],
+    source_category: str,
+    key_fallback: str | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Build regional industry totals on the gate boundary.
+
+    Parameters
+    ----------
+    nea
+        Prepared NEA data in long format.
+    energiebilanz
+        Long Energiebilanz table.
+    distribution_keys
+        Regional industrial distribution keys.
+    target_years
+        Model years to create from the data of the same year.
+    source_category
+        NEA category to include.
+    key_fallback
+        Key used where a sector key has no weight in a Bundesland, or None.
+
+    Returns
+    -------
+    :
+        Totals per year, region, sector (``industry``), NEA sector and carrier
+        in TWh, and the excluded source rows with their reason.
+    """
+    totals = []
+    excluded = []
+    for year in target_years:
+        nea_kept, nea_excluded = map_carriers(
+            nea_rows(nea, year, source_category), NEA_CARRIERS, BEHIND_THE_GATE, "NEA"
+        )
+        gate_kept, gate_excluded = map_carriers(
+            gate_rows(energiebilanz, year),
+            ENERGIEBILANZ_CARRIERS,
+            NOT_BURNED,
+            "Energiebilanz",
+        )
+        parent_totals = coke_to_coal(pd.concat([nea_kept, gate_kept]))
+        parent_totals = parent_totals.groupby(
+            ["parent", "sector", "carrier"], as_index=False
+        )["value_TWh"].sum()
+        allocated = allocate_to_regions(parent_totals, distribution_keys, key_fallback)
+        allocated.insert(0, "year", year)
+        totals.append(allocated)
+        excluded.append(
+            pd.concat([nea_excluded, gate_excluded]).assign(year=year)[
+                [
+                    "year",
+                    "parent",
+                    "sector",
+                    "source",
+                    "source_carrier",
+                    "value_TWh",
+                    "reason",
+                ]
+            ]
+        )
+
+    result = pd.concat(totals, ignore_index=True)
+    result = result.rename(columns={"sector": "nea_sector"})
+    result["sector"] = "industry"
+    return (
+        result[["year", "region", "sector", "nea_sector", "carrier", "value_TWh"]],
+        pd.concat(excluded, ignore_index=True),
+    )
 
 
 def main(snakemake: Snakemake) -> None:
     """
-    Read NEA inputs and write regional annual industry totals.
+    Read NEA and Energiebilanz inputs and write regional industry totals.
 
     Parameters
     ----------
     snakemake
         Snakemake workflow object providing inputs, parameters, and outputs.
-
-    Returns
-    -------
-    :
-        Writes the regional annual demand CSV.
     """
-    result = build_demand(
+    result, excluded = build_demand(
         pd.read_csv(snakemake.input.nea_at),
+        pd.read_csv(snakemake.input.energiebilanz_at, keep_default_na=False),
         pd.read_csv(snakemake.input.industrial_distribution_key, index_col=0),
         [int(year) for year in snakemake.params.target_years],
         snakemake.params.source_category,
+        snakemake.params.key_fallback,
     )
     result.to_csv(snakemake.output.industrial_demand_overrides, index=False)
-    logger.info("Wrote %d annual regional industry totals", len(result))
+    excluded.to_csv(snakemake.output.excluded, index=False)
+    logger.info(f"Wrote {len(result)} annual regional industry totals")
 
 
 if __name__ == "__main__":

@@ -108,6 +108,7 @@ OSM_DATASET = dataset_version("osm")
 # --- START: Block Maintained by PyPSA-AT ---
 KLIEN_POTENTIALS = dataset_version("klien_potentials")
 NEA_AT = dataset_version("nea-at")
+ENERGIEBILANZ_AT = dataset_version("energiebilanz-at")
 ANLAGENREGISTER = dataset_version("anlagenregister")
 KFZ_BESTAND_AT = dataset_version("kfz-bestand-at")
 STATISTIK_AT_REGIONS = dataset_version("statistik-at-regions")

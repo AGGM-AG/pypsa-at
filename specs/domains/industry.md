@@ -213,8 +213,9 @@ region to match Austrian statistics, so that the base year is defensible.
 **Description.** The Austrian 2025 industry Loads per carrier, industry sector and
 Bundesland come from the latest pinned NEA (energetic final use, *Produzierender Bereich*)
 plus the Energiebilanz items that belong to the gate boundary of [F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate):
-non-energy use, coal and coke delivered to the steel sites (incl. blast-furnace input), and
-fuels to on-site plants. Items produced behind the gate are removed. The model has no coke
+non-energy use and coal and coke delivered to the steel sites (incl. blast-furnace input).
+Fuels to on-site plants enter only together with the netting of their electricity
+([F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)), so that no energy is counted twice. Items produced behind the gate are removed. The model has no coke
 carrier: coke enters the coal Load in coal equivalent.
 
 **Acceptance criteria.**
