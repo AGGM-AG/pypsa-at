@@ -418,9 +418,15 @@ rule overwrite_powerplants_at:
         catchment_corrections="data/pypsa-at/hydro_catchment_corrections_AT.csv",
         diversion_overrides="data/pypsa-at/hydro_diversion_overrides_AT.csv",
         regions_onshore=resources("onshore_regions.geojson"),
-        anlagenregister_nuts3=f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
+        anlagenregister_nuts3=branch(
+            config_provider("mods", "update_gas_capacities_AT", "enable"),
+            f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
+        ),
         gas_overrides="data/pypsa-at/gas_powerplant_overrides_AT.csv",
-        gas_targets=resources("gas_calibration_targets_AT.csv"),
+        gas_targets=branch(
+            config_provider("mods", "update_gas_capacities_AT", "enable"),
+            resources("gas_calibration_targets_AT.csv"),
+        ),
         code_files=at_code(scripts("pypsa-at/overwrite_powerplants.py")),
     output:
         powerplants=resources("powerplants.csv"),

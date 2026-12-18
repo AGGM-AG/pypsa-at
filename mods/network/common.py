@@ -341,34 +341,39 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             raise RuntimeError(f"Expected negative electricity Loads for {location}.")
         p_set[columns] = p_set[columns].clip(lower=0)
 
-    def _clip_all_electricity() -> None:
-        is_split = n.loads["carrier"].isin(BASE_LOAD_CARRIERS)
-        if skip_at:
-            is_split &= ~n.loads.index.str.startswith("AT")
+    def _clip_varying(loads: pd.Index, label: str) -> None:
+        """
+        Clip the negative hours of time-varying Loads to zero.
+
+        Parameters
+        ----------
+        loads
+            Names of the Loads to clip; Loads without a time series are ignored.
+        label
+            What the Loads are, for the warning.
+        """
         p_set = n.loads_t["p_set"]
-        columns = p_set.columns.intersection(n.loads.index[is_split])
+        columns = p_set.columns.intersection(loads)
         negatives = columns[p_set[columns].lt(0).any()]
         if negatives.empty:
             return
-        locations = sorted({name.split(" ")[0] for name in negatives})
         logger.warning(
-            f"Clipping negative electricity Loads in segmented run at {locations}."
+            f"Clipping negative {label} Loads in {investment_year}: "
+            f"{negatives.tolist()}."
         )
         p_set[negatives] = p_set[negatives].clip(lower=0)
 
+    def _clip_all_electricity() -> None:
+        loads = n.loads.query("carrier in @BASE_LOAD_CARRIERS").index
+        if skip_at:
+            loads = loads[~loads.str.startswith("AT")]
+        _clip_varying(loads, "electricity")
+
     def _clip_austrian_road_electricity() -> None:
-        is_at = n.loads.index.str.startswith("AT")
-        is_road = n.loads["carrier"].eq("electricity for road")
-        p_set = n.loads_t["p_set"]
-        columns = p_set.columns.intersection(n.loads.index[is_at & is_road])
-        negatives = columns[p_set[columns].lt(0).any()]
-        if negatives.empty:
-            return
-        logger.warning(
-            f"Clipping negative Austrian 'electricity for road' Loads in "
-            f"{investment_year}: {negatives.tolist()}."
+        loads = n.loads.query("carrier == 'electricity for road'").index
+        _clip_varying(
+            loads[loads.str.startswith("AT")], "Austrian 'electricity for road'"
         )
-        p_set[negatives] = p_set[negatives].clip(lower=0)
 
     def _raise_on_negative_loads() -> None:
         # process emissions are negative Loads on CO2 buses by design (upstream)

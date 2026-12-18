@@ -228,7 +228,7 @@ def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
     return sorted(found)
 
 
-def custom_clustering_at(w):
+def custom_clustering_at(w: "snakemake.io.Wildcards") -> str:
     """Name of the AT custom clustering (F-WF-02).
 
     The AT code needs the name of the custom clustering. Runs without it

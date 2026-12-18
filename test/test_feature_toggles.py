@@ -74,6 +74,8 @@ FEATURE_RULES: dict[str, set[str]] = {
     "patch_transport_demand_at": {"use_nea_demand"},
     "build_tyndp_trajectories_at": {"PEMMDB_trajectories"},
     "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},
+    "build_anlagenregister_at": {"update_gas_capacities_AT"},
+    "build_gas_calibration_targets_at": {"update_gas_capacities_AT"},
     "build_klien_hydro_trajectory_at": {"update_hydro_capacities_AT"},
     "build_nea_at": {
         "annual_demand_overrides",
@@ -114,6 +116,8 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("solve_network_at", "transport_data_at"): "use_nea_demand",
     ("solve_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
     ("compose_network_at", "klien_ror_trajectory"): "update_hydro_capacities_AT",
+    ("overwrite_powerplants_at", "anlagenregister_nuts3"): "update_gas_capacities_AT",
+    ("overwrite_powerplants_at", "gas_targets"): "update_gas_capacities_AT",
     (
         "build_capacity_trajectories_at",
         "klien_ror_trajectory",
@@ -129,6 +133,18 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
 # tests. Inputs of solve_network_at that only enter the run metadata
 # (resource_meta, filtered by value) have no consumer here.
 CONSUMERS: list[tuple[str, str, str, str]] = [
+    (
+        "scripts/pypsa-at/overwrite_powerplants.py",
+        "gas_powerplants_AT",
+        "anlagenregister_nuts3",
+        "update_gas_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/overwrite_powerplants.py",
+        "gas_powerplants_AT",
+        "gas_targets",
+        "update_gas_capacities_AT",
+    ),
     (
         "mods/network/hydro.py",
         "add_ror_vintages",
@@ -248,9 +264,40 @@ def _python_files() -> list[Path]:
 
 
 @cache
+@cache
 def _at_text() -> str:
-    """Source of all AT code that may read configuration."""
-    return "\n".join(f.read_text() for f in [*_python_files(), *AT_RULE_FILES])
+    """
+    Code of all AT files that may read configuration, without comments and docstrings.
+
+    Python files contribute their string constants and attribute names, so a key
+    named only in a comment or docstring does not count as read. Rule files are
+    not valid Python; they lose their comments and triple-quoted strings.
+    """
+    parts = []
+    for path in _python_files():
+        tree = ast.parse(_source(path))
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            )
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) not in docstrings:
+                    parts.append(f'"{node.value}"')
+            elif isinstance(node, ast.Attribute):
+                parts.append(f".{node.attr}")
+            elif isinstance(node, ast.keyword) and node.arg:
+                parts.append(f'"{node.arg}"')
+    for path in AT_RULE_FILES:
+        code = re.sub(r'"""[\s\S]*?"""', "", _source(path))
+        parts.append(re.sub(r"#[^\n]*", "", code))
+    return "\n".join(parts)
 
 
 @cache

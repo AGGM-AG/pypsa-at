@@ -22,7 +22,9 @@ AT_REPLACED_COMPOSE_INPUTS = [
 ]
 
 
-def upstream_compose_input(key):
+def upstream_compose_input(
+    key: str,
+) -> "Callable[[snakemake.io.Wildcards], str | list[str]]":
     """Input function for the PyPSA-DE compose input ``key``."""
     return lambda w: get_compose_inputs_de(w).get(key, [])
 
@@ -109,6 +111,8 @@ use rule compose_network_de as compose_network_at with:
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)
+            and config_provider("sector", "imports", "enable")(w)
+            and "H2" in config_provider("sector", "imports", "carriers_tyndp")(w)
             and config_provider("mods", "tyndp_h2_imports", "enable")(w),
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
