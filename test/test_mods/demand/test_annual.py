@@ -19,6 +19,12 @@ MAPPING = {"industry": {"electricity": "industry electricity", "methane": "gas"}
 # VC fixes it (F-VC-05-REQ-05); owner decision D5 on #272.
 REFERENCE_RTOL = 0.01
 
+# Rows where NEA and Energiebilanz place energy differently, with the largest
+# absolute deviation explained (TWh); owner decision D7 on #272. The NEA books
+# 90 TJ (0.025 TWh) petroleum coke to Chemie und Petrochemie in Lower Austria,
+# the Energiebilanz of Lower Austria has no petroleum coke in that sector.
+KNOWN_DEVIATIONS_TWH = {("AT12", "coal for industry"): 0.03}
+
 # Energiebilanz carrier -> Austrian industry Load carrier, written for this test
 # independently of the build script. Coke is converted with the upstream factor.
 REFERENCE_CARRIERS = {
@@ -224,7 +230,12 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
             keys=["reference", "model"],
         )
         per_land = pd.concat([expected, actual], axis=1, keys=["reference", "model"])
-        for table in (national, per_land):
+        known = per_land.index.isin(list(KNOWN_DEVIATIONS_TWH))
+        explained = per_land[known]
+        gap = (explained["model"] - explained["reference"]).abs()
+        limit = pd.Series(KNOWN_DEVIATIONS_TWH).reindex(explained.index)
+        assert gap.le(limit).all(), f"{year}: known deviation grew:\n{explained}"
+        for table in (national, per_land[~known]):
             deviation = (table["model"] / table["reference"] - 1).abs()
             off = table[deviation.gt(REFERENCE_RTOL) & table["reference"].gt(0)]
             assert off.empty, f"{year}: deviation above {REFERENCE_RTOL:.0%}:\n{off}"
