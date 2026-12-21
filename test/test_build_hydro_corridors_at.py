@@ -20,6 +20,12 @@ def _reverse_dict(d: dict[Any, Any]) -> dict[Any, list[Any]]:
     return dict(rev)
 
 
+def _skip_without_hydro(n: Network) -> None:
+    """Skip when the run models no hydro (the hydro writer writes no rows then)."""
+    if "hydro" not in network_config(n)["electricity"]["renewable_carriers"]:
+        pytest.skip("The run models no hydro.")
+
+
 def _uses_klien_ror_corridor(n: Network) -> bool:
     """Whether the AT ror rows come from the KLIEN corridor."""
     return network_config(n)["mods"]["update_hydro_capacities_AT"]["enable"]
@@ -88,6 +94,7 @@ def test_hydro_rows_equal_pemmdb(nc: NetworkCollection, project_root: Path) -> N
     """
     require_config(nc, "mods", "corridors", enable=False)
     n = nc[nc.index[0]]
+    _skip_without_hydro(n)
     config = network_config(n)
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
@@ -131,6 +138,7 @@ def test_hydro_rows_equal_klien_corridor(nc: NetworkCollection, run_resource) ->
     """
     require_config(nc, "mods", "update_hydro_capacities_AT", enable=False)
     n = nc[nc.index[0]]
+    _skip_without_hydro(n)
     corridor = run_resource(n, "klien_ror_corridor.csv")
     rows = run_resource(n, "corridors/hydro.csv")
     ror = rows[rows["carrier"] == "ror"].set_index("location")
@@ -267,3 +275,18 @@ def test_austria_and_germany_get_no_pemmdb_rows():
     out = drop_skip_countries(_sources(), ["AT", "DE"])
 
     assert set(out.index.get_level_values("region")) == {"RS"}
+
+
+def test_no_hydro_rows_without_hydro_in_the_run():
+    from types import SimpleNamespace
+
+    from build_hydro_corridors_at import main
+
+    snakemake = SimpleNamespace(
+        params=SimpleNamespace(
+            planning_horizons=[2025, 2030], renewable_carriers=["solar", "onwind"]
+        )
+    )
+    rows = main(snakemake)
+    assert rows.empty
+    assert list(rows.columns)[-2:] == ["2025", "2030"]

@@ -705,6 +705,7 @@ rule build_hydro_corridors_at:
             "mods", "update_hydro_capacities_AT", "enable"
         ),
         skip_countries=config_provider("mods", "PEMMDB_corridors", "skip_countries"),
+        renewable_carriers=config_provider("electricity", "renewable_carriers"),
     message:
         "Building the hydro rows of the corridor register"
     script:
