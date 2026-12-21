@@ -34,7 +34,7 @@ def eb_row(nuts, item, carrier, tj):
         "item": item,
         "sector": "",
         "carrier": carrier,
-        "value_TJ": tj,
+        "value_TWh": tj / 3600,
     }
 
 

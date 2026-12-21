@@ -26,7 +26,7 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import NUTS2_CODES, TJ_PER_TWH
+from mods.constants import NUTS2_CODES
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -341,7 +341,7 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
             "sector": rows["item"].map(GATE_ITEMS),
             "source_carrier": rows["carrier"],
             "source": rows["item"],
-            "value_TWh": rows["value_TJ"] / TJ_PER_TWH,
+            "value_TWh": rows["value_TWh"],
         }
     )
 

@@ -5,6 +5,7 @@
 """Shared utilities used by both `mods.constraints` and `mods.network` subpackages."""
 
 import logging
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -553,3 +554,32 @@ def check_complete(
     }
     if gaps:
         raise ValueError(f"The {what} data misses years per region: {gaps}.")
+
+
+def edition_year(version: str) -> int:
+    """
+    Return the data year of a yearly statistics edition.
+
+    Parameters
+    ----------
+    version
+        Registry version ``<year>-v<n>``, e.g. ``"2025-v1"``; ``n`` counts
+        corrected uploads of the same edition.
+
+    Returns
+    -------
+    :
+        The edition year, e.g. 2025.
+
+    Raises
+    ------
+    ValueError
+        If the version does not have the form ``<year>-v<n>``.
+    """
+    match = re.fullmatch(r"(\d{4})-v\d+", str(version))
+    if match is None:
+        raise ValueError(
+            f"Edition version {version!r} must have the form '<year>-v<n>', "
+            "e.g. '2025-v1'."
+        )
+    return int(match.group(1))

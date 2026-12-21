@@ -20,7 +20,7 @@ import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constants import NUTS2_CODES, TJ_PER_TWH
-from mods.utils import check_complete
+from mods.utils import check_complete, edition_year
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -391,7 +391,7 @@ def check_edition(nea: pd.DataFrame, version: str) -> None:
     nea
         Stacked NEA data.
     version
-        Pinned edition from the dataset registry, e.g. "2025".
+        Pinned edition from the dataset registry, e.g. "2025-v1".
 
     Raises
     ------
@@ -400,7 +400,7 @@ def check_edition(nea: pd.DataFrame, version: str) -> None:
         year or a category of the edition.
     """
     newest = int(nea["year"].max())
-    if str(newest) != str(version):
+    if newest != edition_year(version):
         raise ValueError(
             f"The NEA files hold data up to {newest}, but the registry pins edition "
             f"{version}. Bump the version in data/versions.csv and the configuration."

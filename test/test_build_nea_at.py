@@ -212,22 +212,22 @@ def edition(codes: list[str], years: list[int]) -> pd.DataFrame:
 
 def test_edition_check():
     nea = edition(list(bna.NUTS2_CODES.values()), [2024, 2025])
-    bna.check_edition(nea, "2025")
-    with pytest.raises(ValueError, match="pins edition 2024"):
-        bna.check_edition(nea, "2024")
+    bna.check_edition(nea, "2025-v1")
+    with pytest.raises(ValueError, match="pins edition 2024-v1"):
+        bna.check_edition(nea, "2024-v1")
 
 
 def test_edition_check_stops_on_a_missing_bundesland():
     nea = edition(list(bna.NUTS2_CODES.values())[1:], [2024, 2025])
     with pytest.raises(ValueError, match="no rows for"):
-        bna.check_edition(nea, "2025")
+        bna.check_edition(nea, "2025-v1")
 
 
 def test_edition_check_stops_on_a_bundesland_without_the_newest_year():
     codes = list(bna.NUTS2_CODES.values())
     nea = pd.concat([edition(codes[1:], [2024, 2025]), edition(codes[:1], [2024])])
     with pytest.raises(ValueError, match=rf"misses years per region: {{'{codes[0]}'"):
-        bna.check_edition(nea, "2025")
+        bna.check_edition(nea, "2025-v1")
 
 
 def test_block_without_published_total_stops():
@@ -235,3 +235,14 @@ def test_block_without_published_total_stops():
     total = pd.Series({"Standmotoren": 1.0})
     with pytest.raises(ValueError, match="NaN: no total"):
         bna.check_total(kept, total, "Wien 2025")
+
+
+@pytest.mark.parametrize("version", ["2025", "v2025.1", "2025.1", "2025-1"])
+def test_edition_version_needs_year_and_upload_number(version):
+    nea = edition(list(bna.NUTS2_CODES.values()), [2025])
+    with pytest.raises(ValueError, match="must have the form"):
+        bna.check_edition(nea, version)
+
+
+def test_later_upload_of_the_same_edition_passes():
+    bna.check_edition(edition(list(bna.NUTS2_CODES.values()), [2025]), "2025-v2")

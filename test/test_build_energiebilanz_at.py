@@ -89,7 +89,7 @@ def value(table, item, carrier, sector=""):
     rows = table.query(
         "item == @item and carrier == @carrier and sector == @sector and year == 2005"
     )
-    return rows["value_TJ"].item()
+    return rows["value_TWh"].item() * 3600
 
 
 def test_kept_rows_per_carrier(table):
@@ -145,14 +145,14 @@ def test_non_numeric_cell_stops(tmp_path):
 
 def test_edition_check(table, monkeypatch):
     monkeypatch.setattr(beb, "NUTS_CODES", {"Oberoesterreich": "AT31"})
-    beb.check_edition(table, "2005")
-    with pytest.raises(ValueError, match="pins edition 2025"):
-        beb.check_edition(table, "2025")
+    beb.check_edition(table, "2005-v1")
+    with pytest.raises(ValueError, match="pins edition 2025-v1"):
+        beb.check_edition(table, "2025-v1")
 
 
 def test_edition_check_stops_on_a_missing_land(table):
     with pytest.raises(ValueError, match="Energiebilanz data has no rows for"):
-        beb.check_edition(table, "2005")
+        beb.check_edition(table, "2005-v1")
 
 
 def test_aggregate_without_published_value_stops():

@@ -29,8 +29,8 @@ from pathlib import Path
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import NUTS2_CODES
-from mods.utils import check_complete
+from mods.constants import NUTS2_CODES, TJ_PER_TWH
+from mods.utils import check_complete, edition_year
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -275,7 +275,7 @@ def read_workbook(path: str | Path, land: str) -> pd.DataFrame:
     Returns
     -------
     :
-        Long table with land, NUTS code, year, item, sector, carrier and TJ.
+        Long table with land, NUTS code, year, item, sector, carrier and TWh.
 
     Raises
     ------
@@ -323,7 +323,9 @@ def read_workbook(path: str | Path, land: str) -> pd.DataFrame:
     result.insert(0, "nuts", NUTS_CODES[land])
     result.insert(0, "land", land)
     result["year"] = result["year"].astype(int)
-    return result[["land", "nuts", "year", "item", "sector", "carrier", "value_TJ"]]
+    # checked in TJ, the unit of the source; written in TWh like nea_at.csv
+    result["value_TWh"] = result.pop("value_TJ") / TJ_PER_TWH
+    return result[["land", "nuts", "year", "item", "sector", "carrier", "value_TWh"]]
 
 
 def check(parts: pd.Series, total: pd.Series, where: str) -> None:
@@ -364,7 +366,7 @@ def check_edition(result: pd.DataFrame, version: str) -> None:
     result
         Long Energiebilanz table.
     version
-        Pinned edition from the dataset registry, e.g. "2025".
+        Pinned edition from the dataset registry, e.g. "2025-v1".
 
     Raises
     ------
@@ -373,7 +375,7 @@ def check_edition(result: pd.DataFrame, version: str) -> None:
         year of the edition.
     """
     newest = int(result["year"].max())
-    if str(newest) != str(version):
+    if newest != edition_year(version):
         raise ValueError(
             f"The Energiebilanz files hold data up to {newest}, but the registry pins "
             f"edition {version}. Bump the version in data/versions.csv and the "

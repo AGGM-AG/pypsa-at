@@ -185,9 +185,9 @@ def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
     ].copy()
     rows["load"] = rows["carrier"].map(REFERENCE_CARRIERS)
     coke = rows["load"].eq("coke")
-    rows.loc[coke, "value_TJ"] *= COAL_PER_COKE
+    rows.loc[coke, "value_TWh"] *= COAL_PER_COKE
     rows.loc[coke, "load"] = "coal for industry"
-    return rows.groupby(["nuts", "load"])["value_TJ"].sum() / 3600
+    return rows.groupby(["nuts", "load"])["value_TWh"].sum()
 
 
 def model_loads(n: pypsa.Network) -> pd.Series:
