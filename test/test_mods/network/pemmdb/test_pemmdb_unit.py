@@ -664,3 +664,122 @@ def test_map_to_nuts3_weighted_error_names_offending_index():
 
     with pytest.raises(ValueError, match=r"municipality index.*\[0\]"):
         map_to_nuts3_weighted(muni_gdf, nuts3_shapes)
+
+
+# ---------------------------------------------------------------------------
+# technical potentials below the PEMMDB upper corridor are raised to it
+# ---------------------------------------------------------------------------
+
+
+def test_potential_below_the_corridor_is_scaled_up():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    out = raise_potentials_to_corridors(
+        pd.Series([10.0, 30.0], index=["a", "b"]), corridor=100.0, existing=20.0
+    )
+    assert out.sum() == pytest.approx(80.0)
+    assert out["b"] / out["a"] == pytest.approx(3.0)
+
+
+def test_potential_above_the_corridor_is_kept():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    potentials = pd.Series([60.0, 60.0], index=["a", "b"])
+    out = raise_potentials_to_corridors(potentials, corridor=100.0, existing=0.0)
+    pd.testing.assert_series_equal(out, potentials)
+
+
+def test_zero_potentials_get_equal_shares():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    out = raise_potentials_to_corridors(
+        pd.Series([0.0, 0.0], index=["a", "b"]), corridor=50.0
+    )
+    assert list(out) == [25.0, 25.0]
+
+
+def _potential_network() -> pypsa.Network:
+    n = pypsa.Network()
+    n.add("Carrier", ["AC", "solar rooftop", "onwind"])
+    for bus in ["NL0 0", "DE1 0"]:
+        n.add("Bus", bus, carrier="AC", location=bus.split(" ")[0])
+    n.add(
+        "Generator",
+        "NL0 0 solar rooftop-2025",
+        bus="NL0 0",
+        carrier="solar rooftop",
+        p_nom=34000.0,
+    )
+    n.add(
+        "Generator",
+        "NL0 0 solar rooftop-2040",
+        bus="NL0 0",
+        carrier="solar rooftop",
+        p_nom_extendable=True,
+        p_nom_max=8.0,
+    )
+    n.add(
+        "Generator",
+        "DE1 0 onwind-2040",
+        bus="DE1 0",
+        carrier="onwind",
+        p_nom_extendable=True,
+        p_nom_max=5.0,
+    )
+    return n
+
+
+def _potential_snakemake(tmp_path, enable=True):
+    from types import SimpleNamespace
+
+    rows = [
+        {
+            "location": loc,
+            "component": "Generator",
+            "carrier": carrier,
+            "bus_carrier": "",
+            "accessor": "capacity",
+            "basis": "total",
+            "scope": "horizon",
+            "sense": "max",
+            "2025": value,
+            "2040": value,
+        }
+        for loc, carrier, value in [
+            ("NL", "solar rooftop", 50000.0),
+            ("DE", "onwind", 9000.0),
+        ]
+    ]
+    path = tmp_path / "corridors.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return SimpleNamespace(
+        input=SimpleNamespace(corridors=str(path)),
+        params=SimpleNamespace(
+            mods={
+                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]}
+            }
+        ),
+        wildcards=SimpleNamespace(horizon="2040"),
+    )
+
+
+def test_apply_pemmdb_potentials_lifts_the_potential_to_the_corridor(tmp_path):
+    from mods.network.pemmdb import apply_pemmdb_potentials
+
+    n = _potential_network()
+    apply_pemmdb_potentials(n, _potential_snakemake(tmp_path))
+
+    # 50 GW corridor minus 34 GW existing leaves 16 GW to add
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == pytest.approx(
+        16000.0
+    )
+    # Germany keeps its own potential
+    assert n.generators.at["DE1 0 onwind-2040", "p_nom_max"] == 5.0
+
+
+def test_apply_pemmdb_potentials_disabled_is_a_no_op(tmp_path):
+    from mods.network.pemmdb import apply_pemmdb_potentials
+
+    n = _potential_network()
+    apply_pemmdb_potentials(n, _potential_snakemake(tmp_path, enable=False))
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == 8.0

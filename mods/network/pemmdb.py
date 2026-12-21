@@ -22,6 +22,7 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.constraints.corridors import select
 from mods.utils import resolve_tyndp_locations
 
 logger = getLogger(__name__)
@@ -227,3 +228,105 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
         traj_clustered.index.get_level_values("location").isin(model_locations)
     ]
     register_extendable_nuclear(n, traj_clustered, pyear, costs)
+
+
+# Generators whose p_nom_max is a PyPSA-Eur technical (land) potential.
+POTENTIAL_CARRIERS = {"onwind", "solar rooftop", "solar", "solar-hsat"}
+
+
+def raise_potentials_to_corridors(
+    potentials: pd.Series, corridor: float, existing: float = 0.0
+) -> pd.Series:
+    """
+    Raise technical potentials whose sum lies below the PEMMDB upper corridor.
+
+    The PyPSA-Eur technical potential and the PEMMDB band answer different
+    questions: the potential is what the land allows, the band what the TSOs
+    expect to realise. Where the potential of a location is smaller than the
+    band, it is scaled up to the band, in proportion to the potential of each
+    component so that the split across buses and resource classes is kept
+    (equal shares where every potential is zero). The register row itself still
+    bounds the growth.
+
+    Parameters
+    ----------
+    potentials
+        ``p_nom_max`` of the extendable generators of one register row.
+    corridor
+        The upper corridor of the horizon.
+    existing
+        Capacity outside ``potentials`` that counts against the corridor.
+
+    Returns
+    -------
+    :
+        The new ``p_nom_max``; unchanged where the potential suffices.
+    """
+    target = corridor - existing
+    total = potentials.sum()
+    if potentials.empty or total >= target:
+        return potentials
+    if total > 0:
+        return potentials * target / total
+    return pd.Series(target / len(potentials), index=potentials.index)
+
+
+def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
+    """
+    Lift technical potentials below the PEMMDB upper corridors outside AT and DE.
+
+    For every upper ``capacity`` row of the corridor register on an onwind or
+    solar generator outside ``skip_countries``, the ``p_nom_max`` of the
+    extendable generators it selects is raised where their sum lies below the
+    row (:func:`raise_potentials_to_corridors`). Rows with existing capacity
+    outside the extendable generators count it against the row. A no-op when
+    ``mods.PEMMDB_corridors.enable`` is ``false``.
+
+    Parameters
+    ----------
+    n
+        The network of the horizon, modified in place.
+    snakemake
+        Reads ``input.corridors``, ``params.mods`` and ``wildcards.horizon``.
+    """
+    cfg = snakemake.params.mods["PEMMDB_corridors"]
+    if not cfg["enable"]:
+        return
+    column = str(snakemake.wildcards.horizon)
+    corridors = pd.read_csv(
+        snakemake.input.corridors, dtype={"bus_carrier": str}, keep_default_na=False
+    )
+    corridors[column] = pd.to_numeric(corridors[column], errors="coerce")
+    rows = corridors[
+        (corridors["component"] == "Generator")
+        & (corridors["accessor"] == "capacity")
+        & (corridors["basis"] == "total")
+        & (corridors["sense"] == "max")
+        & corridors[column].notna()
+        & ~corridors["location"].str.startswith(tuple(cfg["skip_countries"]))
+        & corridors["carrier"].map(
+            lambda cell: set(cell.split("+")) <= POTENTIAL_CARRIERS
+        )
+    ]
+    gens = n.generators
+    raised = []
+    for _, row in rows.iterrows():
+        names = select(n, row).ports.get("Generator", pd.Series(dtype=object)).index
+        if names.empty:
+            continue
+        extendable = gens.loc[names].query("p_nom_extendable")
+        # add_brownfield has already deducted the existing capacity from the
+        # extendable potential, so the row leaves corridor - existing to add
+        existing = gens.loc[names].query("~p_nom_extendable")["p_nom"].sum()
+        before = extendable["p_nom_max"]
+        after = raise_potentials_to_corridors(before, float(row[column]), existing)
+        if (after > before).any():
+            gens.loc[after.index, "p_nom_max"] = after
+            raised.append(
+                f"{row['location']} {row['carrier']}: {before.sum():.0f} -> "
+                f"{after.sum():.0f} MW"
+            )
+    if raised:
+        logger.info(
+            f"Technical potential raised to the PEMMDB corridor: {'; '.join(raised)}"
+        )

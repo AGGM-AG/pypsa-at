@@ -309,7 +309,11 @@ built, and the optimiser may stay below the TSO value. The upper bound is the pu
 of the configured scenario, or the NT+ value for an edition that publishes no corridors (TYNDP
 2026: NT+ point values only). Each corridor is a
 hard bound by default; a per-technology switch in the configuration turns it off. A relaxed
-variant is a scenario sensitivity of SN.
+variant is a scenario sensitivity of SN. The technical potential of PyPSA-Eur and the TYNDP
+corridor answer different questions: the potential is what the land allows, the corridor what
+the TSOs expect to realise. Where the technical potential of a technology at a location is
+below its upper corridor, the potential is raised to the corridor, keeping its split across
+nodes and resource classes; the corridor still bounds the growth.
 
 *Capacity basis.* Each corridor states its unit and the port it bounds, following the PEMMDB
 definition of the technology: electric output for generators, fuel cells and thermal plants,
@@ -372,6 +376,11 @@ bands are component bounds without duals; the hydro corridors have the same gap.
 *Named constraints*
 12. Every corridor is a named constraint per [F-SC-02-REQ-02](solve-constraints.md#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints) criterion 2; its name identifies
     country (or joint set), technology, horizon and sense. [T]
+
+*Technical potential*
+13. Outside AT and DE, the technical potential of a technology with an upper corridor is not
+    below the corridor of the horizon, and a raised potential keeps the shares of its nodes and
+    resource classes. [T]
 
 **Rationale and sources.** Corridors apply to the available technologies. The ceiling is NT+ and the floor the existing fleet. No band is
 copied from another country, and jointly reported countries get a joint band. TYNDP 2026
