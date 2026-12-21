@@ -90,10 +90,13 @@ elif KLIEN_POTENTIALS["source"] == "archive":
                 copy2(input[key], output[key])
 
 
-# NEA_AT is defined in Snakefile (dataset_version("nea-at")); one ODS file per
-# Bundesland is fetched via storage() from the NEA_AT["url"] base directory.
+# NEA_AT and ENERGIEBILANZ_AT are defined in Snakefile (dataset_version()).
+# source "build": fetch the statistik.at ODS files; build_nea_at and
+# build_energiebilanz_at (build_sector.smk) regenerate the long-format CSV.
+# source "archive": fetch that CSV from the Zenodo mirror.
+ENERGIEBILANZ_LAENDER = ["Oesterreich", *BUNDESLAENDER]
 
-if NEA_AT["source"] == "primary":
+if NEA_AT["source"] == "build":
 
     rule retrieve_nea_at:
         input:
@@ -107,6 +110,58 @@ if NEA_AT["source"] == "primary":
         run:
             for b in BUNDESLAENDER:
                 move(input[b], output[b])
+
+elif NEA_AT["source"] == "archive":
+
+    rule retrieve_nea_at:
+        input:
+            nea_at=storage(f"{NEA_AT['url']}/statistik-austria_nutzenergieanalyse.csv"),
+        output:
+            nea_at=f"{NEA_AT['folder']}/nea_at.csv",
+        log:
+            logs_shared("retrieve_nea_at.log"),
+        message:
+            "Retrieving the mirrored long-format NEA table from Zenodo"
+        run:
+            copy2(input.nea_at, output.nea_at)
+
+
+if ENERGIEBILANZ_AT["source"] == "build":
+
+    rule retrieve_energiebilanz_at:
+        input:
+            **{
+                land: storage(f"{ENERGIEBILANZ_AT['url']}/{land}DatenPublikation.ods")
+                for land in ENERGIEBILANZ_LAENDER
+            },
+        output:
+            **{
+                land: f"{ENERGIEBILANZ_AT['folder']}/{land}DatenPublikation.ods"
+                for land in ENERGIEBILANZ_LAENDER
+            },
+        log:
+            logs_shared("retrieve_energiebilanz_at.log"),
+        message:
+            "Retrieving Statistik Austria Energiebilanzen for Austria and per Bundesland"
+        run:
+            for land in ENERGIEBILANZ_LAENDER:
+                move(input[land], output[land])
+
+elif ENERGIEBILANZ_AT["source"] == "archive":
+
+    rule retrieve_energiebilanz_at:
+        input:
+            energiebilanz_at=storage(
+                f"{ENERGIEBILANZ_AT['url']}/statistik-austria_energiebilanz.csv"
+            ),
+        output:
+            energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
+        log:
+            logs_shared("retrieve_energiebilanz_at.log"),
+        message:
+            "Retrieving the mirrored long-format Energiebilanz table from Zenodo"
+        run:
+            copy2(input.energiebilanz_at, output.energiebilanz_at)
 
 
 if ANLAGENREGISTER["source"] == "build":

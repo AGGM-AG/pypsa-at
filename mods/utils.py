@@ -5,6 +5,7 @@
 """Shared utilities used by both `mods.constraints` and `mods.network` subpackages."""
 
 import logging
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -518,3 +519,67 @@ def inflow_turbine_weights(n: pypsa.Network, generators: pd.Index) -> pd.Series:
         )
     weights[on_store.to_numpy()] = store_buses.map(turbine_efficiency).to_numpy()
     return weights
+
+
+def check_complete(
+    table: pd.DataFrame, region: str, regions: set[str], what: str
+) -> None:
+    """
+    Stop if a region misses a year that another region has.
+
+    Parameters
+    ----------
+    table
+        Stacked data with a ``year`` column.
+    region
+        Name of the region column.
+    regions
+        Regions the data must cover.
+    what
+        Dataset name used in the error message.
+
+    Raises
+    ------
+    ValueError
+        If a region is missing, or a region misses a year of the table.
+    """
+    missing = sorted(regions - set(table[region]))
+    if missing:
+        raise ValueError(f"The {what} data has no rows for {missing}.")
+    years = set(table["year"])
+    gaps = {
+        code: sorted(years - set(group["year"]))
+        for code, group in table.groupby(region)
+        if years - set(group["year"])
+    }
+    if gaps:
+        raise ValueError(f"The {what} data misses years per region: {gaps}.")
+
+
+def edition_year(version: str) -> int:
+    """
+    Return the data year of a yearly statistics edition.
+
+    Parameters
+    ----------
+    version
+        Registry version ``<year>-v<n>``, e.g. ``"2025-v1"``; ``n`` counts
+        corrected uploads of the same edition.
+
+    Returns
+    -------
+    :
+        The edition year, e.g. 2025.
+
+    Raises
+    ------
+    ValueError
+        If the version does not have the form ``<year>-v<n>``.
+    """
+    match = re.fullmatch(r"(\d{4})-v\d+", str(version))
+    if match is None:
+        raise ValueError(
+            f"Edition version {version!r} must have the form '<year>-v<n>', "
+            "e.g. '2025-v1'."
+        )
+    return int(match.group(1))
