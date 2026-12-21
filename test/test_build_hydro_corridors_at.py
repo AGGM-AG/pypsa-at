@@ -87,7 +87,7 @@ def test_hydro_rows_equal_pemmdb(nc: NetworkCollection, project_root: Path) -> N
     the KLIEN corridor are covered by ``test_hydro_rows_equal_klien_corridor``.
     """
     require_config(nc, "mods", "corridors", enable=False)
-    n = next(iter(nc.networks.values()))
+    n = nc[nc.index[0]]
     config = network_config(n)
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
@@ -130,7 +130,7 @@ def test_hydro_rows_equal_klien_corridor(nc: NetworkCollection, run_resource) ->
     no national AT ror row remains.
     """
     require_config(nc, "mods", "update_hydro_capacities_AT", enable=False)
-    n = next(iter(nc.networks.values()))
+    n = nc[nc.index[0]]
     corridor = run_resource(n, "klien_ror_corridor.csv")
     rows = run_resource(n, "corridors/hydro.csv")
     ror = rows[rows["carrier"] == "ror"].set_index("location")
