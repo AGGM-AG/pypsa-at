@@ -38,7 +38,7 @@ atlite:
 
 industry:
   annual_demand_overrides:
-    enable: false
+    enable: true
 
 renewable:
   onwind:
