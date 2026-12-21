@@ -672,7 +672,11 @@ def test_corridors_hold_on_the_solved_networks(
         register = validate_register(run_resource(n, "corridors.csv"), horizons)
         check = check_corridors(n, register, int(year), min(horizons), cfg["tol"])
         assert not check["violated"].any(), check[check["violated"]]
-        for (_, r), (_, c) in zip(register.iterrows(), check.iterrows()):
+        # rows without a bound in this horizon, such as regulatory rows before
+        # their start year, have no check line (F-RG-08-REQ-04)
+        active = register[register[str(year)].notna()]
+        assert len(active) == len(check)
+        for (_, r), (_, c) in zip(active.iterrows(), check.iterrows()):
             name = row_name(r, int(year))
             if name in n.global_constraints.index:
                 assert n.global_constraints.at[name, "constant"] == pytest.approx(
