@@ -765,11 +765,19 @@ def _potential_snakemake(tmp_path, enable=True):
 
 def test_apply_pemmdb_potentials_lifts_the_potential_to_the_corridor(tmp_path):
     from mods.network.pemmdb import apply_pemmdb_potentials
+    from mods.network.potentials import deduct_existing_capacities
 
     n = _potential_network()
     apply_pemmdb_potentials(n, _potential_snakemake(tmp_path))
 
-    # 50 GW corridor minus 34 GW existing leaves 16 GW to add
+    # 50 GW corridor minus 34 GW existing leaves 16 GW to add; the value is
+    # written as total potential, from which the existing capacity is deducted
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == pytest.approx(
+        50000.0
+    )
+    before = n.generators.p_nom_max.copy()
+    before["NL0 0 solar rooftop-2040"] = 8.0
+    deduct_existing_capacities(n, before, 2040)
     assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == pytest.approx(
         16000.0
     )

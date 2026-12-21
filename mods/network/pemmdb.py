@@ -271,6 +271,26 @@ def raise_potentials_to_corridors(
     return pd.Series(target / len(potentials), index=potentials.index)
 
 
+def _existing_per_generator(gens: pd.DataFrame, names: pd.Index) -> pd.Series:
+    """
+    Existing capacity of the bus and carrier of each extendable generator.
+
+    Grouped as :func:`mods.network.potentials.deduct_existing_capacities`
+    groups it: by the name prefix before the carrier.
+    """
+    existing = pd.Series(0.0, index=names)
+    for name in names:
+        carrier = gens.at[name, "carrier"]
+        prefix = name.split(f" {carrier}")[0]
+        same = (
+            (gens["carrier"] == carrier)
+            & ~gens["p_nom_extendable"]
+            & gens.index.str.startswith(f"{prefix} {carrier}")
+        )
+        existing[name] = gens.loc[same, "p_nom"].sum()
+    return existing
+
+
 def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
     """
     Lift technical potentials below the PEMMDB upper corridors outside AT and DE.
@@ -278,8 +298,10 @@ def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
     For every upper ``capacity`` row of the corridor register on an onwind or
     solar generator outside ``skip_countries``, the ``p_nom_max`` of the
     extendable generators it selects is raised where their sum lies below the
-    row (:func:`raise_potentials_to_corridors`). Rows with existing capacity
-    outside the extendable generators count it against the row. A no-op when
+    row (:func:`raise_potentials_to_corridors`). The new values are total
+    potentials; :func:`mods.network.potentials.deduct_existing_capacities`
+    subtracts the existing capacity afterwards, as for every AT potential. A
+    no-op when
     ``mods.PEMMDB_corridors.enable`` is ``false``.
 
     Parameters
@@ -315,16 +337,20 @@ def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
         if names.empty:
             continue
         extendable = gens.loc[names].query("p_nom_extendable")
-        # add_brownfield has already deducted the existing capacity from the
-        # extendable potential, so the row leaves corridor - existing to add
         existing = gens.loc[names].query("~p_nom_extendable")["p_nom"].sum()
+        # upstream has already deducted the existing capacity from the
+        # extendable potential, so the row leaves corridor - existing to add
         before = extendable["p_nom_max"]
         after = raise_potentials_to_corridors(before, float(row[column]), existing)
         if (after > before).any():
-            gens.loc[after.index, "p_nom_max"] = after
+            # AT modifications write total potentials, from which
+            # deduct_existing_capacities subtracts the existing capacity again
+            gens.loc[after.index, "p_nom_max"] = after + _existing_per_generator(
+                gens, after.index
+            )
             raised.append(
                 f"{row['location']} {row['carrier']}: {before.sum():.0f} -> "
-                f"{after.sum():.0f} MW"
+                f"{after.sum():.0f} MW to add"
             )
     if raised:
         logger.info(
