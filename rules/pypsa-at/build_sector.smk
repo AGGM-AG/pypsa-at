@@ -12,10 +12,13 @@ sector datasets (gas network, heat demand, energy balances, transport).
 
 rule build_industrial_demand_overrides_at:
     input:
-        nea_at=resources("nea_at.csv"),
+        nea_at=f"{NEA_AT['folder']}/nea_at.csv",
+        energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
         industrial_distribution_key=resources("industrial_distribution_key.csv"),
+        code_files=at_code(scripts("pypsa-at/build_nea_industry_demand.py")),
     output:
         industrial_demand_overrides=resources("industrial_demand_overrides.csv"),
+        excluded=resources("industrial_demand_overrides_excluded.csv"),
     log:
         logs("build_industrial_demand_overrides_at.log"),
     benchmark:
@@ -29,6 +32,9 @@ rule build_industrial_demand_overrides_at:
         ),
         source_category=config_provider(
             "industry", "annual_demand_overrides", "source_category"
+        ),
+        key_fallback=config_provider(
+            "industry", "annual_demand_overrides", "key_fallback"
         ),
     message:
         "Building annual industrial demand overrides from NEA data"
@@ -198,7 +204,7 @@ rule build_heat_demand_at:
 rule recalibrate_heat_demand_at:
     input:
         heat_demand=resources("heat_demand_at.csv"),
-        nea_at=resources("nea_at.csv"),
+        nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         urban_fraction=lambda w: [
             resources("district_heat_share_{horizon}-modified.csv").format(
@@ -245,24 +251,48 @@ rule modify_district_heat_share_at:
         scripts("pypsa-at/modify_district_heat_share_at.py")
 
 
-if NEA_AT["source"] == "primary":
+if NEA_AT["source"] == "build":
 
     rule build_nea_at:
         input:
             **{b: f"{NEA_AT['folder']}/NEA{b}Daten.ods" for b in BUNDESLAENDER},
             code_files=at_code(scripts("pypsa-at/build_nea_at.py")),
         output:
-            nea_at=resources("nea_at.csv"),
+            nea_at=f"{NEA_AT['folder']}/nea_at.csv",
+            excluded=f"{NEA_AT['folder']}/nea_at_excluded.csv",
         log:
-            logs("build_nea_at.log"),
-        benchmark:
-            benchmarks("build_nea_at")
+            logs_shared("build_nea_at.log"),
         resources:
             mem_mb=5000,
+        params:
+            version=NEA_AT["version"],
         message:
             "Building stacked Statistik Austria NEA .csv"
         script:
             scripts("pypsa-at/build_nea_at.py")
+
+
+if ENERGIEBILANZ_AT["source"] == "build":
+
+    rule build_energiebilanz_at:
+        input:
+            **{
+                land: f"{ENERGIEBILANZ_AT['folder']}/{land}DatenPublikation.ods"
+                for land in ENERGIEBILANZ_LAENDER
+            },
+            code_files=at_code(scripts("pypsa-at/build_energiebilanz_at.py")),
+        output:
+            energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
+        log:
+            logs_shared("build_energiebilanz_at.log"),
+        resources:
+            mem_mb=5000,
+        params:
+            version=ENERGIEBILANZ_AT["version"],
+        message:
+            "Building the long-format Statistik Austria Energiebilanz .csv"
+        script:
+            scripts("pypsa-at/build_energiebilanz_at.py")
 
 
 if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
@@ -353,7 +383,7 @@ use rule build_transport_demand as build_transport_demand_at with:
 rule patch_transport_demand_at:
     input:
         transport_demand=resources("transport_demand_at_unpatched.csv"),
-        nea_at=resources("nea_at.csv"),
+        nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         temp_air_total=resources("temp_air_total.nc"),
         clustered_pop_layout=resources("pop_layout.csv"),
         code_files=at_code(scripts("pypsa-at/patch_transport_demand_at.py")),

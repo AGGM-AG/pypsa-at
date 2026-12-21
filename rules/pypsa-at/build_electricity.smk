@@ -483,7 +483,7 @@ def use_energiemosaik(w):
 
 rule build_electricity_base_load_at:
     input:
-        nea_at=resources("nea_at.csv"),
+        nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         industrial_distribution_key=resources("industrial_distribution_key.csv"),
         statistik_at_regions=resources("statistik_at_regions.csv"),
         energiemosaik=branch(
@@ -705,6 +705,7 @@ rule build_hydro_corridors_at:
             "mods", "update_hydro_capacities_AT", "enable"
         ),
         skip_countries=config_provider("mods", "PEMMDB_corridors", "skip_countries"),
+        renewable_carriers=config_provider("electricity", "renewable_carriers"),
     message:
         "Building the hydro rows of the corridor register"
     script:

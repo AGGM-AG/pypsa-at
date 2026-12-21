@@ -26,7 +26,7 @@ import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constants import HYDRO_CARRIER_MAPPING, PROXIES
-from mods.constraints.corridor_register import corridor_rows
+from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
 from mods.utils import resolve_tyndp_locations
 from scripts._helpers import (
     configure_logging,
@@ -365,8 +365,14 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     Returns
     -------
     :
-        The register rows.
+        The register rows; none when the run models no hydro.
     """
+    horizons = [int(year) for year in snakemake.params.planning_horizons]
+    if "hydro" not in snakemake.params.renewable_carriers:
+        # a reduced run (e.g. the CI test configuration) models no hydro: no
+        # row may name a carrier the network lacks (F-SC-02-REQ-02 crit. 5)
+        logger.info("No hydro in electricity.renewable_carriers: no hydro rows.")
+        return pd.DataFrame(columns=[*KEY_COLUMNS, *map(str, horizons)])
     market_info = extract_hydro_capacities_tyndp(snakemake.input.hydro_inflows)
 
     location_mapping = resolve_tyndp_locations(
@@ -383,7 +389,6 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     market_info = filter_market_data(snakemake, market_info)
     market_info = market_info.sort_index()
     market_info = apply_klien_hydro_buildout_at(market_info, snakemake)
-    horizons = [int(year) for year in snakemake.params.planning_horizons]
     return to_register(market_info, horizons)
 
 

@@ -131,7 +131,7 @@ def test_bands_are_summed_per_location():
 def test_pemmdb_rows_equal_the_bands(nc: NetworkCollection, project_root: Path) -> None:
     """Every PEMMDB row equals the summed band of its location in a TYNDP year."""
     require_config(nc, "mods", "PEMMDB_corridors", enable=False)
-    n = next(iter(nc.networks.values()))
+    n = nc[nc.index[0]]
     config = network_config(n)
     rows = pd.read_csv(run_resource_path(n, project_root, "corridors/pemmdb.csv"))
     bands = pd.read_csv(run_resource_path(n, project_root, "tyndp_trajectories.csv"))
