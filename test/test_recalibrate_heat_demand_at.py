@@ -339,7 +339,9 @@ def path_loads() -> pd.Series:
     return demand.groupby(["year", "region"])["value"].sum()
 
 
-def test_regional_split_follows_the_rasters_in_every_horizon(path_loads):
+def test_regional_split_follows_the_rasters_in_every_horizon(
+    path_loads: pd.Series,
+) -> None:
     """F-HT-01-REQ-01 AC2: the share of a region in its Bundesland is the raster share."""
     raster = PATH_RASTER.set_index(["year", "region"])["value"]
     for year in PATH_YEARS:
@@ -348,7 +350,7 @@ def test_regional_split_follows_the_rasters_in_every_horizon(path_loads):
         pd.testing.assert_series_equal(share, expected, rtol=1e-9)
 
 
-def test_load_is_base_year_load_times_heat_map_ratio(path_loads):
+def test_load_is_base_year_load_times_heat_map_ratio(path_loads: pd.Series) -> None:
     """F-HT-01-REQ-02 AC1: Load(h) = Load(2025) x raster(h) / raster(2025)."""
     raster = PATH_RASTER.set_index(["year", "region"])["value"]
     for year in PATH_YEARS[1:]:

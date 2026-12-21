@@ -43,11 +43,11 @@ def _rasters(*configfiles: str) -> dict[str, list[str]]:
 
 # The CI configuration switches the AT heat demand off, so only the default
 # stack has ``build_heat_demand_at`` jobs.
-def test_default_reads_transition_rasters():
+def test_default_reads_transition_rasters() -> None:
     for output, rasters in _rasters(*CONFIGS["default"]).items():
         assert rasters == EXPECTED["Transition"], output
 
 
-def test_wem_setting_reads_wem_rasters():
+def test_wem_setting_reads_wem_rasters() -> None:
     for output, rasters in _rasters(*CONFIGS["default"], WEM_CONFIG).items():
         assert rasters == EXPECTED["WEM"], output

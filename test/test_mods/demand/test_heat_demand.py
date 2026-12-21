@@ -5,9 +5,11 @@
 """Integration test for recalibrated heat demand loads."""
 
 import logging
+from collections.abc import Callable
 
 import pandas as pd
 import pytest
+from pypsa import NetworkCollection
 
 from test.conftest import require_config
 from test.references import heat as references
@@ -48,7 +50,9 @@ def test_heat_loads_match_recalibrated_input(nc, run_resource):
         )
 
 
-def _at_heat_loads(nc, run_resource) -> pd.Series:
+def _at_heat_loads(
+    nc: NetworkCollection, run_resource: Callable[..., pd.DataFrame]
+) -> pd.Series:
     """Annual Austrian heat Load per horizon and region, summed over heat carriers."""
     loads = {}
     for year, network in nc.networks.items():
@@ -66,7 +70,9 @@ def _at_heat_loads(nc, run_resource) -> pd.Series:
     return pd.concat(loads, names=["year", "region"])
 
 
-def test_heat_loads_follow_heat_map_ratio(nc, run_resource):
+def test_heat_loads_follow_heat_map_ratio(
+    nc: NetworkCollection, run_resource: Callable[..., pd.DataFrame]
+) -> None:
     """F-HT-01-REQ-02 AC1: Load(h) = Load(2025) x Heat Map ratio(h / 2025) per region."""
     require_config(nc, "demand", "heat", apply_at_demand=False)
     loads = _at_heat_loads(nc, run_resource)
@@ -86,7 +92,11 @@ def test_heat_loads_follow_heat_map_ratio(nc, run_resource):
         )
 
 
-def test_heat_path_against_uba_rep0995(nc, run_resource, record_property):
+def test_heat_path_against_uba_rep0995(
+    nc: NetworkCollection,
+    run_resource: Callable[..., pd.DataFrame],
+    record_property: Callable[[str, object], None],
+) -> None:
     """
     F-HT-01-REQ-01 AC3: the Austrian heat path next to UBA REP-0995, never failing.
 
@@ -105,11 +115,11 @@ def test_heat_path_against_uba_rep0995(nc, run_resource, record_property):
             **{
                 f"UBA {scenario} ratio to 2023": pd.Series(
                     references.uba_ratios(scenario)
-                )
+                ).reindex(loads.index)
                 for scenario in references.UBA_REP0995_BUILDINGS_PJ
             },
         }
-    ).loc[loads.index]
+    )
     record_property("heat_path_vs_uba_rep0995", report.to_dict())
     logger.info(
         "Austrian heat path (space heat + hot water, Heat Map) vs. UBA REP-0995 "
