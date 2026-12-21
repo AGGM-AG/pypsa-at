@@ -94,7 +94,7 @@ sector:
   municipal_solid_waste: true
   cluster_heat_buses: true
   hydrogen_turbines: false  # PyPSA-AT uses the PyPSA-DE implementation in electricity.H2_plants instead
-  heat_demand_scenario: WEM  # WEM or Transition Austrian heat demand heatmaps
+  heat_demand_scenario: Transition  # Austrian Heat Map path: Transition (baseline) or WEM (sensitivity), F-HT-01
   methanol:
     regional_methanol_demand: true
     methanol_reforming: true

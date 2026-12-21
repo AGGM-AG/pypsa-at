@@ -299,3 +299,58 @@ def test_recalibrate_heat_demand_fails_without_nea_year():
 
     with pytest.raises(ValueError, match="heat demand for 2030"):
         recalibrate(nea, heat_demand, pd.Series({"AT111": "AT11"}), 2030)
+
+
+# F-HT-01: two NUTS3 regions of one Bundesland with their own raster path, NEA
+# households and services with district heat, and urban fractions that change
+# per horizon, run through the whole recalibration chain.
+PATH_YEARS = [2025, 2030, 2040]
+PATH_RASTER = pd.DataFrame(
+    {
+        "region": ["AT111"] * 3 + ["AT112"] * 3,
+        "year": PATH_YEARS * 2,
+        "value": [100.0, 90.0, 70.0, 300.0, 285.0, 255.0],
+    }
+)
+
+
+@pytest.fixture(scope="module")
+def path_loads() -> pd.Series:
+    """Recalibrated Austrian heat Loads per year and region, summed over carriers."""
+    region_to_nuts2 = pd.Series({"AT111": "AT11", "AT112": "AT11"})
+    nea = pd.DataFrame(
+        {
+            "NUTS-2 Code": ["AT11"] * 4,
+            "year": [2025] * 4,
+            "Bereich": ["Private Haushalte"] * 2
+            + ["Offentliche und Private Dienstleistungen"] * 2,
+            "Nutzenergiekategorie": ["Raumklima und Warmwasser"] * 4,
+            "Energieträger": ["Fernwärme", "Erdgas"] * 2,
+            "value_TWh": [0.1, 0.5, 0.05, 0.2],
+        }
+    )
+    urban_fraction = pd.DataFrame(
+        {2025: [0.6, 0.2], 2030: [0.65, 0.25], 2040: [0.7, 0.3]},
+        index=pd.Index(["AT111", "AT112"], name="region"),
+    )
+    demand = recalibrate(nea, PATH_RASTER, region_to_nuts2, 2025)
+    demand, fractions = redistribute(demand, urban_fraction, region_to_nuts2)
+    demand = allocate(demand, fractions, cluster_heat_buses=True)
+    return demand.groupby(["year", "region"])["value"].sum()
+
+
+def test_regional_split_follows_the_rasters_in_every_horizon(path_loads):
+    """F-HT-01-REQ-01 AC2: the share of a region in its Bundesland is the raster share."""
+    raster = PATH_RASTER.set_index(["year", "region"])["value"]
+    for year in PATH_YEARS:
+        share = path_loads.loc[year] / path_loads.loc[year].sum()
+        expected = raster.loc[year] / raster.loc[year].sum()
+        pd.testing.assert_series_equal(share, expected, rtol=1e-9)
+
+
+def test_load_is_base_year_load_times_heat_map_ratio(path_loads):
+    """F-HT-01-REQ-02 AC1: Load(h) = Load(2025) x raster(h) / raster(2025)."""
+    raster = PATH_RASTER.set_index(["year", "region"])["value"]
+    for year in PATH_YEARS[1:]:
+        expected = path_loads.loc[2025] * raster.loc[year] / raster.loc[2025]
+        pd.testing.assert_series_equal(path_loads.loc[year], expected, rtol=1e-9)
