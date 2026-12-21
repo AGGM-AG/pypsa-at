@@ -61,6 +61,7 @@ egon,2019-10-02,archive,latest supported,2026-02-23,,https://data.pypsa.org/work
 egon,2019-10-02,build,latest supported,2026-01-15,root url is extended in the retrieve rule,https://api.opendata.ffe.de/demandregio/demandregio_spatial
 emobility,28-08-2016,primary,latest supported,2025-12-02,,https://zenodo.org/records/16899168/files/emobility.zip
 emobility,28-08-2016,archive,latest supported,2026-01-13,,https://data.pypsa.org/workflows/eur/emobility/28-08-2016/emobility.zip
+energiebilanz-at,2025-v1,archive,latest supported,2026-12-21,"Zenodo mirror (Zenodo record 25479878, CC BY 4.0 with permission of Statistik Austria) of energiebilanz_at.csv, stored as statistik-austria_energiebilanz.csv; long format in TWh",https://zenodo.org/records/25479878/files
 energiebilanz-at,2025-v1,build,latest supported,2026-12-18,"Statistik Austria Energiebilanzen 2025 edition (created 2026-10-30), one ODS file for Austria and one per Bundesland; build_energiebilanz_at keeps the industry gate-boundary rows in energiebilanz_at.csv",https://www.statistik.at/fileadmin/pages/99
 energiemosaik-at,2022-03,primary,latest supported,2026-09-23,"Energiemosaik Austria municipality data package (BOKU; data year 2019, release March 2022). Licence CC BY-NC-SA 3.0 AT (non-commercial): retrieved at build time only, never committed or mirrored",https://www.energiemosaik.at/assets/downloads/Energiemosaik_Datenpaket_AT.zip
 enspreso_biomass,unknown,primary,latest supported,2025-12-02,"2019 version was changed in 2023 with negligible differences, but since the version is not frozen we label it as 'unknown'.",https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/ENSPRESO/ENSPRESO_BIOMASS.xlsx
@@ -139,6 +140,7 @@ natura,v0.8.2,archive,supported,2026-01-13,,https://data.pypsa.org/workflows/eur
 natura,unknown,build,latest supported,2025-12-02,,https://sdi.eea.europa.eu/datashare/s/tWpGXaWdWGYcqsL/download
 natura,2025-08-15,primary,latest supported,2025-12-02,,https://zenodo.org/records/16881818/files/natura.tiff
 natura,2025-08-15,archive,latest supported,2026-01-13,,https://data.pypsa.org/workflows/eur/natura/2025-08-15/natura.tiff
+nea-at,2025-v1,archive,latest supported,2026-12-21,"Zenodo mirror (Zenodo record 25479878, CC BY 4.0 with permission of Statistik Austria) of nea_at.csv, stored as statistik-austria_nutzenergieanalyse.csv; long format in TWh",https://zenodo.org/records/25479878/files
 nea-at,2025-v1,build,latest supported,2026-12-18,"Statistik Austria Nutzenergieanalyse (NEA) 2025 edition, data years 2005-2025, one ODS file per Bundesland; build_nea_at stacks them into nea_at.csv",https://www.statistik.at/fileadmin/pages/103
 neso_electricity_demand,unknown,build,latest supported,2026-02-02,,https://www.neso.energy/data-portal/historic-demand-data
 neso_electricity_demand,2026-02-02,archive,latest supported,2026-02-03,,https://data.pypsa.org/workflows/eur/neso_electricity_demand/2026-02-02/electricity_demand_neso_raw.csv

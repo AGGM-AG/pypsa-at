@@ -115,7 +115,7 @@ elif NEA_AT["source"] == "archive":
 
     rule retrieve_nea_at:
         input:
-            nea_at=storage(f"{NEA_AT['url']}/nea_at.csv"),
+            nea_at=storage(f"{NEA_AT['url']}/statistik-austria_nutzenergieanalyse.csv"),
         output:
             nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         log:
@@ -151,7 +151,9 @@ elif ENERGIEBILANZ_AT["source"] == "archive":
 
     rule retrieve_energiebilanz_at:
         input:
-            energiebilanz_at=storage(f"{ENERGIEBILANZ_AT['url']}/energiebilanz_at.csv"),
+            energiebilanz_at=storage(
+                f"{ENERGIEBILANZ_AT['url']}/statistik-austria_energiebilanz.csv"
+            ),
         output:
             energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
         log:
