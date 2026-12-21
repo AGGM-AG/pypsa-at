@@ -236,6 +236,7 @@ def row(**overrides) -> dict:
         "basis": "total",
         "scope": "horizon",
         "sense": "max",
+        "origin": "test",
     }
     return base | overrides | {str(y): value for y in HORIZONS}
 

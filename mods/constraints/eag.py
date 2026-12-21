@@ -2,68 +2,156 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""National net-zero electricity constraints implementing EAG §4(2)."""
+"""
+Renewable electricity balance and domestic fuels for electricity (F-RG-01).
+
+Implements EAG § 4 (2) with the common rules of the regulatory constraints
+(F-RG-08): ``mods.rg_renewable_balance`` and ``mods.rg_domestic_fuels`` each
+have their own switch and targets (start year -> share).
+"""
 
 import logging
 
 import pandas as pd
 import pypsa
 
+from mods.constraints.regulatory import LOCATION, active_targets
 from mods.utils import network_config
 
 logger = logging.getLogger(__name__)
 
 
-def constraint_net_zero_electricity(n: pypsa.Network, snakemake, investment_year: int):
+def _rg_block(snakemake, block: str) -> dict:
+    """The configuration block ``mods.<block>`` from the rule params."""
+    return snakemake.params.mods[block]
+
+
+def constraint_renewable_balance(
+    n: pypsa.Network, snakemake, investment_year: int
+) -> None:
     """
-    Add national net-zero electricity production constraints.
+    Add the Austrian renewable electricity balance (F-RG-01-REQ-01).
+
+    Renewable generation covers at least ``share`` of the Austrian electricity
+    consumption over the year. Each target of ``mods.rg_renewable_balance`` whose
+    start year is at or before the horizon is one constraint (F-RG-08-REQ-04).
+    Electricity from fuels counts as renewable only while
+    ``mods.rg_domestic_fuels`` is enabled, because only then is the fuel
+    renewable (F-RG-01-REQ-02).
 
     Parameters
     ----------
     n
-        The pypsa network to add the constraints to.
+        The pypsa network with a linopy model attached.
     snakemake
-        The snakemake workflow object.
+        The snakemake workflow object; reads ``params.mods``.
     investment_year
         The current workflow planning horizon.
 
     Notes
     -----
-    Implements EAG $ 4 (2) [RIS](https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20011619&FassungVom=2022-06-22)
+    Implements EAG § 4 (2) [RIS](https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20011619&FassungVom=2022-06-22)
     """
-    net_zero_constraint = snakemake.params.mods["net_zero_electricity"]
-    if not net_zero_constraint.get("enable"):
-        logger.info(
-            "Skipping net-zero electricity constraints because the feature is disabled."
-        )
+    cfg = _rg_block(snakemake, "rg_renewable_balance")
+    if not cfg["enable"]:
+        logger.info("Regulatory constraint mods.rg_renewable_balance is disabled.")
         return
-
-    # the year in the config is an inclusive start year boundary.
-    country_years = {
-        k: v
-        for k, v in net_zero_constraint.items()
-        if k not in ("enable", "fuels", "h2_sources")
-    }
-
-    # Sub-national regions (e.g. AT11, DEA) and empty-string match-all keys are
-    # out of scope per EAG §4(2) spec — constraints operate at country-prefix level.
-    for country, start_year in country_years.items():
-        if investment_year < int(start_year):
-            logger.info(
-                f"Skipping net-zero electricity constraint for country "
-                f"{country} and investment year {investment_year} "
-                f"because the start year {start_year} is not reached."
-            )
-            continue
-
+    fuels_cfg = _rg_block(snakemake, "rg_domestic_fuels")
+    green_fuels = fuels_cfg["fuels"] if fuels_cfg["enable"] else []
+    for start_year, share in active_targets(cfg["targets"], investment_year).items():
         logger.info(
-            f"Adding net-zero electricity constraints for "
-            f"region {country} and year {investment_year}."
+            f"Adding the renewable electricity balance for {LOCATION}, target "
+            f"{start_year} (share {share}), in {investment_year}."
         )
-        _add_net_zero_electricity_production_constraint(n, country)
-        _add_green_gas_production_constraint(n, country)
-        _add_hydrogen_production_constraint(n, country)
-        _add_methanol_production_constraint(n, country)
+        _add_net_zero_electricity_production_constraint(
+            n, LOCATION, share, start_year, green_fuels
+        )
+
+
+def constraint_domestic_fuels(
+    n: pypsa.Network, snakemake, investment_year: int
+) -> None:
+    """
+    Add the domestic renewable fuel constraints for electricity (F-RG-01-REQ-02).
+
+    Gas, hydrogen and methanol burnt for electricity are covered to at least
+    ``share`` by Austrian renewable production. Each target of
+    ``mods.rg_domestic_fuels`` whose start year is at or before the horizon
+    applies (F-RG-08-REQ-04).
+
+    Parameters
+    ----------
+    n
+        The pypsa network with a linopy model attached.
+    snakemake
+        The snakemake workflow object; reads ``params.mods``.
+    investment_year
+        The current workflow planning horizon.
+
+    Raises
+    ------
+    ValueError
+        If no fuel of the constraint is used for electricity, so the constraint
+        acts on nothing (F-RG-08-REQ-01 criterion 3).
+    """
+    cfg = _rg_block(snakemake, "rg_domestic_fuels")
+    if not cfg["enable"]:
+        logger.info("Regulatory constraint mods.rg_domestic_fuels is disabled.")
+        return
+    for start_year, share in active_targets(cfg["targets"], investment_year).items():
+        logger.info(
+            f"Adding the domestic fuel constraints for {LOCATION}, target "
+            f"{start_year} (share {share}), in {investment_year}."
+        )
+        added = [
+            _add_green_gas_production_constraint(n, LOCATION, share, start_year),
+            _add_hydrogen_production_constraint(
+                n, LOCATION, share, start_year, cfg["h2_sources"], cfg["fuels"]
+            ),
+            _add_methanol_production_constraint(n, LOCATION, share, start_year),
+        ]
+        if not any(added):
+            raise ValueError(
+                f"mods.rg_domestic_fuels.targets.{start_year}: no gas, hydrogen or "
+                f"methanol is used for electricity in {LOCATION}; the constraint "
+                "finds no component."
+            )
+
+
+def _add_global_constraint(
+    n: pypsa.Network, cname: str, expression, constant: float
+) -> None:
+    """
+    Add a linopy constraint ``GlobalConstraint-<cname>`` and its GlobalConstraint.
+
+    Parameters
+    ----------
+    n
+        The pypsa network with a linopy model attached.
+    cname
+        Name of the GlobalConstraint.
+    expression
+        The linopy constraint, e.g. ``lhs >= rhs``.
+    constant
+        The constant stored in ``n.global_constraints``.
+
+    Raises
+    ------
+    ValueError
+        If a constraint of this name exists already.
+    """
+    model_cname = f"GlobalConstraint-{cname}"
+    if model_cname in n.model.constraints or cname in n.global_constraints.index:
+        raise ValueError(f"{model_cname}: a constraint of this name exists already.")
+    n.model.add_constraints(expression, name=model_cname)
+    n.add(
+        "GlobalConstraint",
+        cname,
+        constant=constant,
+        sense=">=",
+        type="",
+        carrier_attribute="",
+    )
 
 
 def _compute_electricity_fraction(
@@ -125,15 +213,21 @@ def _compute_electricity_fraction(
     return (elec_eff / total_eff.replace(0.0, float("nan"))).fillna(1.0)
 
 
-def _add_net_zero_electricity_production_constraint(n: pypsa.Network, country: str):
+def _add_net_zero_electricity_production_constraint(
+    n: pypsa.Network,
+    country: str,
+    share: float,
+    start_year: int,
+    green_fuels: list[str],
+) -> None:
     """
-    Require national green electricity production larger than national electricity demand.
+    Require national green electricity production to cover a share of the demand.
 
     The constraint enforces, on a yearly basis:
 
     .. code-block:: none
 
-        green_production - p2x_demand - phs_roundtrip_loss >= fixed_load
+        green_production >= share * (fixed_load + p2x_demand + phs_roundtrip_loss)
 
     LHS — green production (positive linopy terms):
         - Renewable generators (PV, wind, run-of-river).
@@ -173,6 +267,19 @@ def _add_net_zero_electricity_production_constraint(n: pypsa.Network, country: s
         The pypsa network with a linopy model attached (``n.model``).
     country
         Location prefix used to filter buses and links (e.g. ``"AT"``).
+    share
+        Share of the consumption that renewable generation covers (1.0 = 100 %).
+    start_year
+        Start year of the target; part of the constraint name.
+    green_fuels
+        Carriers of the fuel buses whose electricity counts as renewable; empty
+        when the domestic fuel constraints are disabled.
+
+    Raises
+    ------
+    ValueError
+        If the country has no renewable generation to count (F-RG-08-REQ-01
+        criterion 3).
     """
     lhs = []  # variable production terms
     rhs = []  # variable demand terms, subtracted from lhs at assembly
@@ -182,7 +289,6 @@ def _add_net_zero_electricity_production_constraint(n: pypsa.Network, country: s
     # solar rooftop is only added if distribution-grid is used
     carrier_res = set(network_config(n)["renewable"]) | {"solar rooftop"}
     renewables = sorted(carrier_res | carrier_hydro)  # noqa
-    green_fuels = network_config(n)["mods"]["net_zero_electricity"]["fuels"]  # noqa
     output_ports = (1, 2, 3, 4)
 
     # Pre-filter all components to country scope once to prevent duplication
@@ -351,37 +457,27 @@ def _add_net_zero_electricity_production_constraint(n: pypsa.Network, country: s
             n.model["Line-loss"].loc[:, idx_domestic_lines].mul(weightings).sum()
         )
 
+    if not lhs:
+        raise ValueError(
+            f"mods.rg_renewable_balance.targets.{start_year}: no renewable "
+            f"generation in {country}; the constraint finds no component."
+        )
+
     # Assemble and register the constraint
-    cname = f"net-zero-electricity-production-{country}"
-    model_cname = f"GlobalConstraint-{cname}"
-
-    if model_cname in n.model.constraints:
-        logger.warning(
-            f"Linopy constraint {model_cname} already exists. Dropping and adding it again."
-        )
-        n.model.remove_constraints(model_cname)
-
-    n.model.add_constraints(sum(lhs) - sum(rhs) >= fixed_demand, name=model_cname)
-
-    if cname in n.global_constraints.index:
-        logger.warning(
-            f"Global constraint {cname} already exists. Dropping and adding it again."
-        )
-        n.global_constraints.drop(cname, inplace=True)
-
-    n.add(
-        "GlobalConstraint",
+    cname = f"net-zero-electricity-production-{country}-{start_year}"
+    _add_global_constraint(
+        n,
         cname,
-        constant=fixed_demand,
-        sense=">=",
-        type="",
-        carrier_attribute="",
+        sum(lhs) - share * sum(rhs) >= share * fixed_demand,
+        share * fixed_demand,
     )
 
 
-def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None:
+def _add_green_gas_production_constraint(
+    n: pypsa.Network, country: str, share: float, start_year: int
+) -> bool:
     """
-    Require domestic green methane production >= gas consumed for electricity.
+    Require domestic green methane production >= share x gas consumed for electricity.
 
     LHS: links where name starts with country, bus1 in AT gas buses, and
     bus0 carrier != "gas".  Captures biogas-to-gas, biogas-to-gas CC, Sabatier.
@@ -398,12 +494,26 @@ def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None
     Known limitation: gas used by gas plants exporting electricity is included
     in RHS even though export does not count toward the AT EAG balance.
 
+    Without a domestic producer the constraint still applies: the left-hand
+    side is zero, so no gas may be burnt for electricity (no target is dropped,
+    F-RG-08-REQ-03).
+
     Parameters
     ----------
     n
         The pypsa network with a linopy model attached (``n.model``).
     country
         Location prefix used to filter buses and links (e.g. ``"AT"``).
+    share
+        Share of the gas for electricity that domestic production covers.
+    start_year
+        Start year of the target; part of the constraint name.
+
+    Returns
+    -------
+    :
+        Whether the constraint was added; ``False`` when no gas is used for
+        electricity, so there is nothing to cover.
     """
     weightings = n.snapshot_weightings.generators
     electricity_buses = n.buses[n.buses.carrier.isin(["AC", "low voltage"])].index
@@ -413,8 +523,8 @@ def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None
     gas_buses = n.buses.query("country == @country & carrier == 'gas'").index
 
     if gas_buses.empty:
-        logger.info(f"No gas buses for {country} — skipping green gas constraint.")
-        return
+        logger.info(f"No gas buses for {country}: no gas for electricity to cover.")
+        return False
 
     links = n.links.query("name.str.startswith(@country) & active")
     output_ports = (1, 2, 3, 4)
@@ -426,21 +536,22 @@ def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None
     # current PyPSA-Eur carriers: biogas to gas, biogas to gas CC, Sabatier).
 
     if idx_green_gas.empty:
-        logger.info(f"No green gas producers for {country} — skipping.")
-        return
-
-    logger.info(
-        f"For {country}, green gas producers: "
-        f"{sorted(links.loc[idx_green_gas, 'carrier'].unique())}"
-    )
-
-    lhs = (
-        n.model["Link-p"]
-        .loc[:, idx_green_gas]
-        .mul(links.loc[idx_green_gas, "efficiency"])
-        .mul(weightings)
-        .sum()
-    )
+        logger.warning(
+            f"No green gas producers for {country}: gas for electricity must be zero."
+        )
+        lhs = 0
+    else:
+        logger.info(
+            f"For {country}, green gas producers: "
+            f"{sorted(links.loc[idx_green_gas, 'carrier'].unique())}"
+        )
+        lhs = (
+            n.model["Link-p"]
+            .loc[:, idx_green_gas]
+            .mul(links.loc[idx_green_gas, "efficiency"])
+            .mul(weightings)
+            .sum()
+        )
 
     # RHS: gas-to-power links x electricity fraction.
     # Assumes gas-to-power links carry gas on bus0 (verified and tested
@@ -458,10 +569,8 @@ def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None
     ).index
 
     if idx_gas2power.empty:
-        logger.info(
-            f"No gas-to-power links for {country}. Skipping green gas constraint."
-        )
-        return
+        logger.info(f"No gas-to-power links for {country}: no gas to cover.")
+        return False
 
     # calculate amounts of fuel needed to produce electricity
     electricity_fraction = _compute_electricity_fraction(
@@ -476,38 +585,22 @@ def _add_green_gas_production_constraint(n: pypsa.Network, country: str) -> None
         .sum()
     )
 
-    cname = f"green-gas-production-{country}"
-    model_cname = f"GlobalConstraint-{cname}"
-
-    if model_cname in n.model.constraints:
-        logger.warning(
-            f"Linopy constraint {model_cname} already exists. Dropping and adding it again."
-        )
-        n.model.remove_constraints(model_cname)
-
-    # linopy converts `lhs >= rhs` to `lhs - rhs >= 0.0`
-    n.model.add_constraints(lhs >= rhs, name=model_cname)
-
-    if cname in n.global_constraints.index:
-        logger.warning(
-            f"Global constraint {cname} already exists. Dropping and adding it again."
-        )
-        n.global_constraints.drop(cname, inplace=True)
-
-    n.add(
-        "GlobalConstraint",
-        cname,
-        constant=0.0,
-        sense=">=",
-        type="",
-        carrier_attribute="",
-    )
+    cname = f"green-gas-production-{country}-{start_year}"
+    _add_global_constraint(n, cname, lhs - share * rhs >= 0.0, 0.0)
+    return True
 
 
-def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
+def _add_hydrogen_production_constraint(
+    n: pypsa.Network,
+    country: str,
+    share: float,
+    start_year: int,
+    h2_sources: list[str],
+    green_fuel_carriers: list[str],
+) -> bool:
     """
-    Require domestic green H2 production >= H2 consumed for electricity-bound
-    pathways.
+    Require domestic green H2 production >= share x H2 consumed for
+    electricity-bound pathways.
 
     LHS: links where name starts with country, bus1 in AT H2 buses, and
     ``bus0`` carrier in the configured ``h2_sources`` allowlist.  By default,
@@ -543,12 +636,30 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
 
     Known limitation: H2 used by plants exporting electricity is included in RHS.
 
+    Without a domestic green producer the left-hand side is zero (no target is
+    dropped, F-RG-08-REQ-03).
+
     Parameters
     ----------
     n
         The pypsa network with a linopy model attached (``n.model``).
     country
         Location prefix used to filter buses and links (e.g. ``"AT"``).
+    share
+        Share of the H2 for electricity and green fuels that domestic green
+        production covers.
+    start_year
+        Start year of the target; part of the constraint name.
+    h2_sources
+        Carriers of the ``bus0`` of green H2 producers.
+    green_fuel_carriers
+        Carriers of the fuels of the constraint stack (``rg_domestic_fuels.fuels``).
+
+    Returns
+    -------
+    :
+        Whether the constraint was added; ``False`` when no H2 is used for
+        electricity or green fuels.
     """
     rhs = []  # variable H2 consumption to produce green fuels
     weightings = n.snapshot_weightings.generators
@@ -559,34 +670,35 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
     h2_buses = n.buses.query("country == @country & carrier == 'H2'").index
 
     if h2_buses.empty:
-        logger.info(f"No H2 buses for {country}. Skipping green H2 constraint.")
-        return
+        logger.info(f"No H2 buses for {country}: no H2 to cover.")
+        return False
 
     links = n.links.query("name.str.startswith(@country) & active")
     output_ports = (1, 2, 3, 4)
     bus0_carrier = links["bus0"].map(n.buses["carrier"])
 
     # LHS: domestic green H2 producers (bus0 carrier in configured allowlist)
-    h2_sources = network_config(n)["mods"]["net_zero_electricity"]["h2_sources"]  # noqa
     bus0_in_h2_sources = bus0_carrier.isin(h2_sources)  # noqa
     green_h2_idx = links.query("bus1 in @h2_buses & @bus0_in_h2_sources").index
 
     if green_h2_idx.empty:
-        logger.info(f"No green H2 producers for {country} — skipping.")
-        return
-
-    logger.info(
-        f"For {country}, green H2 producers: "
-        f"{sorted(links.loc[green_h2_idx, 'carrier'].unique().tolist())}"
-    )
-
-    lhs = (
-        n.model["Link-p"]
-        .loc[:, green_h2_idx]
-        .mul(links.loc[green_h2_idx, "efficiency"])
-        .mul(weightings)
-        .sum()
-    )
+        logger.warning(
+            f"No green H2 producers for {country}: H2 for electricity and green "
+            "fuels must be zero."
+        )
+        lhs = 0
+    else:
+        logger.info(
+            f"For {country}, green H2 producers: "
+            f"{sorted(links.loc[green_h2_idx, 'carrier'].unique().tolist())}"
+        )
+        lhs = (
+            n.model["Link-p"]
+            .loc[:, green_h2_idx]
+            .mul(links.loc[green_h2_idx, "efficiency"])
+            .mul(weightings)
+            .sum()
+        )
 
     # RHS part 1: H2-to-power links x electricity fraction. The eff > 0 guard
     # excludes auxiliary electricity-input ports (e.g. methanolisation bus2=AC
@@ -617,7 +729,6 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
     # methanolisation). These links carry H2 on bus0 and output another
     # green fuel covered by the constraint stack (gas / methanol / biomass).
     # H2 flow at bus0 == Link-p (no efficiency multiplier).
-    green_fuel_carriers = network_config(n)["mods"]["net_zero_electricity"]["fuels"]
     other_fuels = [c for c in green_fuel_carriers if c != "H2"]
     h2_to_fuel = pd.Index([], dtype=object)
     for fuel_carrier in other_fuels:  # noqa
@@ -642,43 +753,23 @@ def _add_hydrogen_production_constraint(n: pypsa.Network, country: str) -> None:
 
     if not rhs:
         logger.info(
-            f"No H2 consumers (power or fuel synthesis) for {country} — "
-            "skipping green H2 constraint."
+            f"No H2 consumers (power or fuel synthesis) for {country}: no H2 to cover."
         )
-        return
+        return False
 
     rhs = sum(rhs)
 
-    cname = f"green-h2-production-{country}"
-    model_cname = f"GlobalConstraint-{cname}"
-
-    if model_cname in n.model.constraints:
-        logger.warning(
-            f"Linopy constraint {model_cname} already exists. Dropping and adding it again."
-        )
-        n.model.remove_constraints(model_cname)
-
-    n.model.add_constraints(lhs >= rhs, name=model_cname)
-
-    if cname in n.global_constraints.index:
-        logger.warning(
-            f"Global constraint {cname} already exists. Dropping and adding it again."
-        )
-        n.global_constraints.drop(cname, inplace=True)
-
-    n.add(
-        "GlobalConstraint",
-        cname,
-        constant=0.0,
-        sense=">=",
-        type="",
-        carrier_attribute="",
-    )
+    cname = f"green-h2-production-{country}-{start_year}"
+    _add_global_constraint(n, cname, lhs - share * rhs >= 0.0, 0.0)
+    return True
 
 
-def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
+def _add_methanol_production_constraint(
+    n: pypsa.Network, country: str, share: float, start_year: int
+) -> bool:
     """
-    Require domestic green methanol production >= methanol consumed for electricity.
+    Require domestic green methanol production >= share x methanol consumed for
+    electricity.
 
     LHS: links where name starts with country, bus1 in AT methanol buses, and
     bus0 carrier != "methanol".  Captures biomass-to-methanol, biomass-to-methanol CC.
@@ -690,12 +781,25 @@ def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
 
     Known limitation: methanol used by plants exporting electricity is included in RHS.
 
+    Without a domestic green producer the left-hand side is zero (no target is
+    dropped, F-RG-08-REQ-03).
+
     Parameters
     ----------
     n
         The pypsa network with a linopy model attached (``n.model``).
     country
         Location prefix used to filter buses and links (e.g. ``"AT0"``).
+    share
+        Share of the methanol for electricity that domestic production covers.
+    start_year
+        Start year of the target; part of the constraint name.
+
+    Returns
+    -------
+    :
+        Whether the constraint was added; ``False`` when no methanol is used
+        for electricity.
     """
     weightings = n.snapshot_weightings.generators
     electricity_buses = n.buses[n.buses.carrier.isin(["AC", "low voltage"])].index
@@ -705,10 +809,8 @@ def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
     methanol_buses = n.buses.query("country == @country & carrier == 'methanol'").index
 
     if methanol_buses.empty:
-        logger.info(
-            f"No methanol buses for {country} — skipping green methanol constraint."
-        )
-        return
+        logger.info(f"No methanol buses for {country}: no methanol to cover.")
+        return False
 
     links = n.links.query("name.str.startswith(@country) & active")
     output_ports = (1, 2, 3, 4)
@@ -721,21 +823,23 @@ def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
     ).index
 
     if green_methanol_idx.empty:
-        logger.info(f"No green methanol producers for {country} — skipping.")
-        return
-
-    logger.info(
-        f"For {country}, green methanol producers: "
-        f"{sorted(links.loc[green_methanol_idx, 'carrier'].unique().tolist())}"
-    )
-
-    lhs = (
-        n.model["Link-p"]
-        .loc[:, green_methanol_idx]
-        .mul(links.loc[green_methanol_idx, "efficiency"])
-        .mul(weightings)
-        .sum()
-    )
+        logger.warning(
+            f"No green methanol producers for {country}: methanol for electricity "
+            "must be zero."
+        )
+        lhs = 0
+    else:
+        logger.info(
+            f"For {country}, green methanol producers: "
+            f"{sorted(links.loc[green_methanol_idx, 'carrier'].unique().tolist())}"
+        )
+        lhs = (
+            n.model["Link-p"]
+            .loc[:, green_methanol_idx]
+            .mul(links.loc[green_methanol_idx, "efficiency"])
+            .mul(weightings)
+            .sum()
+        )
 
     # RHS: methanol-to-power links x electricity fraction
     has_electricity_output = pd.Series(False, index=links.index)
@@ -746,10 +850,8 @@ def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
     ).index
 
     if methanol_to_power.empty:
-        logger.info(
-            f"No methanol-to-power links for {country} — skipping green methanol constraint."
-        )
-        return
+        logger.info(f"No methanol-to-power links for {country}: no methanol to cover.")
+        return False
 
     electricity_fraction = _compute_electricity_fraction(
         links.loc[methanol_to_power], electricity_buses, non_energy_buses
@@ -763,28 +865,6 @@ def _add_methanol_production_constraint(n: pypsa.Network, country: str) -> None:
         .sum()
     )
 
-    cname = f"green-methanol-production-{country}"
-    model_cname = f"GlobalConstraint-{cname}"
-
-    if model_cname in n.model.constraints:
-        logger.warning(
-            f"Linopy constraint {model_cname} already exists. Dropping and adding it again."
-        )
-        n.model.remove_constraints(model_cname)
-
-    n.model.add_constraints(lhs >= rhs, name=model_cname)
-
-    if cname in n.global_constraints.index:
-        logger.warning(
-            f"Global constraint {cname} already exists. Dropping and adding it again."
-        )
-        n.global_constraints.drop(cname, inplace=True)
-
-    n.add(
-        "GlobalConstraint",
-        cname,
-        constant=0.0,
-        sense=">=",
-        type="",
-        carrier_attribute="",
-    )
+    cname = f"green-methanol-production-{country}-{start_year}"
+    _add_global_constraint(n, cname, lhs - share * rhs >= 0.0, 0.0)
+    return True

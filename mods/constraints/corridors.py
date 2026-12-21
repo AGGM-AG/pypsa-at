@@ -28,6 +28,12 @@ resolves at port 1. A location cell matches as a prefix; ``EU`` matches the
 applies the same rule; it is duplicated here so that the solve step does not
 import ``evals``.
 
+Rows of a regulatory constraint (``origin`` ``mods.rg_…``) follow the common
+rules of F-RG-08 (:mod:`mods.constraints.regulatory`): a row without a matching
+component stops the run, a row binds in the base year as well, and a lower bound
+above the largest value the model can reach stops the run before the solve,
+except for the targets that may fall short, which are reported.
+
 Verified against PyPSA 1.4.0 (``n.optimize.expressions``). The three defects the
 specification records for 1.3.0 (carrier filters with the snapshot dimension,
 the port of ``transmission``, the energy level of stores) do not occur there.
@@ -50,6 +56,12 @@ from mods.constraints.corridor_register import (
     split_cell,
     split_direction,
 )
+from mods.constraints.regulatory import (
+    REGISTER_FLOORS,
+    is_regulatory,
+    may_fall_short,
+)
+from mods.utils import inflow_turbine_weights
 
 logger = logging.getLogger(__name__)
 
@@ -372,6 +384,17 @@ def build_expression(
                 **({"nice_names": False, "drop_zero": False} if solved else {}),
             )
             part = _sum_present(values, names)
+        elif accessor == "natural_inflow":
+            # F-HY-10-REQ-01: generator supply weighted by the efficiency of the
+            # turbine of its store (run-of-river and other generators on an
+            # electricity bus weigh one)
+            values = stats.supply(
+                components=c,
+                groupby=False,
+                groupby_time=groupby_time,
+                **({"nice_names": False, "drop_zero": False} if solved else {}),
+            )
+            part = _weighted_sum(values, inflow_turbine_weights(n, names))
         elif accessor == "storage_level":
             if solved:
                 part = n.components[c].dynamic["e"][list(names)].sum(axis=1)
@@ -426,6 +449,75 @@ def _sum_present(values, names: pd.Index):
     return values.loc[present].sum()
 
 
+def _weighted_sum(values, weights: pd.Series):
+    """Sum over the weighted names the statistics return; absent names add zero."""
+    if isinstance(values, LinearExpression):
+        known = set(values.coords["name"].values)
+        present = [name for name in weights.index if name in known]
+        if not present:
+            return 0
+        factor = weights.loc[present].rename_axis("name").to_xarray()
+        return (values.sel(name=present) * factor).sum("name")
+    if isinstance(values.index, pd.MultiIndex):
+        values = values.droplevel(
+            [lvl for lvl in values.index.names if lvl not in ("name", None)]
+        )
+    present = [name for name in weights.index if name in values.index]
+    if not present:
+        return 0.0
+    return float((values.loc[present] * weights.loc[present]).sum())
+
+
+def reachable_supply(
+    n: pypsa.Network, row: pd.Series, selection: Selection, base_year: int
+) -> float:
+    """
+    The largest value a ``supply`` or ``natural_inflow`` row can reach.
+
+    Per component: nominal capacity (``p_nom_max`` if extendable) × ``p_max_pu``
+    × snapshot weightings, at the measured port (× efficiency) and, for
+    ``natural_inflow``, × the turbine weight (F-RG-08-REQ-03 criterion 1).
+
+    Parameters
+    ----------
+    n
+        The network before the solve.
+    row
+        A ``supply`` or ``natural_inflow`` row.
+    selection
+        The selection of the row.
+    base_year
+        First planning horizon of the run.
+
+    Returns
+    -------
+    :
+        The reachable value in MWh; ``inf`` when a component is unbounded or of
+        a class other than Generator and Link.
+    """
+    weightings = n.snapshot_weightings.generators
+    total = 0.0
+    for c, ports in selection.ports.items():
+        names = _row_names(n, row, selection, c, base_year)
+        if names.empty:
+            continue
+        if c not in ("Generator", "Link"):
+            return float("inf")
+        static = n.components[c].static.loc[names]
+        nominal = static["p_nom"].where(
+            ~static["p_nom_extendable"], static["p_nom_max"]
+        )
+        if np.isinf(nominal).any():
+            return float("inf")
+        p_max_pu = n.get_switchable_as_dense(c, "p_max_pu")[names]
+        energy = p_max_pu.clip(lower=0).mul(weightings, axis=0).sum() * nominal
+        energy *= _factor(n, c, ports.loc[names])
+        if row["accessor"] == "natural_inflow":
+            energy *= inflow_turbine_weights(n, names).to_numpy()
+        total += float(energy.sum())
+    return total
+
+
 def _capacity(n, stats, c: str, ports: pd.Series, solved: bool):
     """Nominal capacity at the measured ports, existing capacity included."""
     factor = _factor(n, c, ports)
@@ -455,7 +547,9 @@ def _is_base_year_bound(row: pd.Series) -> bool:
     calibration check only. The third exception, the PyPSA-DE limits for
     Germany, arrives with their rows.
     """
-    if row["accessor"] == "transmission":
+    if row["accessor"] == "transmission" or is_regulatory(row["origin"]):
+        # a regulatory target applies from its start year on, the base year
+        # included (F-RG-08-REQ-04)
         return True
     if split_direction(row["location"]):
         return False
@@ -535,26 +629,36 @@ def _conflicts(report: pd.DataFrame, tol: float) -> list[str]:
                 f"capacity plus the maximum of the extendable components "
                 f"({r['existing']:.2f} + {r['ext_max']:.2f}) of {r['components']}."
             )
-    keys = [col for col in KEY_COLUMNS if col != "sense"]
+    # rows of different origins bound the same quantity: compare across origins
+    keys = [col for col in KEY_COLUMNS if col not in ("sense", "origin")]
     for key, group in report.groupby(keys):
-        senses = group.set_index("sense")["bound"]
-        if {"min", "max"} <= set(senses.index) and senses["min"] > senses["max"] + tol:
+        lower = group[group["sense"] == "min"]
+        upper = group[group["sense"] == "max"]
+        if lower.empty or upper.empty:
+            continue
+        low = lower.loc[lower["bound"].idxmax()]
+        high = upper.loc[upper["bound"].idxmin()]
+        if low["bound"] > high["bound"] + tol:
             messages.append(
-                f"Row {dict(zip(keys, key))}: lower bound {senses['min']:.2f} is above "
-                f"the upper bound {senses['max']:.2f}."
+                f"Row {dict(zip(keys, key))}: lower bound {low['bound']:.2f} "
+                f"(origin {low['origin']}) is above the upper bound "
+                f"{high['bound']:.2f} (origin {high['origin']})."
             )
-    pair_keys = [col for col in KEY_COLUMNS if col not in ("sense", "basis")]
+    pair_keys = [col for col in KEY_COLUMNS if col not in ("sense", "basis", "origin")]
     for key, group in capacity.groupby(pair_keys):
         lower = group[(group["basis"] == "additions") & (group["sense"] == "min")]
         upper = group[(group["basis"] == "total") & (group["sense"] == "max")]
         if lower.empty or upper.empty:
             continue
-        room = upper["bound"].iloc[0] - upper["existing"].iloc[0]
-        if lower["bound"].iloc[0] > room + tol:
+        low = lower.loc[lower["bound"].idxmax()]
+        high = upper.loc[upper["bound"].idxmin()]
+        room = high["bound"] - high["existing"]
+        if low["bound"] > room + tol:
             messages.append(
                 f"Row {dict(zip(pair_keys, key))}: the lower bound on additions "
-                f"{lower['bound'].iloc[0]:.2f} is above the total upper bound minus the "
-                f"existing capacity ({room:.2f})."
+                f"{low['bound']:.2f} (origin {low['origin']}) is above the total upper "
+                f"bound minus the existing capacity ({room:.2f}, origin "
+                f"{high['origin']})."
             )
     return messages
 
@@ -669,7 +773,7 @@ def prepare_corridors(
         For a row without components, and for every static conflict.
     """
     column = str(horizon)
-    lines, selections = [], {}
+    lines, selections, unreachable = [], {}, []
     for _, row in register[register[column].notna()].iterrows():
         selection = select(n, row)
         if selection.empty:
@@ -677,6 +781,14 @@ def prepare_corridors(
         name = row_name(row, horizon)
         if horizon == base_year and not _is_base_year_bound(row):
             method = "calibration"
+        elif selection.empty and is_regulatory(row["origin"]):
+            # F-RG-08-REQ-01 criterion 3: an enabled regulatory constraint
+            # never acts on nothing
+            raise ValueError(
+                f"{row['origin']}: the regulatory constraint finds no component "
+                f"({row['component']} {row['carrier']!r} at {row['location']!r}) "
+                f"in {horizon}."
+            )
         elif selection.empty:
             # the location exists but holds no matching component, e.g. a
             # carrier that is added only in later horizons (criterion 3)
@@ -714,13 +826,32 @@ def prepare_corridors(
                         f"corridor {line['corridor']:.2f}; the fleet is kept and "
                         "nothing is added (until F-OT-04)."
                     )
+        if (
+            row["accessor"] in ("supply", "natural_inflow")
+            and row["sense"] == "min"
+            and method == "constraint"
+        ):
+            line["reachable"] = reachable_supply(n, row, selection, base_year)
+            line["shortfall"] = max(0.0, line["bound"] - line["reachable"])
+            if line["shortfall"] > tol:
+                message = (
+                    f"{name}: lower bound {line['bound']:.2f} (origin "
+                    f"{row['origin']}) is above the largest value the model can "
+                    f"reach, {line['reachable']:.2f}: nominal capacity (p_nom_max "
+                    "if extendable) × p_max_pu × snapshot weightings of "
+                    f"{line['components']} components."
+                )
+                if may_fall_short(row["origin"]):
+                    logger.warning(f"{message} Reported, not stopped (F-RG-08-REQ-03).")
+                else:
+                    unreachable.append(message)
         lines.append(line)
         selections[name] = selection
     report = pd.DataFrame(lines)
     if report.empty:
         return report
     bound = report[~report["method"].isin(["calibration", "empty"])]
-    messages = _conflicts(report[report["method"] != "calibration"], tol)
+    messages = unreachable + _conflicts(report[report["method"] != "calibration"], tol)
     for _, line in bound.iterrows():
         for name in constraint_names(line, line["name"]):
             if name in n.global_constraints.index:
@@ -970,6 +1101,17 @@ def constraint_corridors(n: pypsa.Network, snakemake, investment_year: int) -> N
     """
     cfg = snakemake.params.corridors
     if not cfg["enable"]:
+        mods = getattr(snakemake.params, "mods", {}) or {}
+        if enabled := [
+            block for block in REGISTER_FLOORS if mods.get(block, {}).get("enable")
+        ]:
+            # F-RG-08-REQ-03 criterion 2: no target is dropped silently
+            raise ValueError(
+                f"The regulatory constraints {['mods.' + b for b in enabled]} reach "
+                "the model through the corridor register, which is disabled "
+                "(mods.corridors.enable: false). Enable the register or disable "
+                "the constraints."
+            )
         logger.info("Corridor register disabled (mods.corridors.enable: false).")
         return
     horizons = [int(year) for year in snakemake.params.planning_horizons]

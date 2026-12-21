@@ -1,0 +1,304 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+"""
+Common rules of the regulatory constraints (F-RG-08).
+
+Every regulatory constraint has its own block under ``mods`` (``rg_*``) with
+``enable`` first and ``targets``, a mapping of start year to value
+(F-RG-08-REQ-01). A target applies from the first planning horizon at or after
+its start year and in every later horizon; several targets of one constraint all
+apply (F-RG-08-REQ-04, :func:`target_horizons`).
+
+The floors on one quantity (generation per technology, electrolysis capacity)
+reach the model as rows of the corridor register (F-SC-02,
+:func:`regulatory_rows`). Their ``origin`` is the configuration key of the
+target, e.g. ``mods.rg_generation_solar.targets.2030``. The corridor engine
+treats these rows by the RG rules: an enabled row that finds no component stops
+the run (F-RG-08-REQ-01 criterion 3), a row binds in the base year as well, and a
+target above the largest value the model can reach stops the run before the
+solve, except for the targets in :data:`MAY_FALL_SHORT`, which are reported
+(F-RG-08-REQ-03).
+
+The shares between quantities (renewable balance, domestic fuels, F-RG-01) are
+named constraints in :mod:`mods.constraints.eag`; they use
+:func:`active_targets` for the same start-year rule.
+"""
+
+import logging
+from collections.abc import Iterable
+
+import pandas as pd
+
+from mods.constants import UNITS
+from mods.constraints.corridor_register import KEY_COLUMNS, validate_register
+
+logger = logging.getLogger(__name__)
+
+# The region of the Austrian regulatory targets.
+LOCATION = "AT"
+# Origins of regulatory rows start with this prefix.
+RG_ORIGIN_PREFIX = "mods.rg_"
+# F-RG-08-REQ-03: targets that may stay below what the model can reach. The gap
+# is reported, not an error: the national hydro target in a dry year
+# (F-RG-02-REQ-02). The EABG targets (F-RG-19) join when they are built.
+MAY_FALL_SHORT = ("mods.rg_generation_hydro.",)
+
+# Register floors: block -> how its rows are written. ``carriers`` lists the
+# candidates in the order of the register cell; only those the run models are
+# written (see :func:`modelled_carriers`).
+REGISTER_FLOORS = {
+    "rg_generation_solar": {
+        "component": "Generator",
+        "carriers": ["solar", "solar-hsat", "solar rooftop"],
+        "bus_carrier": "",
+        "accessor": "supply",
+        "unit": "TWh",
+    },
+    "rg_generation_wind": {
+        "component": "Generator",
+        "carriers": ["onwind", "offwind-ac", "offwind-dc", "offwind-float"],
+        "bus_carrier": "",
+        "accessor": "supply",
+        "unit": "TWh",
+    },
+    # F-HY-10-REQ-01: run-of-river plus the efficiency-weighted natural inflow
+    # of reservoirs and pumped storage, without generation from pumped water
+    "rg_generation_hydro": {
+        "component": "Generator",
+        "carriers": ["ror", "hydro inflow", "PHS inflow"],
+        "bus_carrier": "",
+        "accessor": "natural_inflow",
+        "unit": "TWh",
+    },
+    # electricity from solid biomass CHPs; with rg_domestic_fuels on, the gas
+    # for electricity is domestic renewable gas and its plants count as well
+    "rg_generation_biomass": {
+        "component": "Link",
+        "carriers": [
+            "urban central solid biomass CHP",
+            "urban central solid biomass CHP CC",
+        ],
+        "domestic_fuel_carriers": [
+            "OCGT",
+            "CCGT",
+            "urban central gas CHP",
+            "urban central gas CHP CC",
+        ],
+        "bus_carrier": "AC",
+        "accessor": "supply",
+        "unit": "TWh",
+    },
+    # F-RG-03: electric input capacity of electrolysis, measured at port 0
+    "rg_electrolysis": {
+        "component": "Link",
+        "carriers": ["H2 Electrolysis"],
+        "bus_carrier": "",
+        "accessor": "capacity",
+        "unit": "GW",
+    },
+}
+# Carriers that exist only under a condition of the configuration.
+# run-of-river and the inflows of reservoirs and pumped storage come with the
+# renewable carrier ``hydro`` (renewable.hydro.carriers)
+_HYDRO_CARRIERS = {"ror", "hydro inflow", "PHS inflow"}
+_DISTRIBUTION_CARRIERS = {"solar rooftop"}
+_RENEWABLE_CARRIERS = {
+    "solar",
+    "solar-hsat",
+    "onwind",
+    "offwind-ac",
+    "offwind-dc",
+    "offwind-float",
+}
+
+
+def target_horizons(start_year: int, horizons: Iterable[int]) -> list[int]:
+    """
+    The planning horizons in which a target applies (F-RG-08-REQ-04).
+
+    The start year is inclusive. If it is not a horizon of the run, the target
+    applies from the next later horizon, never earlier, and then in every later
+    horizon. No horizon is added.
+
+    Parameters
+    ----------
+    start_year
+        First year of the target.
+    horizons
+        The planning horizons of the run.
+
+    Returns
+    -------
+    :
+        The horizons at or after the start year, sorted.
+    """
+    return sorted(int(h) for h in horizons if int(h) >= int(start_year))
+
+
+def active_targets(targets: dict, horizon: int) -> dict[int, float]:
+    """
+    The targets of one constraint that apply in a horizon (F-RG-08-REQ-04).
+
+    Parameters
+    ----------
+    targets
+        Start year -> value, as configured.
+    horizon
+        The planning horizon.
+
+    Returns
+    -------
+    :
+        Every target whose start year is at or before ``horizon``; all of them
+        apply side by side.
+    """
+    return {
+        int(year): float(value)
+        for year, value in targets.items()
+        if int(year) <= int(horizon)
+    }
+
+
+def modelled_carriers(
+    block: str,
+    renewable_carriers: Iterable[str],
+    distribution_grid: bool,
+    domestic_fuels: bool,
+) -> list[str]:
+    """
+    The carriers of a register floor that the run models.
+
+    The register accepts only carriers of the network (F-SC-02-REQ-03 criterion
+    4). Renewable carriers exist when ``electricity.renewable_carriers`` lists
+    them, ``ror``, ``hydro inflow`` and ``PHS inflow`` when it lists ``hydro``, and
+    ``solar rooftop`` when the electricity distribution grid is modelled.
+
+    Parameters
+    ----------
+    block
+        Name of the block, a key of :data:`REGISTER_FLOORS`.
+    renewable_carriers
+        ``electricity.renewable_carriers``.
+    distribution_grid
+        ``sector.electricity_distribution_grid``.
+    domestic_fuels
+        Whether ``rg_domestic_fuels`` is enabled.
+
+    Returns
+    -------
+    :
+        The carriers, in the order of :data:`REGISTER_FLOORS`.
+    """
+    spec = REGISTER_FLOORS[block]
+    renewable = set(renewable_carriers)
+    candidates = list(spec["carriers"])
+    if domestic_fuels:
+        candidates += spec.get("domestic_fuel_carriers", [])
+    carriers = []
+    for carrier in candidates:
+        if carrier in _RENEWABLE_CARRIERS and carrier not in renewable:
+            continue
+        if carrier in _HYDRO_CARRIERS and "hydro" not in renewable:
+            continue
+        if carrier in _DISTRIBUTION_CARRIERS and not distribution_grid:
+            continue
+        carriers.append(carrier)
+    return carriers
+
+
+def regulatory_rows(
+    mods: dict,
+    horizons: Iterable[int],
+    renewable_carriers: Iterable[str],
+    distribution_grid: bool,
+) -> pd.DataFrame:
+    """
+    Register rows of the enabled regulatory floors (F-RG-08, F-SC-02-REQ-01).
+
+    Each target is one row with origin ``mods.<block>.targets.<start year>``.
+    Its cells hold the value from the first horizon at or after the start year
+    on and are empty before (a step function, not interpolated). A disabled
+    block writes no row.
+
+    Parameters
+    ----------
+    mods
+        The ``mods`` configuration.
+    horizons
+        The planning horizons of the run.
+    renewable_carriers
+        ``electricity.renewable_carriers``.
+    distribution_grid
+        ``sector.electricity_distribution_grid``.
+
+    Returns
+    -------
+    :
+        Validated register rows, values in MWh or MW.
+
+    Raises
+    ------
+    ValueError
+        If an enabled block has no carrier the run models (F-RG-08-REQ-01
+        criterion 3).
+    """
+    horizons = [int(year) for year in horizons]
+    domestic_fuels = bool(mods.get("rg_domestic_fuels", {}).get("enable"))
+    rows = []
+    for block, spec in REGISTER_FLOORS.items():
+        cfg = mods[block]
+        if not cfg["enable"]:
+            logger.info(f"Regulatory constraint mods.{block} is disabled.")
+            continue
+        carriers = modelled_carriers(
+            block, renewable_carriers, distribution_grid, domestic_fuels
+        )
+        if not carriers:
+            raise ValueError(
+                f"Regulatory constraint mods.{block} is enabled, but the run models "
+                f"none of its carriers {spec['carriers']}. Set mods.{block}.enable: "
+                "false or model the carriers."
+            )
+        for start_year, value in cfg["targets"].items():
+            applies = target_horizons(start_year, horizons)
+            if not applies:
+                logger.info(
+                    f"mods.{block}.targets.{start_year}: no planning horizon at or "
+                    f"after {start_year} in {horizons}."
+                )
+                continue
+            key = {
+                "location": LOCATION,
+                "component": spec["component"],
+                "carrier": "+".join(carriers),
+                "bus_carrier": spec["bus_carrier"],
+                "accessor": spec["accessor"],
+                "basis": "total",
+                "scope": "horizon",
+                "sense": "min",
+                "origin": f"mods.{block}.targets.{start_year}",
+            }
+            magnitude = float(value) * UNITS[spec["unit"]]
+            # step function, not interpolated: the value from the first
+            # horizon of the target on, no bound before
+            rows.append(
+                key
+                | {
+                    str(h): magnitude if h in applies else float("nan")
+                    for h in horizons
+                }
+            )
+    columns = KEY_COLUMNS + [str(h) for h in horizons]
+    return validate_register(pd.DataFrame(rows, columns=columns), horizons)
+
+
+def is_regulatory(origin: str) -> bool:
+    """Whether a register row belongs to a regulatory constraint (F-RG-08)."""
+    return str(origin).startswith(RG_ORIGIN_PREFIX)
+
+
+def may_fall_short(origin: str) -> bool:
+    """Whether a regulatory row may stay below its target and is only reported."""
+    return str(origin).startswith(MAY_FALL_SHORT)

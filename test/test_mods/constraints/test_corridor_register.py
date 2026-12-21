@@ -31,6 +31,7 @@ def _row(**overrides) -> dict:
         "basis": "total",
         "scope": "horizon",
         "sense": "max",
+        "origin": "test",
     } | {str(year): 10.0 for year in HORIZONS}
     return row | overrides
 
@@ -84,6 +85,7 @@ class TestCorridorRows:
             "basis": "total",
             "scope": "horizon",
             "sense": "max",
+            "origin": "test",
         }
         rows = corridor_rows(long, HORIZONS, defaults).set_index("location")
         assert list(rows.columns) == KEY_COLUMNS[1:] + [str(y) for y in HORIZONS]

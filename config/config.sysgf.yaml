@@ -93,5 +93,17 @@ solving:
     limits_capacity_max: {}
     limits_capacity_min: {}
     limits_volume_max: {}
-    limits_volume_min: {}
     limits_power_max: {}
+
+# no regulatory floors, as with the empty limits above (F-RG-08)
+mods:
+  rg_generation_solar:
+    enable: false
+  rg_generation_wind:
+    enable: false
+  rg_generation_hydro:
+    enable: false
+  rg_generation_biomass:
+    enable: false
+  rg_electrolysis:
+    enable: false
