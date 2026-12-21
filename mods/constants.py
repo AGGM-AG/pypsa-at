@@ -132,7 +132,7 @@ ISLAND_SPLIT_NODES: dict[str, tuple[str, ...]] = {
     "IT": ("IT0", "IT1", "IT2"),
 }
 
-# for key countries use trajectories from values country
+# for key countries use corridors from values country
 # because some countries do not exist in Open-TYNDP data
 PROXIES = {"XK": "RS"}
 HYDRO_CARRIER_MAPPING = {

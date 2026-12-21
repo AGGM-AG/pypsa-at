@@ -83,13 +83,13 @@ capacities and costs. Medium: catalogue, naming and one test per constraint.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] [I] [V] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SP-11](../FEATURE-MAP.md#f-sp-11); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-EG-05](../FEATURE-MAP.md#f-eg-05); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HY-03](../FEATURE-MAP.md#f-hy-03); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-RG-02](../FEATURE-MAP.md#f-rg-02); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous); `config/config.at.yaml:mods.trajectories`; `mods/constraints/trajectories.py`; `scripts/pypsa-at/build_capacity_trajectories_at.py` |
+| AT / EU | MUST | [T] [I] [V] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SP-11](../FEATURE-MAP.md#f-sp-11); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-EG-05](../FEATURE-MAP.md#f-eg-05); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HY-03](../FEATURE-MAP.md#f-hy-03); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-RG-02](../FEATURE-MAP.md#f-rg-02); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous); `config/config.at.yaml:mods.corridors`; `mods/constraints/corridor_register.py`; `scripts/pypsa-at/build_corridors_at.py`; `scripts/pypsa-at/build_hydro_corridors_at.py`; `scripts/pypsa-at/build_pemmdb_corridors_at.py` |
 
 **User story.** As an AGGM modeller, I want every bound on a model variable described as a row
 of one register, so that I can read all limits of a run in one file and a new limit needs no
 bespoke constraint code.
 
-**Description.** The corridor register (`trajectories.csv`) is the single register of bounds. A row names its
+**Description.** The corridor register (`resources/<prefix>/<run>/corridors.csv`, one per scenario, configured under `mods.corridors`) is the single register of bounds. A row names its
 location(s), component class(es), carrier(s), the bus carrier at which a flow is measured, the
 bounded quantity (`accessor`), the basis (`total` or `additions`), the scope (planning horizon or
 snapshot) and the sense of the bound, with one column per planning horizon of the run
@@ -109,7 +109,7 @@ from any file but the register. The register serves any planning horizon between
 
 Today one configured callback exists, but bounds also reach the model through four separate
 mechanisms: PyPSA-DE `limits_capacity_*`/`limits_volume_*` (used by [F-RG-02](../FEATURE-MAP.md#f-rg-02)),
-`mods.PEMMDB_trajectories` ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), `mods.tyndp_lower_bounds` ([F-EG-05](../FEATURE-MAP.md#f-eg-05)) and
+`mods.PEMMDB_corridors` ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), `mods.tyndp_lower_bounds` ([F-EG-05](../FEATURE-MAP.md#f-eg-05)) and
 `add_ror_vintages`, which writes `p_nom_max` from the trajectories file ([F-HY-04](../FEATURE-MAP.md#f-hy-04),
 `mods/network/hydro.py:379-431` on pypsa-at `main` after `b51d772ee`). `trajectories.csv`
 covers nominal capacities only and is written by the hydro corridors of [F-HY-03](../FEATURE-MAP.md#f-hy-03). Years and
@@ -151,7 +151,7 @@ the source.
 6. Each source named in the description produces rows of the register and no longer applies its bound to the model
    directly; one test per source checks that the row equals the source value. [T]
 7. Cost and potential overrides are not part of the register; costs come from the cost files
-   (TC). When the corridor register (`mods.trajectories`) is enabled, an enabled `adjustments` block
+   (TC). When the corridor register (`mods.corridors`) is enabled, an enabled `adjustments` block
    (`maybe_adjust_costs_and_potentials`) fails the run with an explicit error. [T]
 8. A snapshot-scope row applies its horizon value to every snapshot of the horizon. A bound that
    varies within the year, such as a storage level by calendar date, is not expressible in the
@@ -179,7 +179,7 @@ base-year check.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] [I] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-01](../FEATURE-MAP.md#f-sc-01); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors); `mods/constraints/trajectories.py:190-283` |
+| AT / EU | MUST | [T] [I] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-01](../FEATURE-MAP.md#f-sc-01); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors); `mods/constraints/corridors.py` |
 
 **User story.** As an AGGM modeller, I want every row of the register applied exactly once and
 visible in the solved network, so that I can read which bound was binding and at which shadow
@@ -214,7 +214,11 @@ reported and a violated row to fail the run.
    same row; a row that contradicts `p_nom_min`/`p_nom_max` or the existing capacity of the
    components it addresses; an `additions` lower bound above a `total` upper bound of the same
    components and horizon minus their existing capacity; a constraint name that already exists
-   in the Linopy model or in `n.global_constraints`. [T]
+   in the Linopy model or in `n.global_constraints`. Until the fleet outside AT and DE follows
+   PEMMDB ([F-HY-01-REQ-05](hydropower.md#f-hy-01-req-05--fleet-outside-austria-powerplantmatching-in-the-base-year-pemmdb-from-the-first-tyndp-year) criterion 3, [F-OT-04-REQ-01](opentyndp.md#f-ot-04-req-01--eu-fleet-follows-pemmdb-from-the-first-tyndp-year)), an upper `capacity` row below the
+   existing capacity is an exception: the bound becomes the existing capacity, nothing is
+   added, and the report and the check table name the row. A strict expected-failure test
+   that no such row remains marks when the exception is removed. [T]
 5. Unknown quantities, components, carriers, locations, bases or scopes, invalid bounds and
    rows with the same key are explicit errors; nothing is silently skipped. [T]
 6. Before the solve, a report lists for every `total` lower-bound row the existing capacity of
@@ -236,7 +240,7 @@ unapplied or unreadable. Medium: naming, static checks and tests.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] [M] [I] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register); [F-SC-02-REQ-02](#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints); [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-GG-14](../FEATURE-MAP.md#f-gg-14); [F-HY-03](../FEATURE-MAP.md#f-hy-03); `mods/constraints/trajectories.py`; `scripts/pypsa-de/additional_functionality.py` (`add_capacity_limits`); `evals/utils.py` (`get_location`); PyPSA `pypsa/optimization/expressions.py` (`n.optimize.expressions`, verified on 1.3.0, 2026-10-30) |
+| AT / EU | MUST | [T] [M] [I] | [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register); [F-SC-02-REQ-02](#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints); [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors); [F-EG-06](../FEATURE-MAP.md#f-eg-06); [F-HT-10](../FEATURE-MAP.md#f-ht-10); [F-GG-14](../FEATURE-MAP.md#f-gg-14); [F-HY-03](../FEATURE-MAP.md#f-hy-03); `mods/constraints/corridors.py`; `scripts/pypsa-at/check_corridors_at.py`; `scripts/pypsa-de/additional_functionality.py` (`add_capacity_limits`); `evals/utils.py` (`get_location`); PyPSA `pypsa/optimization/expressions.py` (`n.optimize.expressions`, verified on 1.3.0, 2026-10-30) |
 
 **User story.** As an AGGM modeller, I want every bound of the register built from the same
 statistics definitions that report the solved network, so that a constraint and the result it
@@ -296,7 +300,7 @@ PyPSA-DE does the same. This requirement replaces both.
 6. After every solve, each applied row is re-evaluated with the matching `n.statistics` method
    on the solved network (same component, carrier, bus carrier, location rule, port and time
    aggregation); a table with row key, horizon, bound, value, slack and dual is written next to
-   the solved network; a value beyond its bound by more than `mods.trajectories.tol` fails the
+   the solved network; a value beyond its bound by more than `mods.corridors.tol` fails the
    run naming the row. Snapshot rows report their worst snapshot. Base-year rows use the same
    evaluation for the calibration check of [F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register) criterion 3. [T] [M]
 7. A test per table row (each accessor and scope, upper and lower bound, `total` and
@@ -424,7 +428,7 @@ project. The rule keeps a project from entering twice through two mechanisms.
    fails the build naming the corridor. [T]
 
 **Rationale and sources.** The list sits in SC and feeds the corridor register
-(`trajectories.csv`), with [F-EG-05](../FEATURE-MAP.md#f-eg-05) and [F-GG-03](../FEATURE-MAP.md#f-gg-03) as consumers. Its asset classes are power lines, gas
+(`corridors.csv`), with [F-EG-05](../FEATURE-MAP.md#f-eg-05) and [F-GG-03](../FEATURE-MAP.md#f-gg-03) as consumers. Its asset classes are power lines, gas
 pipelines, hydropower, hydrogen pipelines, storage, LNG terminals, CO2 pipelines and nuclear.
 The status model distinguishes FID, planned and under discussion. The one-path rule keeps
 a project from entering both as a border bound and as a component, and keeps an NTC floor from

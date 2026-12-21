@@ -7,7 +7,6 @@ import xarray as xr
 from pypsa import Network
 from snakemake.script import Snakemake
 
-from mods.constants import PROXIES
 from mods.utils import inflow_turbine_weights
 from scripts.add_electricity import add_missing_carriers, load_and_aggregate_powerplants
 
@@ -312,27 +311,26 @@ def add_phs_hydro(
 
 
 def ror_expansion_headroom(
-    fleet: pd.DataFrame, trajectories: pd.DataFrame, year: int
+    fleet: pd.DataFrame, corridors: pd.DataFrame, year: int
 ) -> pd.Series:
     """
     Run-of-river capacity that may be added per bus in a planning horizon.
 
-    The ``ror`` upper bounds of the trajectories give, per region, the
-    capacity the region may hold in ``year``. The headroom above the existing
-    fleet of that region is distributed over its buses in proportion to their
+    The ``ror`` upper bounds of the corridor register give, per location, the
+    capacity the location may hold in ``year``. The headroom above the existing
+    fleet of that location is distributed over its buses in proportion to their
     existing run-of-river capacity: a regional row (the KLIEN corridor of an
     Austrian NUTS3 region) maps to one bus and gets the whole headroom; a
-    national PEMMDB row is shared by the country's nodes. Kosovo shares the
-    Serbian row as in the trajectory constraint.
+    national PEMMDB row is shared by the country's nodes, so every node,
+    Kosovo included, is bounded by its own share (F-HY-03-REQ-01 criterion 3).
 
     Parameters
     ----------
     fleet
         Static frame of the existing (non-extendable) ``ror`` generators with
         ``bus`` and ``p_nom``.
-    trajectories
-        Trajectories as built by ``build_capacity_trajectories_at`` with columns
-        ``year``, ``region``, ``carrier``, ``variable``, ``sense``, ``value``.
+    corridors
+        The corridor register (``corridors.csv``).
     year
         Planning horizon.
 
@@ -341,29 +339,23 @@ def ror_expansion_headroom(
     :
         Headroom in MW indexed like ``fleet``; zero where nothing may be added.
     """
-    rows = trajectories[
-        (trajectories["year"].astype(int) == int(year))
-        & (trajectories["carrier"] == "ror")
-        & (trajectories["variable"] == "Generator-p_nom")
-        & (trajectories["sense"] == "max")
-    ]
+    column = str(year)
     headroom = pd.Series(0.0, index=fleet.index)
-    if rows.empty or fleet.empty:
+    if column not in corridors or fleet.empty:
         return headroom
-    buses = fleet["bus"].unique()
-    # same region key as the trajectory constraint: every bus that starts with
-    # the row's region, plus the proxied countries (Kosovo shares Serbia's row)
-    mapping = {
-        region: [bus for bus in buses if bus.startswith(region)]
-        for region in rows["region"].unique()
-    }
-    for proxy, source in PROXIES.items():
-        if source in mapping and proxy in buses:
-            mapping[source].append(proxy)
+    rows = corridors[
+        (corridors["component"] == "Generator")
+        & (corridors["carrier"] == "ror")
+        & (corridors["accessor"] == "capacity")
+        & (corridors["basis"] == "total")
+        & (corridors["sense"] == "max")
+        & corridors[column].notna()
+    ]
     for row in rows.itertuples():
-        members = fleet[fleet["bus"].isin(mapping[row.region])]
+        prefixes = tuple(part.strip() for part in row.location.split("+"))
+        members = fleet[fleet["bus"].str.startswith(prefixes)]
         existing = members["p_nom"].sum()
-        room = max(float(row.value) - existing, 0.0)
+        room = max(float(rows.at[row.Index, column]) - existing, 0.0)
         if room <= 0 or existing <= 0:
             continue
         headroom[members.index] += room * members["p_nom"] / existing
@@ -377,12 +369,13 @@ def add_ror_vintages(
     Add an extendable run-of-river vintage per bus with corridor headroom.
 
     Every bus whose region may add run-of-river capacity in this horizon gets
-    a generator ``{bus} ror-{year}`` with ``p_nom = 0`` and ``p_nom_max``
-    equal to the bus' headroom (see :func:`ror_expansion_headroom`). The
+    a generator ``{bus} ror-{year}`` with ``p_nom = 0`` (headroom see
+    :func:`ror_expansion_headroom`). The
     vintage has a finite lifetime and an explicit build year, so
     ``add_brownfield`` carries it into the next horizon at its optimised
     capacity, while the existing fleet stays fixed. The cumulative bound over
-    all vintages of a region is enforced by the trajectory constraint.
+    all vintages of a region is a row of the corridor register (F-SC-02); the
+    vintage is bounded by its bus's share of the headroom.
 
     For Austrian buses the KLIEN corridor also states a yield factor: the
     energy per added megawatt the study attributes to the region relative to
@@ -394,8 +387,8 @@ def add_ror_vintages(
     n
         The pre-network to be modified in place.
     snakemake
-        The Snakemake workflow object; ``input.trajectories`` and
-        ``input.klien_ror_trajectory`` are read, ``wildcards.horizon``
+        The Snakemake workflow object; ``input.corridors`` and
+        ``input.klien_ror_corridor`` are read, ``wildcards.horizon``
         gives the year.
     costs
         Processed cost DataFrame for the current planning horizon.
@@ -410,8 +403,8 @@ def add_ror_vintages(
     fleet = n.generators[
         (n.generators.carrier == "ror") & ~n.generators.p_nom_extendable
     ]
-    trajectories = pd.read_csv(snakemake.input.trajectories)
-    headroom = ror_expansion_headroom(fleet, trajectories, year)
+    corridors = pd.read_csv(snakemake.input.corridors)
+    headroom = ror_expansion_headroom(fleet, corridors, year)
     headroom = headroom[headroom > 0]
     if headroom.empty:
         logger.info(f"No run-of-river corridor headroom in {year}; no vintage added.")
@@ -431,7 +424,7 @@ def add_ror_vintages(
 
     ror_yield = pd.Series(1.0, index=vintages.index)
     if snakemake.params.update_hydro_capacities_AT["enable"]:
-        corridor = pd.read_csv(snakemake.input.klien_ror_trajectory)
+        corridor = pd.read_csv(snakemake.input.klien_ror_corridor)
         factors = corridor[corridor["year"].astype(int) == year].set_index("region")[
             "yield_factor"
         ]

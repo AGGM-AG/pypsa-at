@@ -21,23 +21,18 @@ def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
 use rule solve_network_de as solve_network_at with:
     input:
         **rules.solve_network_de.input,
-        tyndp_trajectories=branch(
-            config_provider("mods", "PEMMDB_trajectories", "enable"),
-            resources("tyndp_trajectories.csv"),
-        ),
         tyndp_transmission_trajectories=branch(
             config_provider("mods", "tyndp_cross_border_flow_limits", "enable"),
             resources("tyndp_transmission_trajectories.csv"),
         ),
-        trajectories=branch(
-            config_provider("mods", "trajectories", "enable"),
-            resources("trajectories.csv"),
+        corridors=branch(
+            config_provider("mods", "corridors", "enable"),
+            resources("corridors.csv"),
         ),
         code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,
-        apply_trajectories=config_provider("mods", "trajectories", "enable"),
-        trajectories_tol=config_provider("mods", "trajectories", "tol"),
+        corridors=config_provider("mods", "corridors"),
         report_tables=lambda wildcards, input: {
             key: input[key] for key in REPORT_TABLES
         },
@@ -48,3 +43,23 @@ use rule solve_network_de as solve_network_at with:
 
 
 ruleorder: solve_network_at > solve_network_de > solve_network
+
+
+rule check_corridors_at:
+    input:
+        network=RESULTS + "networks/solved_{horizon}.nc",
+        corridors=resources("corridors.csv"),
+        code_files=at_code(scripts("pypsa-at/check_corridors_at.py")),
+    output:
+        check=RESULTS + "networks/corridors_check_{horizon}.csv",
+    log:
+        logs("check_corridors_at_{horizon}.log"),
+    resources:
+        mem_mb=8000,
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        corridors=config_provider("mods", "corridors"),
+    message:
+        "Checking the corridor register on the solved network of {wildcards.horizon}"
+    script:
+        scripts("pypsa-at/check_corridors_at.py")

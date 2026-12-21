@@ -22,7 +22,7 @@ _SUBMODULES = {
     "apply_custom_clustering": "mods.clustering.custom",
     "apply_electricity_base_load": "mods.demand.electricity",
     "apply_industrial_demand_profiles": "mods.demand.industrial_demand",
-    "constraint_combined_solar_trajectories": "mods.constraints.tyndp",
+    "constraint_corridors": "mods.constraints.corridors",
     "constraint_national_co2_budgets": "mods.constraints.co2_budget",
     "constraint_net_zero_electricity": "mods.constraints.eag",
     "constraint_ntc_flow_limits": "mods.constraints.tyndp",

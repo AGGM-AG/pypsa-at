@@ -70,10 +70,10 @@ use rule compose_network_de as compose_network_at with:
         powerplants=resources("powerplants.csv"),
         inflow=resources("inflow_per_region.nc"),
         hydro_capacities=ancient("data/hydro_capacities.csv"),
-        trajectories=resources("trajectories.csv"),
-        klien_ror_trajectory=branch(
+        corridors=resources("corridors.csv"),
+        klien_ror_corridor=branch(
             config_provider("mods", "update_hydro_capacities_AT", "enable"),
-            then=resources("klien_ror_trajectory.csv"),
+            then=resources("klien_ror_corridor.csv"),
         ),
         industrial_demand_profiles=branch(
             config_provider("industry", "demand_profiles", "enable"),
@@ -85,7 +85,7 @@ use rule compose_network_de as compose_network_at with:
         ),
         # former modify_prenetwork_at
         tyndp_trajectories=branch(
-            config_provider("mods", "PEMMDB_trajectories", "enable"),
+            config_provider("mods", "PEMMDB_corridors", "enable"),
             then=resources("tyndp_trajectories.csv"),
         ),
         tyndp_transmission_trajectories=branch(

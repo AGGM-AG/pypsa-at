@@ -64,7 +64,7 @@ rule build_pemmdb_data:
         available_years=config_provider(
             "electricity", "pemmdb_capacities", "available_years"
         ),
-        tyndp_scenario=config_provider("mods", "PEMMDB_trajectories", "tyndp_scenario"),
+        tyndp_scenario=config_provider("mods", "PEMMDB_corridors", "tyndp_scenario"),
         countries=config_provider("countries"),
     message:
         "Building PEMMDB v2.4 capacity table and hourly profiles for {wildcards.horizon}"
@@ -327,9 +327,7 @@ if config.get("sector", {}).get("h2_topology_tyndp", False):
         resources:
             mem_mb=2000,
         params:
-            tyndp_scenario=config_provider(
-                "mods", "PEMMDB_trajectories", "tyndp_scenario"
-            ),
+            tyndp_scenario=config_provider("mods", "PEMMDB_corridors", "tyndp_scenario"),
         message:
             "Preprocessing TYNDP SMR data for {wildcards.horizon}"
         script:

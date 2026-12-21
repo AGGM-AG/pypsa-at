@@ -17,13 +17,12 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 from mods import (
-    constraint_combined_solar_trajectories,
+    constraint_corridors,
     constraint_national_co2_budgets,
     constraint_net_zero_electricity,
     constraint_ntc_flow_limits,
     constraint_production_targets,
 )
-from mods.constraints.trajectories import constraint_generic_trajectories
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +44,5 @@ def additional_functionality(n, snapshots, snakemake):
     constraint_national_co2_budgets(n, snakemake, investment_year)
     constraint_ntc_flow_limits(n, snakemake, investment_year)
     constraint_net_zero_electricity(n, snakemake, investment_year)
-    constraint_combined_solar_trajectories(n, snakemake, investment_year)
-    constraint_generic_trajectories(n, snakemake, investment_year)
+    constraint_corridors(n, snakemake, investment_year)
     constraint_production_targets(n, snakemake, investment_year)
