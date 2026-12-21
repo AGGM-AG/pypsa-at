@@ -14,20 +14,36 @@ import logging
 
 import pandas as pd
 import pypsa
+from linopy import Constraint
+from snakemake.script import Snakemake
 
-from mods.constraints.regulatory import LOCATION, active_targets
+from mods.constraints.regulatory import LOCATION, active_targets, checked_targets
 from mods.utils import network_config
 
 logger = logging.getLogger(__name__)
 
 
-def _rg_block(snakemake, block: str) -> dict:
-    """The configuration block ``mods.<block>`` from the rule params."""
+def _rg_block(snakemake: Snakemake, block: str) -> dict:
+    """
+    The configuration block ``mods.<block>`` from the rule params.
+
+    Parameters
+    ----------
+    snakemake
+        The snakemake workflow object; reads ``params.mods``.
+    block
+        Name of the block, e.g. ``rg_renewable_balance``.
+
+    Returns
+    -------
+    :
+        The block as configured.
+    """
     return snakemake.params.mods[block]
 
 
 def constraint_renewable_balance(
-    n: pypsa.Network, snakemake, investment_year: int
+    n: pypsa.Network, snakemake: Snakemake, investment_year: int
 ) -> None:
     """
     Add the Austrian renewable electricity balance (F-RG-01-REQ-01).
@@ -58,7 +74,8 @@ def constraint_renewable_balance(
         return
     fuels_cfg = _rg_block(snakemake, "rg_domestic_fuels")
     green_fuels = fuels_cfg["fuels"] if fuels_cfg["enable"] else []
-    for start_year, share in active_targets(cfg["targets"], investment_year).items():
+    targets = checked_targets("rg_renewable_balance", cfg)
+    for start_year, share in active_targets(targets, investment_year).items():
         logger.info(
             f"Adding the renewable electricity balance for {LOCATION}, target "
             f"{start_year} (share {share}), in {investment_year}."
@@ -69,7 +86,7 @@ def constraint_renewable_balance(
 
 
 def constraint_domestic_fuels(
-    n: pypsa.Network, snakemake, investment_year: int
+    n: pypsa.Network, snakemake: Snakemake, investment_year: int
 ) -> None:
     """
     Add the domestic renewable fuel constraints for electricity (F-RG-01-REQ-02).
@@ -98,7 +115,8 @@ def constraint_domestic_fuels(
     if not cfg["enable"]:
         logger.info("Regulatory constraint mods.rg_domestic_fuels is disabled.")
         return
-    for start_year, share in active_targets(cfg["targets"], investment_year).items():
+    targets = checked_targets("rg_domestic_fuels", cfg)
+    for start_year, share in active_targets(targets, investment_year).items():
         logger.info(
             f"Adding the domestic fuel constraints for {LOCATION}, target "
             f"{start_year} (share {share}), in {investment_year}."
@@ -119,7 +137,7 @@ def constraint_domestic_fuels(
 
 
 def _add_global_constraint(
-    n: pypsa.Network, cname: str, expression, constant: float
+    n: pypsa.Network, cname: str, expression: Constraint, constant: float
 ) -> None:
     """
     Add a linopy constraint ``GlobalConstraint-<cname>`` and its GlobalConstraint.

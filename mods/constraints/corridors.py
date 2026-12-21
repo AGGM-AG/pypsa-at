@@ -46,6 +46,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 from linopy import LinearExpression
+from snakemake.script import Snakemake
 
 from mods.constraints.corridor_register import (
     BOTH_DIRECTIONS,
@@ -449,8 +450,27 @@ def _sum_present(values, names: pd.Index):
     return values.loc[present].sum()
 
 
-def _weighted_sum(values, weights: pd.Series):
-    """Sum over the weighted names the statistics return; absent names add zero."""
+def _weighted_sum(
+    values: LinearExpression | pd.Series, weights: pd.Series
+) -> LinearExpression | float:
+    """
+    Sum over the weighted names the statistics return; absent names add zero.
+
+    Parameters
+    ----------
+    values
+        Per-component values from ``n.statistics`` (solved) or their linopy
+        expression (``n.optimize.expressions``), indexed or dimensioned by
+        component name.
+    weights
+        Weight per component name, e.g. the turbine weights of
+        :func:`mods.utils.inflow_turbine_weights`.
+
+    Returns
+    -------
+    :
+        The weighted sum: a linear expression for an expression, else a float.
+    """
     if isinstance(values, LinearExpression):
         known = set(values.coords["name"].values)
         present = [name for name in weights.index if name in known]
@@ -1085,7 +1105,9 @@ def check_corridors(
     )
 
 
-def constraint_corridors(n: pypsa.Network, snakemake, investment_year: int) -> None:
+def constraint_corridors(
+    n: pypsa.Network, snakemake: Snakemake, investment_year: int
+) -> None:
     """
     Apply the corridor register to the model (entry of the solve step).
 

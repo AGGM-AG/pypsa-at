@@ -16,6 +16,10 @@ import logging
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
+import pandas as pd
+import pypsa
+from snakemake.script import Snakemake
+
 from mods import (
     constraint_corridors,
     constraint_domestic_fuels,
@@ -36,7 +40,9 @@ _pypsa_de_additional_functionality = module_from_spec(_spec)
 _spec.loader.exec_module(_pypsa_de_additional_functionality)
 
 
-def additional_functionality(n, snapshots, snakemake):
+def additional_functionality(
+    n: pypsa.Network, snapshots: pd.Index, snakemake: Snakemake
+) -> None:
     """Run upstream PyPSA-DE additional functionality, then PyPSA-AT constraints."""
     _pypsa_de_additional_functionality.additional_functionality(n, snapshots, snakemake)
 

@@ -27,6 +27,7 @@ named constraints in :mod:`mods.constraints.eag`; they use
 """
 
 import logging
+import math
 from collections.abc import Iterable
 
 import pandas as pd
@@ -137,6 +138,49 @@ def target_horizons(start_year: int, horizons: Iterable[int]) -> list[int]:
     return sorted(int(h) for h in horizons if int(h) >= int(start_year))
 
 
+def checked_targets(block: str, cfg: dict) -> dict[int, float]:
+    """
+    The targets of an enabled block, checked (F-RG-08-REQ-01 and REQ-03).
+
+    Parameters
+    ----------
+    block
+        Name of the block in ``mods``, for the error message.
+    cfg
+        The configuration ``mods.<block>``.
+
+    Returns
+    -------
+    :
+        Start year -> value.
+
+    Raises
+    ------
+    ValueError
+        If the block has no target, or a target value is not a finite number;
+        either would drop the constraint without a trace.
+    """
+    targets = cfg.get("targets") or {}
+    if not targets:
+        raise ValueError(
+            f"Regulatory constraint mods.{block} is enabled but has no targets. "
+            f"Add mods.{block}.targets or set mods.{block}.enable: false."
+        )
+    checked = {}
+    for year, value in targets.items():
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            number = float("nan")
+        if not math.isfinite(number):
+            raise ValueError(
+                f"mods.{block}.targets.{year} is {value!r}; a target must be a "
+                "finite number."
+            )
+        checked[int(year)] = number
+    return checked
+
+
 def active_targets(targets: dict, horizon: int) -> dict[int, float]:
     """
     The targets of one constraint that apply in a horizon (F-RG-08-REQ-04).
@@ -242,7 +286,7 @@ def regulatory_rows(
     ------
     ValueError
         If an enabled block has no carrier the run models (F-RG-08-REQ-01
-        criterion 3).
+        criterion 3), no target, or a target that is not a finite number.
     """
     horizons = [int(year) for year in horizons]
     domestic_fuels = bool(mods.get("rg_domestic_fuels", {}).get("enable"))
@@ -261,7 +305,7 @@ def regulatory_rows(
                 f"none of its carriers {spec['carriers']}. Set mods.{block}.enable: "
                 "false or model the carriers."
             )
-        for start_year, value in cfg["targets"].items():
+        for start_year, value in checked_targets(block, cfg).items():
             applies = target_horizons(start_year, horizons)
             if not applies:
                 logger.info(
@@ -295,10 +339,34 @@ def regulatory_rows(
 
 
 def is_regulatory(origin: str) -> bool:
-    """Whether a register row belongs to a regulatory constraint (F-RG-08)."""
+    """
+    Whether a register row belongs to a regulatory constraint (F-RG-08).
+
+    Parameters
+    ----------
+    origin
+        The ``origin`` column of the register row.
+
+    Returns
+    -------
+    :
+        True for the rows that :func:`regulatory_rows` writes.
+    """
     return str(origin).startswith(RG_ORIGIN_PREFIX)
 
 
 def may_fall_short(origin: str) -> bool:
-    """Whether a regulatory row may stay below its target and is only reported."""
+    """
+    Whether a regulatory row may stay below its target and is only reported.
+
+    Parameters
+    ----------
+    origin
+        The ``origin`` column of the register row.
+
+    Returns
+    -------
+    :
+        True for the hydro target (F-RG-08-REQ-03, decision D3 on PR #274).
+    """
     return str(origin).startswith(MAY_FALL_SHORT)

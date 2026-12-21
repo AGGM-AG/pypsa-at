@@ -379,6 +379,38 @@ def _hydro_network() -> pypsa.Network:
     return n
 
 
+class TestTargetsAreChecked:
+    """An enabled block never loses its targets silently (F-RG-08-REQ-03 AC2)."""
+
+    @pytest.mark.parametrize("block", ["rg_generation_solar", "rg_electrolysis"])
+    def test_register_block_without_targets_stops_the_run(self, block):
+        with pytest.raises(ValueError, match=f"mods.{block} is enabled but has no"):
+            _rows(_mods(**{block: {"enable": True, "targets": {}}}))
+
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), "nan"])
+    def test_non_finite_target_stops_the_run(self, value):
+        mods = _mods(rg_generation_wind={"enable": True, "targets": {2030: value}})
+        with pytest.raises(ValueError, match="rg_generation_wind.targets.2030"):
+            _rows(mods)
+
+    @pytest.mark.parametrize(
+        ("block", "entry"),
+        [
+            ("rg_renewable_balance", eag.constraint_renewable_balance),
+            ("rg_domestic_fuels", eag.constraint_domestic_fuels),
+        ],
+    )
+    def test_share_block_without_targets_stops_the_run(self, block, entry):
+        mods = _mods(**{block: _mods()[block] | {"targets": {}}})
+        with pytest.raises(ValueError, match=f"mods.{block} is enabled but has no"):
+            entry(_eag_network(), _snakemake(mods), 2030)
+
+    def test_non_finite_share_stops_the_run(self):
+        mods = _mods(rg_renewable_balance={"enable": True, "targets": {2030: None}})
+        with pytest.raises(ValueError, match="rg_renewable_balance.targets.2030"):
+            eag.constraint_renewable_balance(_eag_network(), _snakemake(mods), 2030)
+
+
 class TestNaturalInflow:
     ROW = {
         "location": "AT",
@@ -478,7 +510,14 @@ class TestShares:
         )
         n = _eag_network()
         eag.constraint_renewable_balance(n, _snakemake(mods), 2040)
-        assert len(n.global_constraints) == 2
+        constants = n.global_constraints["constant"]
+        # each target enforces its own share of the demand
+        assert constants.to_dict() == pytest.approx(
+            {
+                "net-zero-electricity-production-AT-2030": 0.8 * 8.0,
+                "net-zero-electricity-production-AT-2035": 1.0 * 8.0,
+            }
+        )
 
     def test_disabled_balance_adds_nothing(self):
         mods = _mods(rg_renewable_balance={"enable": False, "targets": {2030: 1.0}})
@@ -491,10 +530,13 @@ class TestShares:
         eag.constraint_domestic_fuels(n, _snakemake(_mods()), 2030)
         con = n.model.constraints["GlobalConstraint-green-gas-production-AT-2030"]
         # only the gas burnt for electricity, with a negative sign: OCGT p <= 0
-        assert set(con.lhs.vars.values.ravel()) <= set(
-            n.model.variables["Link-p"].labels.values.ravel()
+        terms = pd.Series(
+            con.lhs.coeffs.values.ravel(), index=con.lhs.vars.values.ravel()
         )
-        assert (con.lhs.coeffs.values < 0).all()
+        terms = terms[terms.index >= 0]
+        ocgt = n.model.variables["Link-p"].sel(name="AT1 OCGT").labels.values.ravel()
+        assert set(terms.index) == set(ocgt)
+        assert (terms < 0).all()
 
     def test_domestic_fuels_without_fuel_use_stops_the_run(self):
         n = _eag_network()
