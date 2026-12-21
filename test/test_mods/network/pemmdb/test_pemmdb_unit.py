@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Unit tests for mods/network/trajectories.py — PEMMDB trajectory aggregation and KLIEN regional mapping."""
+"""Unit tests for mods/network/pemmdb.py — PEMMDB band aggregation and KLIEN regional mapping."""
 
 import re
 
@@ -17,25 +17,26 @@ from build_klien_potentials_at import (
 from shapely.geometry import box
 
 from mods.constants import TYNDP_TO_PYPSA_LOCATION
-from mods.network.trajectories import (
+from mods.constraints.corridor_register import validate_register
+from mods.constraints.corridors import prepare_corridors
+from mods.network.pemmdb import (
     aggregate_by_cluster_and_country,
-    apply_trajectories,
     register_extendable_nuclear,
 )
 
 # ---------------------------------------------------------------------------
-# PEMMDB trajectory aggregation
+# PEMMDB band aggregation
 # ---------------------------------------------------------------------------
 
 
-def _make_trajectories(rows: list[dict]) -> pd.DataFrame:
+def _make_bands(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(
         rows, columns=["bus", "pypsa_eur_carrier", "p_nom_min", "p_nom_max"]
     )
 
 
 def test_basic_aggregation():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "BE00",
@@ -53,7 +54,7 @@ def test_basic_aggregation():
 
 def test_multiple_tyndp_buses_sum_to_location():
     # NO has three TYNDP nodes: NOS0, NOM1, NON1 → all map to "NO"
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "NOS0",
@@ -83,7 +84,7 @@ def test_multiple_tyndp_buses_sum_to_location():
 def test_sub_national_locations_kept_separate():
     # DK has DKW1 → DK0 and DKE1 → DK1; the locations stay separate — no
     # country-level ("DK") roll-up is produced.
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "DKW1",
@@ -108,7 +109,7 @@ def test_sub_national_locations_kept_separate():
 
 
 def test_skip_countries_filters_locations():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "BE00",
@@ -132,7 +133,7 @@ def test_skip_countries_filters_locations():
 
 
 def test_unmapped_bus_raises():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "XX99",
@@ -147,7 +148,7 @@ def test_unmapped_bus_raises():
 
 
 def test_multiple_carriers():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "PL00",
@@ -169,7 +170,7 @@ def test_multiple_carriers():
 
 
 def test_result_index_names():
-    df = _make_trajectories(
+    df = _make_bands(
         [
             {
                 "bus": "CH00",
@@ -184,68 +185,7 @@ def test_result_index_names():
 
 
 # ---------------------------------------------------------------------------
-# apply_trajectories — port-consistent brownfield deduction (regression guard)
-# ---------------------------------------------------------------------------
-
-
-def test_apply_trajectories_brownfield_is_port_consistent():
-    """
-    For at_port=1 carriers the brownfield must be deducted in bus1 (output) units.
-
-    Regression guard: the trajectory p_nom_max is in bus1 MW, so the existing
-    brownfield must also be measured in bus1 units (``p_nom * efficiency``) before
-    subtraction. Using bus0 units leaves a ~(1-eff) error per MW of brownfield.
-    """
-    eff = 0.9
-    brownfield_p_nom = 1000.0  # bus0 (input) MW
-    traj_max = 5000.0
-
-    n = pypsa.Network()
-    n.add("Carrier", ["AC", "battery", "battery discharger"])
-    n.add("Bus", "CZ0 0", carrier="AC", location="CZ0")
-    n.add("Bus", "CZ0 battery", carrier="battery", location="CZ0")
-    # existing non-extendable vintage providing the brownfield
-    n.add(
-        "Link",
-        "CZ0 battery discharger-2025",
-        bus0="CZ0 battery",
-        bus1="CZ0 0",
-        carrier="battery discharger",
-        efficiency=eff,
-        p_nom=brownfield_p_nom,
-        p_nom_extendable=False,
-    )
-    # the extendable component the bounds are written onto
-    n.add(
-        "Link",
-        "CZ0 battery discharger-2030",
-        bus0="CZ0 battery",
-        bus1="CZ0 0",
-        carrier="battery discharger",
-        efficiency=eff,
-        p_nom_extendable=True,
-    )
-    traj = pd.DataFrame(
-        {"p_nom_min": [0.0], "p_nom_max": [traj_max]},
-        index=pd.MultiIndex.from_tuples(
-            [("CZ0", "battery discharger")], names=["location", "pypsa_eur_carrier"]
-        ),
-    )
-
-    apply_trajectories(
-        n, "Link", traj, "battery discharger", [], is_myopic_year=True, at_port=1
-    )
-
-    # brownfield in bus1 units = p_nom * efficiency
-    brownfield_el = brownfield_p_nom * eff
-    expected = (traj_max - brownfield_el) / eff
-    assert n.links.at["CZ0 battery discharger-2030", "p_nom_max"] == pytest.approx(
-        expected
-    )
-
-
-# ---------------------------------------------------------------------------
-# register_extendable_nuclear (+ apply_trajectories) — conventional nuclear path
+# register_extendable_nuclear — conventional nuclear path
 # ---------------------------------------------------------------------------
 
 _NUCLEAR_EFF = 0.326
@@ -309,14 +249,6 @@ def _nuclear_traj(p_nom_min: float, p_nom_max: float, loc: str = "CZ") -> pd.Dat
 
 def _extendable_nuclear(n: pypsa.Network) -> pd.DataFrame:
     return n.links.query("carrier == 'nuclear' & p_nom_extendable")
-
-
-def _bound_nuclear(n, traj, skip_countries, is_myopic_year, pyear):
-    """Run the production nuclear path: register the Link, then bound it."""
-    register_extendable_nuclear(n, traj, pyear, _COSTS)
-    apply_trajectories(
-        n, "Link", traj, "nuclear", skip_countries, is_myopic_year, at_port=1
-    )
 
 
 # --- register_extendable_nuclear (component creation) -----------------------
@@ -388,46 +320,46 @@ def test_existing_brownfield_link_on_target_name_is_left_untouched():
     assert (n.links.carrier == "nuclear").sum() == 1
 
 
-# --- end-to-end bounds (register + apply_trajectories) ----------------------
+# --- the corridor register bounds every vintage at the AC port ----------------
 
 
-def test_nuclear_myopic_year_sets_floor_from_trajectory():
-    """Myopic year: p_nom_min = (traj_min - brownfield) / eff."""
-    n = _nuclear_network({"CZ": [1000.0]})
-    traj = _nuclear_traj(3500.0, 9000.0)
+def _nuclear_row(location: str, value: float) -> pd.DataFrame:
+    row = {
+        "location": location,
+        "component": "Link",
+        "carrier": "nuclear",
+        "bus_carrier": "AC",
+        "accessor": "capacity",
+        "basis": "total",
+        "scope": "horizon",
+        "sense": "max",
+        "2025": value,
+        "2040": value,
+    }
+    return validate_register(pd.DataFrame([row]), [2025, 2040])
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
 
-    link = _extendable_nuclear(n).iloc[0]
-    bf_el = 1000.0 * _NUCLEAR_EFF
-    assert link["p_nom_min"] == pytest.approx((3500.0 - bf_el) / _NUCLEAR_EFF)
-    assert link["p_nom_max"] == pytest.approx((9000.0 - bf_el) / _NUCLEAR_EFF)
-
-
-def test_nuclear_multiple_vintages_sum_brownfield_electrically():
-    """Multi-vintage location (the FR/FI case) sums all vintages; no `.item()` crash."""
+def test_nuclear_row_counts_every_vintage_in_electrical_units():
+    """The FR/FI case: all vintages and the registered Link count at the AC port."""
     caps = [9570.55, 9576.69, 5061.35]
     n = _nuclear_network({"FR": caps})
-    traj = _nuclear_traj(0.0, 30000.0, loc="FR")
+    register_extendable_nuclear(n, _nuclear_traj(0.0, 30000.0, loc="FR"), 2040, _COSTS)
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
+    report = prepare_corridors(n, _nuclear_row("FR", 30000.0), 2040, 2025, 0.1)
 
-    added = _extendable_nuclear(n)
-    assert len(added) == 1
-    bf_el = sum(caps) * _NUCLEAR_EFF
-    assert added.iloc[0]["p_nom_max"] == pytest.approx((30000.0 - bf_el) / _NUCLEAR_EFF)
+    assert report.loc[0, "existing"] == pytest.approx(sum(caps) * _NUCLEAR_EFF)
+    assert report.loc[0, "extendable"] == 1
+    assert report.loc[0, "method"] == "constraint"
 
 
-def test_nuclear_brownfield_exceeding_trajectory_clamps_to_zero():
-    """When brownfield exceeds the trajectory, bounds clamp to 0 (never negative)."""
-    n = _nuclear_network({"CZ": [12000.0]})  # bf_el = 3912 > traj_min 3500
-    traj = _nuclear_traj(3500.0, 3000.0)  # also traj_max < bf_el
+def test_nuclear_corridor_below_the_fleet_keeps_the_fleet():
+    n = _nuclear_network({"CZ": [12000.0]})  # 3912 MW_el
+    register_extendable_nuclear(n, _nuclear_traj(0.0, 3000.0), 2040, _COSTS)
 
-    _bound_nuclear(n, traj, [], is_myopic_year=True, pyear=2040)
+    report = prepare_corridors(n, _nuclear_row("CZ", 3000.0), 2040, 2025, 0.1)
 
-    link = _extendable_nuclear(n).iloc[0]
-    assert link["p_nom_min"] == 0.0
-    assert link["p_nom_max"] == 0.0
+    assert report.loc[0, "bound"] == pytest.approx(12000.0 * _NUCLEAR_EFF)
+    assert report.loc[0, "raised_by"] == "fleet_above_corridor"
 
 
 # ---------------------------------------------------------------------------
@@ -732,3 +664,130 @@ def test_map_to_nuts3_weighted_error_names_offending_index():
 
     with pytest.raises(ValueError, match=r"municipality index.*\[0\]"):
         map_to_nuts3_weighted(muni_gdf, nuts3_shapes)
+
+
+# ---------------------------------------------------------------------------
+# technical potentials below the PEMMDB upper corridor are raised to it
+# ---------------------------------------------------------------------------
+
+
+def test_potential_below_the_corridor_is_scaled_up():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    out = raise_potentials_to_corridors(
+        pd.Series([10.0, 30.0], index=["a", "b"]), corridor=100.0, existing=20.0
+    )
+    assert out.sum() == pytest.approx(80.0)
+    assert out["b"] / out["a"] == pytest.approx(3.0)
+
+
+def test_potential_above_the_corridor_is_kept():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    potentials = pd.Series([60.0, 60.0], index=["a", "b"])
+    out = raise_potentials_to_corridors(potentials, corridor=100.0, existing=0.0)
+    pd.testing.assert_series_equal(out, potentials)
+
+
+def test_zero_potentials_get_equal_shares():
+    from mods.network.pemmdb import raise_potentials_to_corridors
+
+    out = raise_potentials_to_corridors(
+        pd.Series([0.0, 0.0], index=["a", "b"]), corridor=50.0
+    )
+    assert list(out) == [25.0, 25.0]
+
+
+def _potential_network() -> pypsa.Network:
+    n = pypsa.Network()
+    n.add("Carrier", ["AC", "solar rooftop", "onwind"])
+    for bus in ["NL0 0", "DE1 0"]:
+        n.add("Bus", bus, carrier="AC", location=bus.split(" ")[0])
+    n.add(
+        "Generator",
+        "NL0 0 solar rooftop-2025",
+        bus="NL0 0",
+        carrier="solar rooftop",
+        p_nom=34000.0,
+    )
+    n.add(
+        "Generator",
+        "NL0 0 solar rooftop-2040",
+        bus="NL0 0",
+        carrier="solar rooftop",
+        p_nom_extendable=True,
+        p_nom_max=8.0,
+    )
+    n.add(
+        "Generator",
+        "DE1 0 onwind-2040",
+        bus="DE1 0",
+        carrier="onwind",
+        p_nom_extendable=True,
+        p_nom_max=5.0,
+    )
+    return n
+
+
+def _potential_snakemake(tmp_path, enable=True):
+    from types import SimpleNamespace
+
+    rows = [
+        {
+            "location": loc,
+            "component": "Generator",
+            "carrier": carrier,
+            "bus_carrier": "",
+            "accessor": "capacity",
+            "basis": "total",
+            "scope": "horizon",
+            "sense": "max",
+            "2025": value,
+            "2040": value,
+        }
+        for loc, carrier, value in [
+            ("NL", "solar rooftop", 50000.0),
+            ("DE", "onwind", 9000.0),
+        ]
+    ]
+    path = tmp_path / "corridors.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return SimpleNamespace(
+        input=SimpleNamespace(corridors=str(path)),
+        params=SimpleNamespace(
+            mods={
+                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]}
+            }
+        ),
+        wildcards=SimpleNamespace(horizon="2040"),
+    )
+
+
+def test_apply_pemmdb_potentials_lifts_the_potential_to_the_corridor(tmp_path):
+    from mods.network.pemmdb import apply_pemmdb_potentials
+    from mods.network.potentials import deduct_existing_capacities
+
+    n = _potential_network()
+    apply_pemmdb_potentials(n, _potential_snakemake(tmp_path))
+
+    # 50 GW corridor minus 34 GW existing leaves 16 GW to add; the value is
+    # written as total potential, from which the existing capacity is deducted
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == pytest.approx(
+        50000.0
+    )
+    before = n.generators.p_nom_max.copy()
+    before["NL0 0 solar rooftop-2040"] = 8.0
+    deduct_existing_capacities(n, before, 2040)
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == pytest.approx(
+        16000.0
+    )
+    # Germany keeps its own potential
+    assert n.generators.at["DE1 0 onwind-2040", "p_nom_max"] == 5.0
+
+
+def test_apply_pemmdb_potentials_disabled_is_a_no_op(tmp_path):
+    from mods.network.pemmdb import apply_pemmdb_potentials
+
+    n = _potential_network()
+    apply_pemmdb_potentials(n, _potential_snakemake(tmp_path, enable=False))
+    assert n.generators.at["NL0 0 solar rooftop-2040", "p_nom_max"] == 8.0
