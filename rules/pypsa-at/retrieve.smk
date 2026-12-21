@@ -201,11 +201,23 @@ elif ANLAGENREGISTER["source"] == "archive":
             copy2(input.plants, output.plants)
 
 
-if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
+# Unmodified mirrors (F-DA-02, F-DA-07): the `primary` and `build` rows give the
+# URL of the raw file, the `archive` row the base URL of the Zenodo record.
+def mirror_url(dataset, filename):
+    if dataset["source"] == "archive":
+        return f"{dataset['url']}/{filename}"
+    return dataset["url"]
+
+
+if KFZ_BESTAND_AT["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_kfz_bestand_at:
         input:
-            ods=storage(KFZ_BESTAND_AT["url"]),
+            ods=storage(
+                mirror_url(
+                    KFZ_BESTAND_AT, f"kfz-bestand_{KFZ_BESTAND_AT['version']}.ods"
+                )
+            ),
         output:
             ods=f"{KFZ_BESTAND_AT['folder']}/kfz-bestand_{KFZ_BESTAND_AT['version']}.ods",
         message:
@@ -214,11 +226,16 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
             copy2(input["ods"], output["ods"])
 
 
-if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
+if STATISTIK_AT_REGIONS["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_statistik_at_regions_at:
         input:
-            ods=storage(STATISTIK_AT_REGIONS["url"]),
+            ods=storage(
+                mirror_url(
+                    STATISTIK_AT_REGIONS,
+                    f"RegGemVz{STATISTIK_AT_REGIONS['version']}.ods",
+                )
+            ),
         output:
             ods=f"{STATISTIK_AT_REGIONS['folder']}/RegGemVz{STATISTIK_AT_REGIONS['version']}.ods",
         message:
@@ -227,7 +244,7 @@ if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
             copy2(input["ods"], output["ods"])
 
 
-if ECONTROL["source"] in ["primary", "archive"]:
+if ECONTROL["source"] in ["primary", "build", "archive"]:
     # e-control.at spreads the files over two document folders, the Zenodo mirror is flat
     ECONTROL_FILES = {
         "typ": f"1811756/BeStGes-{ECONTROL['version']}_KW2EPLTyp.xlsx",
@@ -240,7 +257,7 @@ if ECONTROL["source"] in ["primary", "archive"]:
             **{
                 key: storage(
                     f"{ECONTROL['url']}/"
-                    + (path if ECONTROL["source"] == "primary" else Path(path).name)
+                    + (path if ECONTROL["source"] != "archive" else Path(path).name)
                 )
                 for key, path in ECONTROL_FILES.items()
             },
@@ -256,11 +273,11 @@ if ECONTROL["source"] in ["primary", "archive"]:
                 copy2(input[key], output[key])
 
 
-if GEONAMES_POSTAL_CODES_AT["source"] == "primary":
+if GEONAMES_POSTAL_CODES_AT["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_geonames_postal_codes_at:
         input:
-            zip_file=storage(GEONAMES_POSTAL_CODES_AT["url"]),
+            zip_file=storage(mirror_url(GEONAMES_POSTAL_CODES_AT, "AT.zip")),
         output:
             postal_codes=f"{GEONAMES_POSTAL_CODES_AT['folder']}/AT.txt",
         message:
@@ -303,13 +320,15 @@ if WIND_POWER_AT["source"] == "primary":
 
 
 # Energiemosaik Austria (BOKU) municipality data package. Licence CC BY-NC-SA
-# 3.0 AT (non-commercial, share-alike): the archive is downloaded at build
-# time only and is never committed to the repository or mirrored elsewhere.
-if ENERGIEMOSAIK_AT["source"] == "primary":
+# 3.0 AT (non-commercial, share-alike): the Zenodo mirror keeps that licence,
+# and results that read it carry it (F-DA-09-REQ-03).
+if ENERGIEMOSAIK_AT["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_energiemosaik_at:
         input:
-            archive=storage(ENERGIEMOSAIK_AT["url"]),
+            archive=storage(
+                mirror_url(ENERGIEMOSAIK_AT, "Energiemosaik_Datenpaket_AT.zip")
+            ),
         output:
             archive=f"{ENERGIEMOSAIK_AT['folder']}/Energiemosaik_Datenpaket_AT.zip",
         log:

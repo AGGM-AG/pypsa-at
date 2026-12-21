@@ -202,6 +202,11 @@ demand:
     apply_at_demand: true
 
 data:
+  # The AT registry (F-DA-01) follows the upstream file, so its rows win.
+  # YAML lists replace the upstream list, so the upstream file is repeated here.
+  version_files:
+  - data/versions.csv
+  - data/pypsa-at/versions.csv
   powerplants:
     source: primary
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
