@@ -124,9 +124,19 @@ def test_annual_energy_independent_of_resolution(tmp_path, weightings, dynamic):
     assert energy["AT111 gas"] == pytest.approx(1.5)
 
 
+@pytest.mark.parametrize("dynamic", [True, False], ids=["profile", "flat"])
+def test_part_of_a_year_gets_its_share_of_the_annual_target(tmp_path, dynamic):
+    """One week of daily snapshots, as in the CI configuration."""
+    n = network([24.0] * 7, dynamic)
+    apply(n, tmp_path, [row("electricity", 8.76), row("methane", 4.38)])
+    energy = annual_energy(n)
+    assert energy["AT111 industry electricity"] == pytest.approx(8.76 * 168 / 8760)
+    assert energy["AT111 gas"] == pytest.approx(4.38 * 168 / 8760)
+
+
 def test_profile_is_rescaled_with_its_shape(tmp_path):
-    n = network([1.0, 1.0, 1.0], dynamic=True)
-    apply(n, tmp_path, [row("electricity", 12e-6)])  # twice the profile energy
+    n = network([2920.0] * 3, dynamic=True)  # one full year
+    apply(n, tmp_path, [row("electricity", 0.03504)])  # twice the profile energy
     assert n.loads_t.p_set["AT111 industry electricity"].tolist() == pytest.approx(
         [2.0, 4.0, 6.0]
     )
@@ -195,7 +205,9 @@ def model_loads(n: pypsa.Network) -> pd.Series:
     austria = regions.str.startswith("AT") & n.loads.carrier.isin(
         set(REFERENCE_CARRIERS.values())
     )
-    energy = annual_energy(n)[austria]
+    # energy of the modelled period, extrapolated to a year (the targets are annual)
+    nyears = n.snapshot_weightings.generators.sum() / 8760
+    energy = annual_energy(n)[austria] / nyears
     parent = regions[austria].map(lambda r: "AT33" if r == "AT333" else r[:4])
     return energy.groupby([parent, n.loads.carrier[austria]]).sum()
 

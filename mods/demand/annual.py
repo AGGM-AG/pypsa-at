@@ -83,12 +83,15 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
 
     load_regions = region_by_load(n)
     total_weight = n.snapshot_weightings["generators"].sum()
+    # Targets are annual; a run over part of a year gets its share, as in
+    # upstream add_industry (nyears = nhours / 8760).
+    nyears = total_weight / 8760
     for row in targets.itertuples(index=False):
         names = n.loads.index[
             load_regions.eq(row.region) & n.loads.carrier.eq(row.load_carrier)
         ]
         check_target_loads(names, row.region, row.load_carrier, row.value_TWh)
-        value = row.value_TWh * 1e6
+        value = row.value_TWh * 1e6 * nyears
         dynamic_names = names.intersection(n.loads_t.p_set.columns)
         annual_dynamic_energy = (
             n.loads_t.p_set.loc[:, dynamic_names]
