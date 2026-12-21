@@ -32,6 +32,7 @@ from mods.constraints.corridors import (
 from mods.constraints.regulatory import (
     REGISTER_FLOORS,
     active_targets,
+    fuels_count_as_renewable,
     modelled_carriers,
     regulatory_rows,
     target_horizons,
@@ -377,6 +378,79 @@ def _hydro_network() -> pypsa.Network:
     )
     n.add("Load", "AT1 load", bus="AT1", carrier="AC", p_set=[1, 1, 12, 12])
     return n
+
+
+class TestFuelsCountOnlyWhenCovered:
+    """Fuel-fired electricity counts as renewable only under full cover (D7)."""
+
+    @staticmethod
+    def _fuels(targets: dict, enable: bool = True) -> dict:
+        return _mods()["rg_domestic_fuels"] | {"enable": enable, "targets": targets}
+
+    @pytest.mark.parametrize(
+        ("targets", "enable", "horizon", "expected"),
+        [
+            ({2030: 1.0}, True, 2030, True),
+            ({2030: 1.0}, True, 2025, False),
+            ({2030: 0.5}, True, 2030, False),
+            ({2030: 0.5, 2040: 1.0}, True, 2040, True),
+            ({2030: 1.0}, False, 2030, False),
+        ],
+    )
+    def test_fuels_count_only_with_full_active_cover(
+        self, targets, enable, horizon, expected
+    ):
+        cfg = self._fuels(targets, enable)
+        assert fuels_count_as_renewable(cfg, horizon) is expected
+
+    def test_biomass_target_splits_where_the_cover_starts(self):
+        rows = _rows(_mods(rg_domestic_fuels=self._fuels({2040: 1.0})))
+        biomass = rows[rows["origin"] == "mods.rg_generation_biomass.targets.2030"]
+        assert len(biomass) == 2
+        without, with_gas = (
+            biomass[~biomass["carrier"].str.contains("OCGT")].iloc[0],
+            biomass[biomass["carrier"].str.contains("OCGT")].iloc[0],
+        )
+        assert without[["2030", "2035"]].notna().all()
+        assert without[["2040", "2050"]].isna().all()
+        assert with_gas[["2030", "2035"]].isna().all()
+        assert with_gas[["2040", "2050"]].notna().all()
+        assert pd.isna(without["2025"]) and pd.isna(with_gas["2025"])
+
+    def test_partial_cover_keeps_gas_plants_out_of_the_biomass_floor(self):
+        rows = _rows(_mods(rg_domestic_fuels=self._fuels({2030: 0.5})))
+        biomass = rows[rows["origin"].str.startswith("mods.rg_generation_biomass")]
+        assert len(biomass) == 1
+        assert "OCGT" not in biomass.iloc[0]["carrier"]
+
+    def test_full_cover_from_the_start_is_one_row(self):
+        rows = _rows()
+        biomass = rows[rows["origin"].str.startswith("mods.rg_generation_biomass")]
+        assert len(biomass) == 1
+        assert "OCGT" in biomass.iloc[0]["carrier"]
+
+    @staticmethod
+    def _ocgt_in_balance(fuels: dict, horizon: int) -> bool:
+        n = _eag_network()
+        mods = _mods(
+            rg_renewable_balance={"enable": True, "targets": {2025: 1.0}},
+            rg_domestic_fuels=fuels,
+        )
+        eag.constraint_renewable_balance(n, _snakemake(mods), horizon)
+        con = n.model.constraints[
+            "GlobalConstraint-net-zero-electricity-production-AT-2025"
+        ]
+        ocgt = n.model.variables["Link-p"].sel(name="AT1 OCGT").labels.values
+        return bool(np.isin(ocgt, con.lhs.vars.values).any())
+
+    def test_balance_counts_gas_power_under_full_cover(self):
+        assert self._ocgt_in_balance(self._fuels({2030: 1.0}), 2030)
+
+    def test_balance_ignores_gas_power_before_the_cover_starts(self):
+        assert not self._ocgt_in_balance(self._fuels({2030: 1.0}), 2025)
+
+    def test_balance_ignores_gas_power_under_partial_cover(self):
+        assert not self._ocgt_in_balance(self._fuels({2025: 0.5}), 2030)
 
 
 class TestTargetsAreChecked:

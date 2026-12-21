@@ -73,8 +73,9 @@ REGISTER_FLOORS = {
         "accessor": "natural_inflow",
         "unit": "TWh",
     },
-    # electricity from solid biomass CHPs; with rg_domestic_fuels on, the gas
-    # for electricity is domestic renewable gas and its plants count as well
+    # electricity from solid biomass CHPs; in horizons where rg_domestic_fuels
+    # covers the whole gas for electricity with domestic renewable gas, the gas
+    # plants count as well (F-RG-01-REQ-02 criterion 5)
     "rg_generation_biomass": {
         "component": "Link",
         "carriers": [
@@ -205,6 +206,32 @@ def active_targets(targets: dict, horizon: int) -> dict[int, float]:
     }
 
 
+def fuels_count_as_renewable(cfg: dict, horizon: int) -> bool:
+    """
+    Whether electricity from the domestic fuels counts as renewable in a horizon.
+
+    It counts only where ``mods.rg_domestic_fuels`` covers the whole use of the
+    fuels for electricity, i.e. a target with share 1 applies (F-RG-01-REQ-02
+    criterion 5, decision D7 on PR #274).
+
+    Parameters
+    ----------
+    cfg
+        The configuration ``mods.rg_domestic_fuels``.
+    horizon
+        The planning horizon.
+
+    Returns
+    -------
+    :
+        True if the block is enabled and an active target has share 1 or more.
+    """
+    if not cfg.get("enable"):
+        return False
+    targets = checked_targets("rg_domestic_fuels", cfg)
+    return any(share >= 1.0 for share in active_targets(targets, horizon).values())
+
+
 def modelled_carriers(
     block: str,
     renewable_carriers: Iterable[str],
@@ -228,7 +255,8 @@ def modelled_carriers(
     distribution_grid
         ``sector.electricity_distribution_grid``.
     domestic_fuels
-        Whether ``rg_domestic_fuels`` is enabled.
+        Whether electricity from the domestic fuels counts as renewable in the
+        horizon, see :func:`fuels_count_as_renewable`.
 
     Returns
     -------
@@ -289,17 +317,23 @@ def regulatory_rows(
         criterion 3), no target, or a target that is not a finite number.
     """
     horizons = [int(year) for year in horizons]
-    domestic_fuels = bool(mods.get("rg_domestic_fuels", {}).get("enable"))
+    fuels_cfg = mods.get("rg_domestic_fuels", {})
+    fuels_count = {h: fuels_count_as_renewable(fuels_cfg, h) for h in horizons}
     rows = []
     for block, spec in REGISTER_FLOORS.items():
         cfg = mods[block]
         if not cfg["enable"]:
             logger.info(f"Regulatory constraint mods.{block} is disabled.")
             continue
-        carriers = modelled_carriers(
-            block, renewable_carriers, distribution_grid, domestic_fuels
-        )
-        if not carriers:
+        # the carriers can differ per horizon: the plants of the domestic fuels
+        # count only where those fuels count as renewable (F-RG-01-REQ-02 crit. 5)
+        carriers_in = {
+            h: modelled_carriers(
+                block, renewable_carriers, distribution_grid, fuels_count[h]
+            )
+            for h in horizons
+        }
+        if not any(carriers_in.values()):
             raise ValueError(
                 f"Regulatory constraint mods.{block} is enabled, but the run models "
                 f"none of its carriers {spec['carriers']}. Set mods.{block}.enable: "
@@ -313,27 +347,36 @@ def regulatory_rows(
                     f"after {start_year} in {horizons}."
                 )
                 continue
-            key = {
-                "location": LOCATION,
-                "component": spec["component"],
-                "carrier": "+".join(carriers),
-                "bus_carrier": spec["bus_carrier"],
-                "accessor": spec["accessor"],
-                "basis": "total",
-                "scope": "horizon",
-                "sense": "min",
-                "origin": f"mods.{block}.targets.{start_year}",
-            }
             magnitude = float(value) * UNITS[spec["unit"]]
-            # step function, not interpolated: the value from the first
-            # horizon of the target on, no bound before
-            rows.append(
-                key
-                | {
-                    str(h): magnitude if h in applies else float("nan")
-                    for h in horizons
+            # one row per carrier list; together they form a step function from
+            # the first horizon of the target on, not interpolated, no bound before
+            groups: dict[tuple[str, ...], list[int]] = {}
+            for h in applies:
+                groups.setdefault(tuple(carriers_in[h]), []).append(h)
+            for carriers, years in groups.items():
+                if not carriers:
+                    raise ValueError(
+                        f"mods.{block}.targets.{start_year}: the run models none of "
+                        f"the carriers {spec['carriers']} in {years}."
+                    )
+                key = {
+                    "location": LOCATION,
+                    "component": spec["component"],
+                    "carrier": "+".join(carriers),
+                    "bus_carrier": spec["bus_carrier"],
+                    "accessor": spec["accessor"],
+                    "basis": "total",
+                    "scope": "horizon",
+                    "sense": "min",
+                    "origin": f"mods.{block}.targets.{start_year}",
                 }
-            )
+                rows.append(
+                    key
+                    | {
+                        str(h): magnitude if h in years else float("nan")
+                        for h in horizons
+                    }
+                )
     columns = KEY_COLUMNS + [str(h) for h in horizons]
     return validate_register(pd.DataFrame(rows, columns=columns), horizons)
 

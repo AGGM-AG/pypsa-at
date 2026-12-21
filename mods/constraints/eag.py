@@ -17,7 +17,12 @@ import pypsa
 from linopy import Constraint
 from snakemake.script import Snakemake
 
-from mods.constraints.regulatory import LOCATION, active_targets, checked_targets
+from mods.constraints.regulatory import (
+    LOCATION,
+    active_targets,
+    checked_targets,
+    fuels_count_as_renewable,
+)
 from mods.utils import network_config
 
 logger = logging.getLogger(__name__)
@@ -51,9 +56,9 @@ def constraint_renewable_balance(
     Renewable generation covers at least ``share`` of the Austrian electricity
     consumption over the year. Each target of ``mods.rg_renewable_balance`` whose
     start year is at or before the horizon is one constraint (F-RG-08-REQ-04).
-    Electricity from fuels counts as renewable only while
-    ``mods.rg_domestic_fuels`` is enabled, because only then is the fuel
-    renewable (F-RG-01-REQ-02).
+    Electricity from fuels counts as renewable only in horizons in which
+    ``mods.rg_domestic_fuels`` covers their whole use, i.e. a target with share
+    1 applies (F-RG-01-REQ-02 criterion 5).
 
     Parameters
     ----------
@@ -73,7 +78,13 @@ def constraint_renewable_balance(
         logger.info("Regulatory constraint mods.rg_renewable_balance is disabled.")
         return
     fuels_cfg = _rg_block(snakemake, "rg_domestic_fuels")
-    green_fuels = fuels_cfg["fuels"] if fuels_cfg["enable"] else []
+    # electricity from fuels counts only where their cover is complete
+    # (F-RG-01-REQ-02 criterion 5)
+    green_fuels = (
+        fuels_cfg["fuels"]
+        if fuels_count_as_renewable(fuels_cfg, investment_year)
+        else []
+    )
     targets = checked_targets("rg_renewable_balance", cfg)
     for start_year, share in active_targets(targets, investment_year).items():
         logger.info(
