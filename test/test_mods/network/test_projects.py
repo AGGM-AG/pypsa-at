@@ -181,11 +181,13 @@ def test_disabled_register_adds_no_vintage(tmp_path):
     assert "AT11 ror-2030 P1" not in n.generators.index
 
 
-def _solve(n: pypsa.Network, reg: pd.DataFrame) -> None:
+def _solve(n: pypsa.Network, reg: pd.DataFrame) -> pd.DataFrame:
+    """Solve with the project rows; return the pre-solve report."""
     rows = project_corridor_rows(reg, HORIZONS, CONFIG)
+    reports = []
 
     def extra(n, snapshots):
-        apply_corridors(n, rows, 2030, BASE_YEAR, 1e-3)
+        reports.append(apply_corridors(n, rows, 2030, BASE_YEAR, 1e-3))
 
     status, _ = n.optimize(
         solver_name="highs",
@@ -193,6 +195,7 @@ def _solve(n: pypsa.Network, reg: pd.DataFrame) -> None:
         solver_options={"output_flag": False},
     )
     assert status == "ok"
+    return reports[0]
 
 
 def test_fid_vintage_counts_toward_the_project_bound():
@@ -203,7 +206,8 @@ def test_fid_vintage_counts_toward_the_project_bound():
     )
     n = network()
     add_project_vintages(n, reg, 2030, 2025)
-    _solve(n, reg)
+    report = _solve(n, reg)
+    assert report["fid_vintages"].tolist() == [10.0]  # F-SC-02-REQ-02 c6
     assert n.generators.at["AT11 ror-2030 F", "p_nom_opt"] == 10.0
     assert n.generators.at["AT11 ror-2030", "p_nom_opt"] == pytest.approx(5.0)
 
