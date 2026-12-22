@@ -28,7 +28,7 @@
 | [F-WF-10-REQ-01](#f-wf-10-req-01--regular-runs-on-main) | The baseline on `main` runs at `1460seg` and 3H, the other MVP scenarios at `1460seg`; AGGM decides when. |
 | [F-WF-10-REQ-02](#f-wf-10-req-02--resources-sized-for-supported-machines) | AT rules fit existing workstation and production resources; profiles describe those environments. |
 | [F-WF-12-REQ-01](#f-wf-12-req-01--run-prefix-follows-the-branch) | By team convention the run prefix is `<type>-<topic>-<resolution>` from the branch, changed on behaviour change, kept on merge; releases use `<version>-<resolution>`. |
-| [F-WF-12-REQ-02](#f-wf-12-req-02--the-prefix-never-changes-behaviour) | Neither the workflow graph nor model code depends on the prefix; CI behaviour is selected by the explicit switch `mods.ci`. |
+| [F-WF-12-REQ-02](#f-wf-12-req-02--the-prefix-never-changes-behaviour) | Neither the workflow graph nor model code depends on the prefix; the behaviour of the reduced CI test network is selected by the explicit switch `mods.full_network.enable`. |
 | [F-WF-12-REQ-03](#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration) | Results and network metadata keep the effective configuration and resolution. |
 | [F-WF-13-REQ-01](#f-wf-13-req-01--solver-licences-limit-concurrent-solves) | Solves with a licensed solver claim a licence resource whose limit is set in config and on the CLI. |
 | [F-WF-14-REQ-01](#f-wf-14-req-01--ownership-ledger-of-workflow-and-tooling-files) | A ledger classifies every workflow and tooling file and names its merge rule; upstream-only files never enter `main` silently. |
@@ -919,17 +919,18 @@ failure reporting and result storage.
 called, so that renaming a folder never changes what runs.
 
 **Description.** Neither the workflow graph nor model or test code depends on the value of
-`run.prefix`. Special behaviour of CI runs (network modifications adapted to the reduced test
-configuration, relaxed checks) is selected by the explicit switch `mods.ci`, which the CI test
-configuration sets. The special cases that exist today are kept; only their trigger changes. WF owns the CI
+`run.prefix`. Special behaviour of the reduced CI test network (network modifications adapted
+to fewer countries or regions, relaxed checks) is selected by the explicit switch
+`mods.full_network.enable`: `true` by default, `false` in the CI test configuration. The
+special cases that exist today are kept; only their trigger changes. WF owns the CI
 configuration and its relaxations; VC lists which checks may be relaxed in CI
 ([F-VC-03-REQ-02](validation-calibration.md#f-vc-03-req-02--a-check-skips-itself-when-the-run-cannot-carry-it-and-says-why) criterion 4).
 
 **Acceptance criteria.**
 1. No rule, `mods` module, AT script or test reads `run.prefix` to decide behaviour. [T]
-2. The CI special behaviour is switched on by `mods.ci`; it is off by default and on only in
-   the CI test configuration. [T]
-3. With the switch on, the CI run adapts its special cases to the reduced network. The checks
+2. The special behaviour is selected by `mods.full_network.enable`; it is `true` by default and
+   `false` only in the CI test configuration. [T]
+3. With `false`, the CI run adapts its special cases to the reduced network. The checks
    that relax in CI are listed ([F-VC-03-REQ-02](validation-calibration.md#f-vc-03-req-02--a-check-skips-itself-when-the-run-cannot-carry-it-and-says-why) criterion 4); a check that relaxes without being listed warns. [T]
 4. AT integration tests use the result path they are given. Without one, they fall back to
    the newest result folder and warn which folder they use. [T]

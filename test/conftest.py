@@ -21,7 +21,7 @@ from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
 from mods.utils import network_config
 from scripts._helpers import get_rdir, get_run_path
-from test.reference_values import CI_RELAXED_CHECKS
+from test.reference_values import REDUCED_NETWORK_RELAXATIONS
 from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
@@ -400,30 +400,37 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(scope="session")
-def ci_run(nc) -> bool:
-    """Whether the networks come from a run with the CI switch ``mods.ci`` on."""
-    return any(network_config(n).get("mods", {}).get("ci", False) for n in nc)
+def reduced_network(nc) -> bool:
+    """Whether the networks come from a run with ``mods.full_network.enable: false``."""
+    return any(
+        not network_config(n)
+        .get("mods", {})
+        .get("full_network", {})
+        .get("enable", True)
+        for n in nc
+    )
 
 
 @pytest.fixture
-def ci_relaxed(request, ci_run) -> bool:
+def reduced_network_relaxed(request, reduced_network) -> bool:
     """
-    Whether the requesting test runs relaxed for the reduced CI network.
+    Whether the requesting test runs relaxed for a reduced test network.
 
-    Tests that relax in CI are listed in ``CI_RELAXED_CHECKS`` of
+    Tests that relax are listed in ``REDUCED_NETWORK_RELAXATIONS`` of
     ``test/reference_values.py`` (F-WF-12-REQ-02, F-VC-03-REQ-02 criterion 4).
     An unlisted test still relaxes, with a warning to add it to the list.
     """
     import warnings
 
     name = request.node.originalname
-    if ci_run and name not in CI_RELAXED_CHECKS:
+    if reduced_network and name not in REDUCED_NETWORK_RELAXATIONS:
         warnings.warn(
-            f"{name} relaxes in CI but is not listed in CI_RELAXED_CHECKS of "
+            f"{name} relaxes for the reduced network but is not listed in "
+            "REDUCED_NETWORK_RELAXATIONS of "
             "test/reference_values.py; add it with the reason.",
             stacklevel=1,
         )
-    return ci_run
+    return reduced_network
 
 
 @pytest.fixture(scope="session", params=list(CONFIGS))

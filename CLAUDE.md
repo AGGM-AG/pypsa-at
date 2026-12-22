@@ -325,9 +325,10 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
     `<type>-<topic>-<resolution>` by hand; the prefix stays when the branch is merged
   - a release run uses `<version>-<resolution>`
   - `<resolution>` is the token of `clustering.temporal`: `365H`, `3H`, `1H`, `1460seg`
-- Nothing reads the prefix to decide behaviour. CI special behaviour follows the switch
-  `mods.ci` (off by default, `true` in `config/test/config.at10.yaml`); tests relaxed in
-  CI request the `ci_relaxed` fixture and are listed in `test/reference_values.py`
+- Nothing reads the prefix to decide behaviour. Special behaviour of the reduced CI test
+  network follows `mods.full_network.enable` (`true` by default, `false` in
+  `config/test/config.at10.yaml`); tests that relax for it request the
+  `reduced_network_relaxed` fixture and are listed in `test/reference_values.py`
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments
 - Keep `CHANGELOG.AT.md` (Keep a Changelog format) slim until the stable 1.0 release (MVP).

@@ -171,14 +171,14 @@ def assert_expected_region_count(
     nuts_code: str,
     expected: int,
     lvl: int = 1,
-    ci: bool = False,
+    full_network: bool = True,
 ) -> None:
     """
     Assert that a NUTS code maps to exactly the expected number of regions.
 
     Queries the GeoDataFrame for all rows where the ``level{lvl}`` column
-    starts with ``nuts_code`` and checks the number of unique values. CI test
-    runs are exempt from this check.
+    starts with ``nuts_code`` and checks the number of unique values. Reduced
+    test networks are exempt from this check.
 
     Parameters
     ----------
@@ -190,9 +190,9 @@ def assert_expected_region_count(
         Expected number of distinct regions at the given level.
     lvl
         The clustering level to inspect (default ``1``).
-    ci
-        CI special behaviour from ``config["mods"]["ci"]``. When ``True`` the
-        assertion is skipped for the reduced CI test network.
+    full_network
+        ``config["mods"]["full_network"]["enable"]``. When ``False`` the
+        assertion is skipped for the reduced test network.
 
     Raises
     ------
@@ -205,8 +205,8 @@ def assert_expected_region_count(
 
     >>> assert_expected_region_count(nuts3, "AT", expected=10, lvl=2)
     """
-    if ci:
-        return  # skip for the reduced CI test network
+    if not full_network:
+        return  # skip for the reduced test network
 
     col = f"level{lvl}"
     mask = nuts3_regions[col].astype(str).str.startswith(nuts_code)

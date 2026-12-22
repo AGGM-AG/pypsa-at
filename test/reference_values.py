@@ -6,15 +6,16 @@
 Shared module of the reference values and check rules of the AT tests.
 
 F-VC-05-REQ-01 places the reference values of the validation checks here.
-For now it holds the one list of checks that the CI run may relax
+For now it holds the one list of checks that a reduced test network may relax
 (F-VC-03-REQ-02 criterion 4). A test receives the relaxation through the
-``ci_relaxed`` fixture of ``test/conftest.py``, which is true only on a run
-with ``mods.ci`` switched on and only for a test listed here
+``reduced_network_relaxed`` fixture of ``test/conftest.py``, which is true
+only on a run with ``mods.full_network.enable: false``; an unlisted test
+still relaxes and warns
 (F-WF-12-REQ-02).
 """
 
-# test function name -> how the CI run relaxes it
-CI_RELAXED_CHECKS: dict[str, str] = {
+# test function name -> how the reduced test network relaxes it
+REDUCED_NETWORK_RELAXATIONS: dict[str, str] = {
     "test_custom_clustering": (
         "Expected to fail: the CI configuration models fewer countries, so the "
         "region counts of the custom clustering do not apply."

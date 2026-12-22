@@ -88,8 +88,10 @@ solving:
 mods:
   modify_nuts3_shapes:
     clustering: AT10DE5
-  # CI run: adapt network modifications and relax the checks listed in test/reference_values.py
-  ci: true
+  # reduced test network: adapt network modifications and relax the checks
+  # listed in test/reference_values.py
+  full_network:
+    enable: false
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows

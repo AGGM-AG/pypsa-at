@@ -103,11 +103,11 @@ class TestMapDeNuts1ToDe5:
         assert _map_de_nuts1_to_de5(code) == expected
 
 
-def test_custom_clustering(nc, ci_relaxed):
+def test_custom_clustering(nc, reduced_network_relaxed):
     """
     Make sure the custom clustering yields the expected regions.
     """
-    if ci_relaxed:
+    if reduced_network_relaxed:
         pytest.xfail(
             "Testrun has different countries and is expected to fail this test."
         )

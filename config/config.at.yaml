@@ -350,12 +350,12 @@ mods:
     enable: true
     year: 2030
 
-  # CI special behaviour for the reduced test configuration
-  # (config/test/config.at10.yaml): adapts a few network modifications to the
-  # small network and relaxes the tests listed in
-  # test/reference_values.py. On only in config/test/config.at10.yaml
-  # (F-WF-12-REQ-02).
-  ci: false
+  # false only for reduced test networks with fewer countries or regions
+  # (config/test/config.at10.yaml): skips the region-count checks of the custom
+  # clustering, adapts load clipping and gas storage to the small network and
+  # relaxes the tests listed in test/reference_values.py (F-WF-12-REQ-02).
+  full_network:
+    enable: true
 
   # AT10 or NUTS3 administrative clustering
   modify_nuts3_shapes:

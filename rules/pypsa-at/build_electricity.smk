@@ -391,7 +391,7 @@ rule modify_nuts3_shapes_at:
         clustering=config_provider("clustering", "mode"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
-        ci=config_provider("mods", "ci"),
+        full_network=config_provider("mods", "full_network", "enable"),
     script:
         scripts("pypsa-at/modify_nuts3_shapes_at.py")
 

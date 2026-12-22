@@ -623,8 +623,8 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
     n.remove("Store", to_drop)
     logger.info(f"Dropped {len(to_drop)} gas Stores with no capacity data.")
 
-    # needed to align with CI integration test regions
-    if snakemake.params.ci:
+    # needed to align with the regions of the reduced test network
+    if not snakemake.params.full_network:
         stores_to_update = stores_to_update.intersection(n.stores.index)
 
     # gas storage sites are geologically constrained assets with decade-long lead times.

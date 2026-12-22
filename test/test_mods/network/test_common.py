@@ -150,7 +150,7 @@ def _clipping_snakemake(
         averaging = False
     return SimpleNamespace(
         params=SimpleNamespace(
-            ci=False,
+            full_network=True,
             clustering={
                 "temporal": {"averaging": averaging, "segmentation": segmentation}
             },

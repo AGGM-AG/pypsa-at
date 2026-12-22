@@ -54,7 +54,7 @@ if __name__ == "__main__":
             f"Base clustering level is {base_level!r}, but only 0 is supported."
         )
 
-    ci = snakemake.params["ci"]
+    full_network = snakemake.params["full_network"]
 
     nuts3_regions = gpd.read_file(snakemake.input.nuts3_shapes).set_index("index")
 
@@ -62,7 +62,7 @@ if __name__ == "__main__":
         nuts3_regions,
         custom_clustering=custom_clustering,
         admin_levels=admin_levels,
-        ci=ci,
+        full_network=full_network,
     )
 
     nuts3_regions.to_file(snakemake.output.nuts3_shapes)

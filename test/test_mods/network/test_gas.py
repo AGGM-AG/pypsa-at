@@ -62,7 +62,7 @@ def gas_network(rows: list[tuple[str, str, float, str]]) -> pd.DataFrame:
     return df[GAS_NETWORK_COLUMNS]
 
 
-def test_gas_storage_update(nc, project_root, ci_relaxed):
+def test_gas_storage_update(nc, project_root, reduced_network_relaxed):
     """
     Verify input data values in solve networks.
 
@@ -88,7 +88,7 @@ def test_gas_storage_update(nc, project_root, ci_relaxed):
     )
 
     # align indices for CI regions
-    if ci_relaxed:
+    if reduced_network_relaxed:
         model_locations = list(gas_storage_capacity.index.unique("location"))
         expected = filter_by(expected, Region=model_locations)
 

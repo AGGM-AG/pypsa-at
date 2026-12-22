@@ -34,7 +34,7 @@ TARGET = "all_at"
 # Configurations the graph tests check: {name: extra config files}
 CONFIGS = {
     "default": [],
-    # the CI run: the test configuration sets mods.ci: true
+    # the CI run: the reduced test network sets mods.full_network.enable: false
     "ci": ["config/test/config.at10.yaml"],
 }
 

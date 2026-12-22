@@ -391,7 +391,7 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             )
 
     # In the reduced at10 test network a few "H2 for industry" negative
-    if snakemake.params.ci:
+    if not snakemake.params.full_network:
         if investment_year < 2030:
             _clip_static("H2 for industry")
         _raise_on_negative_loads()
