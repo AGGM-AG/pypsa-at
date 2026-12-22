@@ -26,7 +26,7 @@ Functions must have typed parameters and return values. Public or non-obvious fu
 
 Documentation must be written for its audience: energy-system experts who are not programmers. Flag docs that assume programming knowledge, lean on code-level detail instead of explaining concepts, or use unexplained implementation jargon.
 
-Update `docs-at/` and `mkdocs.yml` for substantial or user-visible changes. Update Mermaid diagrams, data-flow documentation, and DAG assets when workflows, architecture, or data flows change.
+Until documentation 1.0 is written after the implementation phase (F-EQ-10-REQ-01), the documentation site shows the specs in `specs/`. Update the specs for substantial or user-visible changes, and Mermaid diagrams and DAG assets when workflows, architecture, or data flows change.
 
 ## 5. Report precise findings
 

@@ -752,7 +752,7 @@ def check_gas_calibration_at(
     ``capacity_mw_net``, while the Bestandsstatistik publishes
     Brutto-Engpassleistung. Where a source gives only one figure the override
     file records it as both net and gross, so the modelled total is biased
-    slightly low; see ``docs-at/explanations/brownfield/gas-power-plants-AT.md``.
+    slightly low; see F-PP-11 in ``specs/FEATURE-MAP.md``.
 
     Parameters
     ----------
