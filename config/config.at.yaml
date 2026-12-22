@@ -255,7 +255,7 @@ data:
     version: "2026-11-11"
   # the TYNDP extract every TYNDP consumer reads (F-OT-02-REQ-03)
   tyndp-extract-at:
-    source: build
+    source: archive
     version: 2026-11-11-v1
 
 wasserstoff_kernnetz:
