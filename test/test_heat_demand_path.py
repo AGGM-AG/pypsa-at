@@ -7,16 +7,18 @@ The scenario names the Austrian heat-demand path (F-HT-01-REQ-01 AC1).
 
 ``sector.heat_demand_scenario`` selects the Heat Map rasters that
 ``build_heat_demand_at`` reads. The default stack uses Transition, and a
-configuration that sets ``WEM`` runs the WEM sensitivity. Both are checked on
-the ``all_at`` job graph, so the test proves the rasters each run reads.
+configuration that sets ``WEM`` runs the WEM sensitivity, e.g.
+``snakemake --config 'sector={heat_demand_scenario: WEM}'``. Both are checked
+on the ``all_at`` job graph, so the test proves the rasters each run reads.
 """
 
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from test.workflow_graph import CONFIGS, graph
 
-WEM_CONFIG = "test/test_data/config.heat_demand_wem.yaml"
 RULE = "build_heat_demand_at"
 
 # The 2021 base raster exists for WEM only and is read by both paths.
@@ -48,6 +50,8 @@ def test_default_reads_transition_rasters() -> None:
         assert rasters == EXPECTED["Transition"], output
 
 
-def test_wem_setting_reads_wem_rasters() -> None:
-    for output, rasters in _rasters(*CONFIGS["default"], WEM_CONFIG).items():
+def test_wem_setting_reads_wem_rasters(tmp_path: Path) -> None:
+    wem = tmp_path / "heat_demand_wem.yaml"
+    wem.write_text(yaml.safe_dump({"sector": {"heat_demand_scenario": "WEM"}}))
+    for output, rasters in _rasters(*CONFIGS["default"], str(wem)).items():
         assert rasters == EXPECTED["WEM"], output

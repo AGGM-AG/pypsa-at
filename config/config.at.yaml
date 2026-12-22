@@ -94,7 +94,9 @@ sector:
   municipal_solid_waste: true
   cluster_heat_buses: true
   hydrogen_turbines: false  # PyPSA-AT uses the PyPSA-DE implementation in electricity.H2_plants instead
-  heat_demand_scenario: Transition  # Austrian Heat Map path: Transition (baseline) or WEM (sensitivity), F-HT-01
+  # Austrian Heat Map path (F-HT-01): Transition (baseline) or WEM (sensitivity).
+  # Run the sensitivity with: snakemake --config 'sector={heat_demand_scenario: WEM}'
+  heat_demand_scenario: Transition
   methanol:
     regional_methanol_demand: true
     methanol_reforming: true

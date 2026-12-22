@@ -1,7 +1,0 @@
-# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
-#
-# SPDX-License-Identifier: MIT
-
-# WEM sensitivity of the Austrian heat-demand path (F-HT-01-REQ-01), test/test_heat_demand_path.py
-sector:
-  heat_demand_scenario: WEM
