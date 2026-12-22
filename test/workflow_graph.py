@@ -43,6 +43,7 @@ SUMMARISERS = (
     "test.test_rule_interception",
     "test.test_rerun_triggers",
     "test.test_feature_toggles",
+    "test.test_heat_demand_path",
 )
 
 

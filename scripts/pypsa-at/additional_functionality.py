@@ -16,12 +16,16 @@ import logging
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
+import pandas as pd
+import pypsa
+from snakemake.script import Snakemake
+
 from mods import (
     constraint_corridors,
+    constraint_domestic_fuels,
     constraint_national_co2_budgets,
-    constraint_net_zero_electricity,
     constraint_ntc_flow_limits,
-    constraint_production_targets,
+    constraint_renewable_balance,
 )
 
 logger = logging.getLogger(__name__)
@@ -36,13 +40,15 @@ _pypsa_de_additional_functionality = module_from_spec(_spec)
 _spec.loader.exec_module(_pypsa_de_additional_functionality)
 
 
-def additional_functionality(n, snapshots, snakemake):
+def additional_functionality(
+    n: pypsa.Network, snapshots: pd.Index, snakemake: Snakemake
+) -> None:
     """Run upstream PyPSA-DE additional functionality, then PyPSA-AT constraints."""
     _pypsa_de_additional_functionality.additional_functionality(n, snapshots, snakemake)
 
     investment_year = int(snakemake.wildcards.horizon)
     constraint_national_co2_budgets(n, snakemake, investment_year)
     constraint_ntc_flow_limits(n, snakemake, investment_year)
-    constraint_net_zero_electricity(n, snakemake, investment_year)
+    constraint_renewable_balance(n, snakemake, investment_year)
+    constraint_domestic_fuels(n, snakemake, investment_year)
     constraint_corridors(n, snakemake, investment_year)
-    constraint_production_targets(n, snakemake, investment_year)

@@ -85,9 +85,6 @@ plotting.at.yaml       (AT tech_colors overlay — last word on plotting)
 scenarios.manual.yaml  (stakeholder overrides, via run.scenarios.file)
 ```
 
-`config/config.sysgf.yaml` (+ `config/scenarios.sysgf.yaml`) is a standalone
-variant passed via `--configfile`; it is not part of the default stack.
-
 ### Feature toggles
 
 Every new feature section in `config/config.at.yaml` (e.g. a block under `mods:`) carries
