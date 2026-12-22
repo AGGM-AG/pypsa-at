@@ -55,7 +55,9 @@ def due_projects(
     )
     if previous is not None:
         query += " and commissioning_year > @previous"
-    return register.query(query)
+    # python engine: a header-only register has object columns, which numexpr
+    # cannot evaluate
+    return register.query(query, engine="python")
 
 
 def template_component(n: pypsa.Network, project: pd.Series) -> str:

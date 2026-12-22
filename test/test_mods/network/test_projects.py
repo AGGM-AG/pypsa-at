@@ -15,6 +15,7 @@ from mods.constraints.corridors import apply_corridors
 from mods.constraints.project_register import (
     COLUMNS,
     build_register,
+    empty_register,
     project_corridor_rows,
 )
 from mods.network.projects import add_fid_vintages, add_project_vintages
@@ -180,6 +181,14 @@ def test_disabled_register_adds_no_vintage(tmp_path):
         n, _snakemake(tmp_path, register(record()), CONFIG | {"enable": False})
     )
     assert "AT11 ror-2030 P1" not in n.generators.index
+
+
+def test_header_only_register_adds_no_vintage(tmp_path):
+    # the shipped register file has no rows, so every column reads as object
+    n = network()
+    before = n.generators.index.copy()
+    add_fid_vintages(n, _snakemake(tmp_path, empty_register(), CONFIG))
+    assert n.generators.index.equals(before)
 
 
 def _solve(n: pypsa.Network, reg: pd.DataFrame) -> pd.DataFrame:
