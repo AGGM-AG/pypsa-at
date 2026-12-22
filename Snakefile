@@ -122,6 +122,8 @@ HEAT_DEMAND_DATASETS = {
 }
 WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
+TYNDP_2026 = dataset_version("tyndp_2026")
+TYNDP_EXTRACT_AT = dataset_version("tyndp-extract-at")
 
 from functools import cache
 

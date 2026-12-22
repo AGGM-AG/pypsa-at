@@ -249,6 +249,14 @@ data:
   energiemosaik-at:
     source: primary
     version: 2022-03
+  # raw TYNDP 2026 bundle, read only by the build path of tyndp-extract-at
+  tyndp_2026:
+    source: archive
+    version: "2026-11-11"
+  # the TYNDP extract every TYNDP consumer reads (F-OT-02-REQ-03)
+  tyndp-extract-at:
+    source: build
+    version: 2026-11-11-v1
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
@@ -421,6 +429,14 @@ mods:
     # long-term energy in every catchment. Listed in hydro_residual_plants.csv.
     klien_residual_plants: true
 
+  # TYNDP data of the run (F-OT-02-REQ-02): one edition and one scenario for
+  # every TYNDP dataset. enable: false switches every TYNDP consumer off
+  # (corridors, hydro, NTC, H2 imports) and leaves the upstream behaviour.
+  tyndp:
+    enable: true
+    edition: 2026
+    scenario: NT+
+
   # TYNDP hydrogen import potentials; only used when sector.h2_topology_tyndp
   # and the H2 imports of sector.imports are enabled
   tyndp_h2_imports:
@@ -429,8 +445,6 @@ mods:
 
   PEMMDB_corridors:
     enable: true
-    tyndp_scenario: All  # All — default TYNDP 2024 scenario with complete list of techs.
-                         # Other options fail during runtime due to missing techs.
     skip_countries: ["AT", "DE"]  # use calibrations from PyPSA-DE/AT
 
   override_gas_storage_capacities:

@@ -515,8 +515,10 @@ rule build_electricity_base_load_at:
 
 rule build_tyndp_trajectories_at:
     input:
-        trajectories=rules.retrieve_open_tyndp.output.trajectories,
-        carrier_mapping="data/pypsa-at/tyndp_technology_map.csv",
+        pemmdb_capacities=tyndp_extract("pemmdb_capacities"),
+        carrier_mapping="data/pypsa-at/pemmdb_technology_map.csv",
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
+        code_files=at_code(scripts("pypsa-at/build_tyndp_trajectories_at.py")),
     output:
         tyndp_trajectories=resources("tyndp_trajectories.csv"),
     log:
@@ -525,11 +527,12 @@ rule build_tyndp_trajectories_at:
         benchmarks("build_tyndp_trajectories_at")
     threads: 1
     params:
-        tyndp_scenario=config_provider("mods", "PEMMDB_corridors", "tyndp_scenario"),
+        tyndp=config_provider("mods", "tyndp"),
+        planning_horizons=config_provider("planning_horizons"),
     message:
         "Building TYNDP capacity bands (p_nom_min/p_nom_max)"
     script:
-        scripts("open-tyndp/build_tyndp_trajectories.py")
+        scripts("pypsa-at/build_tyndp_trajectories_at.py")
 
 
 rule build_inflow_profile_at:
