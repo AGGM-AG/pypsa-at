@@ -48,8 +48,8 @@ rule validate_pypsa_at:
         'pixi run -e test pytest -m "AT" --html {params.rdir}/test_report.html --result-path={params.rdir}'
 
 
-# CI runs skip the evaluations to save time. The explicit CI switch decides,
-# never the run prefix (F-WF-12-REQ-02): `--config 'mods={ci: true}'`.
+# CI runs skip the evaluations to save time. The CI switch mods.ci decides,
+# never the run prefix (F-WF-12-REQ-02); config/test/config.at10.yaml sets it.
 SKIP_EVALUATION = config["mods"]["ci"]
 
 

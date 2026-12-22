@@ -32,8 +32,8 @@ TARGET = "all_at"
 # Configurations the graph tests check: {name: extra config files}
 CONFIGS = {
     "default": [],
-    # the CI run: test configuration plus the CI switch of its command line
-    "ci": ["config/test/config.at10.yaml", "test/test_data/ci_switch.yaml"],
+    # the CI run: the test configuration sets mods.ci: true
+    "ci": ["config/test/config.at10.yaml"],
 }
 
 # Test modules with a ``summarise(workflow) -> dict`` function

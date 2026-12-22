@@ -303,7 +303,7 @@ A few top-level files (`test_base_network.py`, `test_build_shapes.py`,
 **Integration tests** — validate business logic (`mods/`) or end-to-end results
 
 The `nc` fixture is loaded from a solved run. Pass `--result-path` to point pytest at results;
-AT tests fail without it and never pick a result folder themselves:
+without it, AT tests fall back to the newest result folder and warn:
 
 ```bash
 pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
@@ -319,15 +319,15 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 
 - Code reviews follow the criteria in REVIEW.md
 - Branch naming: feat/, fix/, chore/, docs/
-- Run prefix (`run.prefix` in `config/config.at.yaml`, the result folder name; F-WF-12):
+- Run prefix (`run.prefix` in `config/config.at.yaml`, the result folder name; F-WF-12).
+  AGGM team convention, not enforced by code:
   - a branch `<type>/<topic>` that changes model behaviour sets it to
     `<type>-<topic>-<resolution>` by hand; the prefix stays when the branch is merged
-  - a release run uses `<version>-<resolution>` (`scripts/pypsa-at/configure_run.py`)
-  - `<resolution>` is the token of `clustering.temporal`: `365H`, `3H`, `1H`, `1460seg`;
-    a prefix without it fails at parse time (`mods/run_prefix.py`)
-  - nothing reads the prefix to decide behaviour. CI special behaviour follows the
-    explicit switch `--config 'mods={ci: true}'` (off by default); tests relaxed in CI
-    are listed in `test/reference_values.py` and request the `ci_relaxed` fixture
+  - a release run uses `<version>-<resolution>`
+  - `<resolution>` is the token of `clustering.temporal`: `365H`, `3H`, `1H`, `1460seg`
+- Nothing reads the prefix to decide behaviour. CI special behaviour follows the switch
+  `mods.ci` (off by default, `true` in `config/test/config.at10.yaml`); tests relaxed in
+  CI request the `ci_relaxed` fixture and are listed in `test/reference_values.py`
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments
 - Keep `CHANGELOG.AT.md` (Keep a Changelog format) slim until the stable 1.0 release (MVP).

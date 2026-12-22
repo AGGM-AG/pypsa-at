@@ -1,7 +1,0 @@
-# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
-#
-# SPDX-License-Identifier: MIT
-# The CI switch as `pixi run integration-tests` sets it on the command line
-# (`--config 'mods={ci: true}'`), for the job graph tests (F-WF-12-REQ-02).
-mods:
-  ci: true

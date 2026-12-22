@@ -47,10 +47,6 @@ use rule solve_network_de as solve_network_at with:
         trajectories=resources("trajectories.csv"),
         costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
         code_files=solve_code_at,
-    output:
-        **rules.solve_network_de.output,
-        # effective configuration of the run, written from n.meta (F-WF-12-REQ-03)
-        config=RESULTS + "configs/config.{horizon}.yaml",
     params:
         **rules.solve_network_de.params,
         apply_trajectories=config_provider("mods", "trajectories", "apply_trajectories"),

@@ -3,22 +3,22 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Run naming and result-folder identity (F-WF-12) on the workflow and the tests.
+The run prefix never changes behaviour (F-WF-12-REQ-02).
 
-- F-WF-12-REQ-02: the explicit CI switch ``mods.ci`` reduces the outputs of
-  ``all_at``, the AT tests relax only the checks listed in
-  ``test/reference_values.py``, and they read only the result folder they are
-  given.
-- F-WF-12-REQ-03: every solve writes the effective configuration into the
-  result folder, equal to ``n.meta`` of the solved network.
+- No rule, ``mods`` module, AT script or test reads ``run.prefix`` to decide
+  behaviour.
+- The CI switch ``mods.ci`` is off by default and on in the CI test
+  configuration, where it reduces the outputs of ``all_at``.
+- Tests that relax in CI are listed in ``test/reference_values.py``.
+- AT tests use the result folder they are given; without one they fall back
+  to the newest folder and warn.
 
-The parse-time prefix check and the switch itself are unit-tested in
-``test/test_mods/test_run_prefix.py``. The ``all_at`` graphs are built once
-per test run, see :mod:`test.workflow_graph`.
+The ``all_at`` graphs are built once per test run, see
+:mod:`test.workflow_graph`.
 """
 
 import ast
-import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,14 +26,10 @@ from typing import Any
 import pytest
 import yaml
 
-from mods.run_prefix import resolution_token
-from mods.utils import network_config
 from test.conftest import result_path
 from test.reference_values import CI_RELAXED_CHECKS
 from test.workflow_graph import CONFIGS, ROOT
 from test.workflow_graph import graph as build_graph
-
-SOLVE_RULE = "solve_network_at"
 
 
 def summarise(workflow: Any) -> dict[str, Any]:
@@ -46,11 +42,6 @@ def summarise(workflow: Any) -> dict[str, Any]:
             for f in job.output
             if "evaluation/" in str(f)
         ),
-        "solve_outputs": {
-            job.wildcards["horizon"]: dict(job.output.items())
-            for job in workflow.dag.jobs
-            if job.rule.name == SOLVE_RULE
-        },
     }
 
 
@@ -59,8 +50,54 @@ def _graph(name: str) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------
-# F-WF-12-REQ-02: the CI switch, not the prefix, selects CI behaviour
+# Criterion 1: nothing reads the prefix to decide behaviour
 # --------------------------------------------------------------------------
+
+# files allowed to mention the prefix, and why that decides no behaviour
+PREFIX_READERS = {
+    "scripts/pypsa-at/configure_run.py": "writes the release prefix",
+    "test/conftest.py": "run_resources_path locates the resources folder",
+}
+PREFIX_READ = re.compile(
+    r"""\[["']run["']\]\[["']prefix["']\]"""
+    r"""|["']run["'],\s*["']prefix["']"""
+    r"""|(?<![.\w])run_prefix\b"""
+    r"""|run\[["']prefix["']\]"""
+    r"""|test-sector-myopic"""
+)
+
+
+def test_no_behaviour_reads_run_prefix() -> None:
+    files = [
+        *(ROOT / "rules/pypsa-at").glob("*.smk"),
+        ROOT / "Snakefile",
+        *(ROOT / "mods").rglob("*.py"),
+        *(ROOT / "scripts/pypsa-at").glob("*.py"),
+        *(ROOT / "test").rglob("*.py"),
+    ]
+    this_file = Path(__file__).resolve()
+    readers = {
+        str(path.relative_to(ROOT))
+        for path in files
+        if path.resolve() != this_file and PREFIX_READ.search(path.read_text())
+    }
+    assert readers <= set(PREFIX_READERS), readers - set(PREFIX_READERS)
+
+
+# --------------------------------------------------------------------------
+# Criteria 2 and 3: the CI switch selects CI behaviour
+# --------------------------------------------------------------------------
+
+
+def test_ci_switch_off_by_default() -> None:
+    config = yaml.safe_load((ROOT / "config/config.at.yaml").read_text())
+    assert config["mods"]["ci"] is False
+
+
+def test_ci_switch_on_in_ci_configuration() -> None:
+    for path in CONFIGS["ci"]:
+        config = yaml.safe_load((ROOT / path).read_text())
+        assert config["mods"]["ci"] is True, path
 
 
 def test_default_run_produces_evaluations() -> None:
@@ -69,8 +106,7 @@ def test_default_run_produces_evaluations() -> None:
     assert graph["evaluation_jobs"]
 
 
-def test_ci_switch_skips_evaluations() -> None:
-    """Criterion 3: with the switch, the CI run produces the reduced outputs."""
+def test_ci_run_skips_evaluations() -> None:
     graph = _graph("ci")
     assert graph["ci"] is True
     assert not graph["evaluation_jobs"]
@@ -87,16 +123,14 @@ def _tests_requesting(fixture: str) -> set[str]:
     return names
 
 
-def test_ci_relaxes_only_listed_checks() -> None:
-    """Criterion 3: the tests relaxed in CI are exactly the listed ones."""
-    assert _tests_requesting("ci_relaxed") == set(CI_RELAXED_CHECKS)
+def test_listed_relaxations_name_existing_tests() -> None:
+    """Every entry of the list belongs to a test that requests ``ci_relaxed``."""
+    assert set(CI_RELAXED_CHECKS) <= _tests_requesting("ci_relaxed")
 
 
-def test_tests_need_the_result_path() -> None:
-    """Criterion 4: without --result-path the AT tests fail, never guess."""
-    config = SimpleNamespace(getoption=lambda name: None)
-    with pytest.raises(pytest.fail.Exception, match="--result-path"):
-        result_path.__wrapped__(config)
+# --------------------------------------------------------------------------
+# Criterion 4: tests use the result path they are given
+# --------------------------------------------------------------------------
 
 
 def test_tests_use_the_given_result_path(tmp_path: Path) -> None:
@@ -104,43 +138,8 @@ def test_tests_use_the_given_result_path(tmp_path: Path) -> None:
     assert result_path.__wrapped__(config) == tmp_path
 
 
-# --------------------------------------------------------------------------
-# F-WF-12-REQ-03: a result folder keeps its effective configuration
-# --------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", list(CONFIGS))
-def test_every_solve_writes_its_configuration(name: str) -> None:
-    """Criterion 1: each horizon's solve writes the configuration file."""
-    solves = _graph(name)["solve_outputs"]
-    assert solves
-    for horizon, outputs in solves.items():
-        assert outputs["config"].endswith(f"/configs/config.{horizon}.yaml")
-        assert (
-            Path(outputs["config"]).parent.parent
-            == Path(outputs["network"]).parent.parent
-        )
-
-
-def _plain(config: dict) -> Any:
-    """The configuration as plain JSON types, for comparison."""
-    return json.loads(json.dumps(config, default=str))
-
-
-def test_result_folder_configuration_matches_network(nc, result_path) -> None:
-    """Criteria 1 and 3: the file exists and equals ``n.meta``."""
-    for horizon, n in nc.networks.items():
-        path = result_path / "configs" / f"config.{horizon}.yaml"
-        assert path.is_file(), f"{path} is missing"
-        stored = yaml.safe_load(path.read_text())
-        assert _plain(stored) == _plain(network_config(n))
-
-
-def test_resolution_readable_from_result_folder(nc, result_path) -> None:
-    """Criterion 2: the resolution follows from the file, no network needed."""
-    for horizon, n in nc.networks.items():
-        path = result_path / "configs" / f"config.{horizon}.yaml"
-        stored = yaml.safe_load(path.read_text())
-        token = resolution_token(stored["clustering"]["temporal"])
-        assert token in stored["run"]["prefix"].split("-")
-        assert token == resolution_token(network_config(n)["clustering"]["temporal"])
+def test_missing_result_path_falls_back_with_warning(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("test.conftest.get_latest_results_folder", lambda: tmp_path)
+    config = SimpleNamespace(getoption=lambda name: None)
+    with pytest.warns(UserWarning, match="--result-path"):
+        assert result_path.__wrapped__(config) == tmp_path

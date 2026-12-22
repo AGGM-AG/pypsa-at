@@ -320,7 +320,9 @@ def register_extendable_nuclear(
         logger.info(f"Registered extendable nuclear Link: {name}.")
 
 
-def apply_pemmdb_trajectories(n: pypsa.Network, snakemake: Snakemake, costs) -> None:
+def apply_pemmdb_trajectories(
+    n: pypsa.Network, snakemake: Snakemake, costs: pd.DataFrame
+) -> None:
     """
     Apply TYNDP trajectory ``p_nom_min`` / ``p_nom_max`` bands from PEMMDB data.
 

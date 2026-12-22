@@ -103,7 +103,6 @@ nuts3_regions = apply_custom_clustering(
     nuts3_regions,
     custom_clustering=snakemake.params["custom_clustering"],
     admin_levels=snakemake.params["admin_levels"],
-    ci=snakemake.params["ci"],
 )
 ```
 
