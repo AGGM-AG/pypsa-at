@@ -14,3 +14,4 @@ Before asking for a review for this PR make sure to complete the following check
 - [ ] For significant model changes (new functionality, noticeably different results, or changed inputs), a brief entry has been added to `CHANGELOG.AT.md`. Small fixes, refactoring, performance, tooling, CI and docs need no entry until the 1.0 release.
 - [ ] For new data sources or versions, [these instructions](https://pypsa-eur.readthedocs.io/en/latest/data_sources) have been followed.
 - [ ] New or changed behaviour is specified in `specs/` (requirements and feature map).
+- [ ] For an upstream update, the procedure in `data/pypsa-at/upstream/README.md` is followed: release or commit named, `upstream.yaml` updated, every contract ledger row has a status, 365H and 3H baseline runs before and after are referenced.
