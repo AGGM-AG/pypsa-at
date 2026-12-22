@@ -192,11 +192,21 @@ def normalize_ror(
 
     ror_mask = combined_df.index.get_level_values("carrier") == "ror"
     ror_nonzero_mask = ror_mask & (combined_df["ror_capa_pemmdb"] > 0)
-    combined_df.loc[ror_nonzero_mask, "inflow"] /= combined_df.loc[
-        ror_nonzero_mask, "ror_capa_pemmdb"
-    ]
-
-    combined_df.loc[ror_mask, "inflow"] *= combined_df.loc[ror_mask, "p_nom"]
+    # yield per MW of PEMMDB run-of-river and pondage, times the fleet capacity;
+    # inflow without PEMMDB capacity has no plant in PEMMDB and is spilled
+    # there (FI in TYNDP 2026 lists run-of-river inflow next to the same
+    # energy as reservoir inflow), so it gives no energy
+    zero_capacity = ror_mask & ~ror_nonzero_mask & (combined_df["inflow"] > 0)
+    if zero_capacity.any():
+        logger.warning(
+            "Run-of-river inflow without PEMMDB capacity, dropped: "
+            f"{sorted(combined_df.index[zero_capacity].get_level_values('country'))}"
+        )
+    combined_df.loc[ror_mask & ~ror_nonzero_mask, "inflow"] = 0.0
+    combined_df.loc[ror_nonzero_mask, "inflow"] *= (
+        combined_df.loc[ror_nonzero_mask, "p_nom"]
+        / combined_df.loc[ror_nonzero_mask, "ror_capa_pemmdb"]
+    )
 
     return combined_df["inflow"], region_to_country_mapping
 

@@ -151,6 +151,20 @@ def test_normalize_ror_normalizes_country_ror_inflow_using_powerplant_capacity()
     assert region_to_country_mapping["AT03"] == "AT"
 
 
+def test_normalize_ror_drops_the_energy_without_pemmdb_capacity():
+    """FI in TYNDP 2026: run-of-river inflow, but no PEMMDB run-of-river capacity."""
+    inflow_df = pd.DataFrame({"ror": [13.0e6], "hydro": [5.0e6]}, index=["FI"])
+    ppl = pd.DataFrame(
+        {"bus": ["FI0", "FI0"], "carrier": ["ror", "hydro"], "p_nom": [1200.0, 3000.0]}
+    )
+    market_info_df = pd.DataFrame(
+        {"Run of River - MW": [0.0], "Pondage - MW": [0.0]}, index=["FI"]
+    )
+    result, _ = build.normalize_ror(inflow_df, ppl, market_info_df, {})
+    assert result.loc[("FI", "ror")] == 0.0
+    assert result.loc[("FI", "hydro")] == 5.0e6
+
+
 def test_distribute_inflow_to_powerplants_distributes_by_capacity_share():
     inflow = pd.Series(
         [100.0, 5000.0, 2000.0],
