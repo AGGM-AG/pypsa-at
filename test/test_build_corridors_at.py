@@ -25,6 +25,7 @@ def _source(path, location: str) -> str:
                 "basis": "total",
                 "scope": "horizon",
                 "sense": "max",
+                "origin": "test",
                 "2025": 1.0,
                 "2030": 2.0,
             }
@@ -38,6 +39,7 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
         input=SimpleNamespace(
             hydro=_source(tmp_path / "hydro.csv", "AT"),
             pemmdb=_source(tmp_path / "pemmdb.csv", "CZ"),
+            regulatory=_source(tmp_path / "regulatory.csv", "AT11"),
         ),
         params=SimpleNamespace(
             planning_horizons=HORIZONS,
@@ -50,12 +52,12 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
 
 def test_sources_are_joined(tmp_path):
     register = main(_snakemake(tmp_path))
-    assert sorted(register["location"]) == ["AT", "CZ"]
+    assert sorted(register["location"]) == ["AT", "AT11", "CZ"]
 
 
 def test_disabled_pemmdb_rows_are_left_out(tmp_path):
     register = main(_snakemake(tmp_path, pemmdb=False))
-    assert list(register["location"]) == ["AT"]
+    assert sorted(register["location"]) == ["AT", "AT11"]
 
 
 def test_adjustments_next_to_the_register_fail(tmp_path):

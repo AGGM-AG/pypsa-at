@@ -49,6 +49,9 @@ from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
 
+# origin of the rows in the corridor register (F-SC-02-REQ-01)
+ORIGIN = "pemmdb"
+
 # PEMMDB carrier -> (component, register carrier, bus_carrier of the measured port)
 TECHNOLOGIES = {
     "onwind": ("Generator", "onwind", ""),
@@ -207,7 +210,12 @@ def to_register(
     rows = corridor_rows(
         long,
         horizons,
-        defaults={"accessor": "capacity", "basis": "total", "scope": "horizon"},
+        defaults={
+            "accessor": "capacity",
+            "basis": "total",
+            "scope": "horizon",
+            "origin": ORIGIN,
+        },
     )
     return rows.sort_values(KEY_COLUMNS, ignore_index=True)
 

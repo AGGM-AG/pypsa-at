@@ -734,9 +734,30 @@ rule build_pemmdb_corridors_at:
         scripts("pypsa-at/build_pemmdb_corridors_at.py")
 
 
+rule build_regulatory_corridors_at:
+    input:
+        code_files=at_code(scripts("pypsa-at/build_regulatory_corridors_at.py")),
+    output:
+        corridors=resources("corridors/regulatory.csv"),
+    log:
+        logs("build_regulatory_corridors_at.log"),
+    benchmark:
+        benchmarks("build_regulatory_corridors_at")
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        mods=config_provider("mods"),
+        renewable_carriers=config_provider("electricity", "renewable_carriers"),
+        distribution_grid=config_provider("sector", "electricity_distribution_grid"),
+    message:
+        "Building the regulatory rows of the corridor register"
+    script:
+        scripts("pypsa-at/build_regulatory_corridors_at.py")
+
+
 rule build_corridors_at:
     input:
         hydro=resources("corridors/hydro.csv"),
+        regulatory=resources("corridors/regulatory.csv"),
         pemmdb=branch(
             config_provider("mods", "PEMMDB_corridors", "enable"),
             resources("corridors/pemmdb.csv"),

@@ -21,6 +21,7 @@ the modes until their blocks move into ``mods`` (F-WF-01-REQ-02).
 import ast
 import re
 from functools import cache
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -49,10 +50,26 @@ OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
 }
 
 # Keys under a mods block that AT code reads by iteration, not by name.
-DYNAMIC_KEYS: dict[str, set[str]] = {
-    # country code -> first year of the constraint
-    "net_zero_electricity": {"AT"},
+DYNAMIC_KEYS: dict[str, set[str]] = {}
+
+# Blocks whose ``enable`` AT code reads by iterating a registry, not by name:
+# {registry: function that reads ``enable`` of every block of the registry}.
+REGISTRY_TOGGLES: dict[str, str] = {
+    # the regulatory floors of the corridor register (F-RG-08)
+    "mods.constraints.regulatory.REGISTER_FLOORS": "regulatory_rows",
 }
+
+
+@cache
+def _registry_blocks() -> dict[str, str]:
+    """Blocks read through a registry -> the function that reads them."""
+    blocks = {}
+    for registry, function in REGISTRY_TOGGLES.items():
+        module, name = registry.rsplit(".", 1)
+        for block in getattr(import_module(module), name):
+            blocks[block] = f"{module}.{function}"
+    return blocks
+
 
 # AT rules that belong to features: {rule: toggles that need it}. A rule may
 # leave the graph only when every toggle that needs it is off, and it must
@@ -421,7 +438,18 @@ def test_enable_is_read_by_its_feature(block: str) -> None:
         if re.search(rf'config_provider\("mods", "{block}"\)', m.group(0))
         and '["enable"]' in m.group(0)
     ]
-    assert by_param or by_function or by_rule_function, (
+    by_registry = []
+    if block in _registry_blocks():
+        module, function = _registry_blocks()[block].rsplit(".", 1)
+        path = ROOT / Path(*module.split(".")).with_suffix(".py")
+        node = next(
+            f
+            for f in ast.walk(ast.parse(_source(path)))
+            if getattr(f, "name", "") == function
+        )
+        if '["enable"]' in (ast.get_source_segment(_source(path), node) or ""):
+            by_registry.append(f"{path.relative_to(ROOT)}:{function}")
+    assert by_param or by_function or by_rule_function or by_registry, (
         f"No AT code reads mods.{block}.enable"
     )
 
