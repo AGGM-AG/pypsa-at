@@ -5,8 +5,11 @@
 """Unit tests for scripts/pypsa-at/build_tyndp_transmission_trajectories_at.py."""
 
 import pandas as pd
+import pypsa
+import pytest
 from build_tyndp_transmission_trajectories_at import (
     build_tyndp_transmission_trajectories_at,
+    check_ntc_complete,
     ntc_per_horizon,
 )
 
@@ -78,3 +81,24 @@ def test_build_tyndp_transmission_trajectories_maps_and_orients_borders():
         ],
     ).set_index(["from_node", "to_node"])
     pd.testing.assert_frame_equal(result, expected)
+
+
+def _network(*pairs: tuple[str, str]) -> pypsa.Network:
+    n = pypsa.Network()
+    countries = sorted({c for pair in pairs for c in pair})
+    buses = [f"{c}0" for c in countries]
+    n.add("Bus", buses, location=buses, country=countries, carrier="AC")
+    for a, b in pairs:
+        n.add("Line", f"{a}-{b}", bus0=f"{a}0", bus1=f"{b}0", carrier="AC", x=1)
+    return n
+
+
+def test_check_ntc_complete_passes_with_a_row_per_connected_pair():
+    trajectories = build_tyndp_transmission_trajectories_at(NTC, LOCATIONS, [2030])
+    check_ntc_complete(_network(("AT", "DE"), ("AT", "CH")), ZONES, trajectories)
+
+
+def test_check_ntc_complete_names_the_missing_pair_and_horizon():
+    trajectories = build_tyndp_transmission_trajectories_at(NTC, LOCATIONS, [2030])
+    with pytest.raises(ValueError, match=r"2030: .*\('CH', 'DE'\)"):
+        check_ntc_complete(_network(("AT", "DE"), ("CH", "DE")), ZONES, trajectories)

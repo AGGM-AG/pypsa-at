@@ -538,6 +538,7 @@ rule build_tyndp_trajectories_at:
 rule build_tyndp_transmission_trajectories_at:
     input:
         ntc=tyndp_extract("ntc"),
+        network=resources("networks/clustered.nc"),
         tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         code_files=at_code(
             scripts("pypsa-at/build_tyndp_transmission_trajectories_at.py")

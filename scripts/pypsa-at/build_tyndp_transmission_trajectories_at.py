@@ -17,8 +17,15 @@ node outside the run is dropped.
 import logging
 
 import pandas as pd
+import pypsa
 
-from mods.utils import read_tyndp_zones, resolve_tyndp_locations, select_tyndp
+from mods.utils import (
+    get_relevant_links_and_lines,
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    sanity_check_links_and_lines,
+    select_tyndp,
+)
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -170,12 +177,49 @@ def build_tyndp_transmission_trajectories_at(
     )[[*CAPACITY_COLUMNS, "year"]]
 
 
+def check_ntc_complete(
+    n: pypsa.Network, zones: pd.DataFrame, trajectories: pd.DataFrame
+) -> None:
+    """
+    Fail if a connected zone pair of the network lacks an NTC row in any horizon.
+
+    Parameters
+    ----------
+    n
+        The clustered network; its AC lines and DC links connect the zones.
+    zones
+        The zone table.
+    trajectories
+        The NTC trajectories, indexed by ``(from_node, to_node)`` with a
+        ``year`` column.
+
+    Raises
+    ------
+    ValueError
+        Naming the horizon and the zone pairs without a row (F-OT-02-REQ-01
+        criterion 3).
+    """
+    links, lines = get_relevant_links_and_lines(n, zones)
+    rows = trajectories.reset_index()
+    errors = []
+    for year, group in rows.groupby("year"):
+        try:
+            sanity_check_links_and_lines(links, lines, group)
+        except ValueError as error:
+            errors.append(f"{year}: {error}")
+    if errors:
+        raise ValueError(
+            "Connected zone pairs without a TYNDP NTC: " + "; ".join(errors)
+        )
+
+
 def main(snakemake) -> None:
     """Write the TYNDP transmission trajectories CSV from the Snakemake inputs."""
+    zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
         snakemake.params.custom_clustering,
-        read_tyndp_zones(snakemake.input.tyndp_zones),
+        zones,
         countries=snakemake.params.countries,
     )
     tyndp_transmission = build_tyndp_transmission_trajectories_at(
@@ -184,6 +228,9 @@ def main(snakemake) -> None:
         ),
         location_mapping,
         [int(year) for year in snakemake.params.planning_horizons],
+    )
+    check_ntc_complete(
+        pypsa.Network(snakemake.input.network), zones, tyndp_transmission
     )
     out_path = snakemake.output.tyndp_transmission_trajectories
     tyndp_transmission.to_csv(out_path)
