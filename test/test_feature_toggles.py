@@ -54,6 +54,15 @@ DYNAMIC_KEYS: dict[str, set[str]] = {
     "net_zero_electricity": {"AT"},
 }
 
+# Blocks whose TYNDP data also need mods.tyndp: the effective toggle is
+# ``mods.tyndp.enable and mods.<block>.enable`` (F-OT-02-REQ-06).
+TYNDP_GATED = {
+    "PEMMDB_corridors",
+    "tyndp_lower_bounds",
+    "tyndp_cross_border_flow_limits",
+    "tyndp_h2_imports",
+}
+
 # AT rules that belong to features: {rule: toggles that need it}. A rule may
 # leave the graph only when every toggle that needs it is off, and it must
 # leave the graph then.
@@ -73,6 +82,12 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_transport_demand_at": {"use_nea_demand"},
     "build_transport_pop_layout_at": {"use_nea_demand"},
     "patch_transport_demand_at": {"use_nea_demand"},
+    "build_tyndp_extract_at": {"tyndp"},
+    "retrieve_tyndp_extract_at": {"tyndp"},
+    "build_tyndp_transmission_trajectories_at": {
+        "tyndp_lower_bounds",
+        "tyndp_cross_border_flow_limits",
+    },
     "build_tyndp_trajectories_at": {"PEMMDB_corridors"},
     "build_pemmdb_corridors_at": {"PEMMDB_corridors"},
     "check_corridors_at": {"corridors"},
@@ -124,6 +139,9 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
         "build_inflow_totals_per_region_at",
         "hydro_inflow_targets",
     ): "update_hydro_capacities_AT",
+    ("build_inflow_totals_per_region_at", "hydro_inflows"): "tyndp",
+    ("build_inflow_totals_per_region_at", "pemmdb_capacities"): "tyndp",
+    ("build_hydro_corridors_at", "pemmdb_capacities"): "tyndp",
 }
 
 # Consumers of toggle-dependent inputs: (file, function, input, guard) where
@@ -159,6 +177,18 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "<module>",
         "hydro_inflow_targets",
         "update_hydro_capacities_AT",
+    ),
+    (
+        "scripts/pypsa-at/build_inflow_totals_per_region_at.py",
+        "<module>",
+        "hydro_inflows",
+        "tyndp",
+    ),
+    (
+        "scripts/pypsa-at/build_hydro_corridors_at.py",
+        "main",
+        "pemmdb_capacities",
+        "tyndp",
     ),
     (
         "mods/demand/industrial_demand.py",
@@ -551,6 +581,11 @@ def _mode_values(mode: str) -> dict[str, bool]:
     return values | dict.fromkeys(ALWAYS_ON, True)
 
 
+def _effective(values: dict[str, bool], toggle: str) -> bool:
+    """A toggle's effective value: a TYNDP-gated block also needs mods.tyndp."""
+    return values[toggle] and (toggle not in TYNDP_GATED or values["tyndp"])
+
+
 def _overlay(values: dict[str, bool]) -> dict[str, Any]:
     overlay: dict[str, Any] = {}
     for name, value in values.items():
@@ -645,11 +680,11 @@ def test_mode_plans_baseline_minus_disabled_features(
     for rule in sorted(baseline - planned):
         toggles = FEATURE_RULES.get(rule)
         assert toggles, f"{rule} left the graph but belongs to no feature"
-        assert not any(values[t] for t in toggles), (
+        assert not any(_effective(values, t) for t in toggles), (
             f"{rule} left the graph although {toggles} is on"
         )
     for rule, toggles in FEATURE_RULES.items():
-        if not any(values[t] for t in toggles):
+        if not any(_effective(values, t) for t in toggles):
             assert rule not in planned, f"{rule} runs although {toggles} is off"
 
 
@@ -669,7 +704,7 @@ def test_toggle_inputs_follow_their_toggle(
     for (rule, name), toggle in TOGGLE_INPUTS.items():
         jobs = [j for j in graph["jobs"] if j["rule"] == rule]
         assert jobs, f"{rule} is not planned"
-        expected = values[toggle]
+        expected = _effective(values, toggle)
         if name == "h2_imports_tyndp":
             expected = expected and graph["h2_topology_tyndp"]
         for job in jobs:

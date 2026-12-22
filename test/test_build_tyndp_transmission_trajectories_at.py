@@ -2,11 +2,11 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Unit tests for scripts/pypsa-at/build_tyndp_transmission_trajectories.py."""
+"""Unit tests for scripts/pypsa-at/build_tyndp_transmission_trajectories_at.py."""
 
 import pandas as pd
-from build_tyndp_transmission_trajectories import (
-    build_tyndp_transmission_trajectories,
+from build_tyndp_transmission_trajectories_at import (
+    build_tyndp_transmission_trajectories_at,
     ntc_per_horizon,
 )
 
@@ -61,7 +61,7 @@ def test_ntc_per_horizon_takes_the_latest_summary_up_to_the_horizon():
 
 
 def test_build_tyndp_transmission_trajectories_maps_and_orients_borders():
-    result = build_tyndp_transmission_trajectories(NTC, LOCATIONS, [2030, 2040])
+    result = build_tyndp_transmission_trajectories_at(NTC, LOCATIONS, [2030, 2040])
     expected = pd.DataFrame(
         [
             ("AT", "CH", 1100.0, 1200.0, 2030),

@@ -535,6 +535,34 @@ rule build_tyndp_trajectories_at:
         scripts("pypsa-at/build_tyndp_trajectories_at.py")
 
 
+rule build_tyndp_transmission_trajectories_at:
+    input:
+        ntc=tyndp_extract("ntc"),
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
+        code_files=at_code(
+            scripts("pypsa-at/build_tyndp_transmission_trajectories_at.py")
+        ),
+    output:
+        tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
+    log:
+        logs("build_tyndp_transmission_trajectories_at.log"),
+    benchmark:
+        benchmarks("build_tyndp_transmission_trajectories_at")
+    threads: 1
+    resources:
+        mem_mb=1000,
+    params:
+        tyndp=config_provider("mods", "tyndp"),
+        countries=config_provider("countries"),
+        planning_horizons=config_provider("planning_horizons"),
+        admin_levels=config_provider("clustering", "administrative"),
+        custom_clustering=custom_clustering_at,
+    message:
+        "Building TYNDP transmission capacity trajectories"
+    script:
+        scripts("pypsa-at/build_tyndp_transmission_trajectories_at.py")
+
+
 rule build_inflow_profile_at:
     input:
         cutout=lambda w: input_cutout(
@@ -558,50 +586,43 @@ rule build_inflow_profile_at:
         scripts("pypsa-at/build_inflow_profile_at.py")
 
 
-if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
-    "primary",
-    "archive",
-]:
-
-    rule build_inflow_totals_per_region_at:
-        input:
-            powerplants=resources("powerplants.csv"),
-            hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
-            tyndp_zones="data/pypsa-at/tyndp_zones.csv",
-            hydro_inflow_targets=branch(
-                config_provider("mods", "update_hydro_capacities_AT", "enable"),
-                resources("hydro_inflow_targets.csv"),
-            ),
-            costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
-            code_files=at_code(scripts("pypsa-at/build_inflow_totals_per_region_at.py")),
-        output:
-            totals=resources("inflow_totals_per_region.csv"),
-        log:
-            logs("inflow_totals_per_region.log"),
-        benchmark:
-            benchmarks("inflow_totals_per_region")
-        resources:
-            mem_mb=5000,
-        params:
-            consider_efficiency_classes=config_provider(
-                "clustering", "consider_efficiency_classes"
-            ),
-            aggregation_strategies=config_provider(
-                "clustering", "aggregation_strategies"
-            ),
-            exclude_carriers=config_provider("clustering", "exclude_carriers"),
-            hydro=config_provider("renewable", "hydro"),
-            snapshots=config_provider("snapshots"),
-            drop_leap_day=config_provider("enable", "drop_leap_day"),
-            admin_levels=config_provider("clustering", "administrative"),
-            custom_clustering=custom_clustering_at,
-            update_hydro_capacities_AT=config_provider(
-                "mods", "update_hydro_capacities_AT", "enable"
-            ),
-        message:
-            "Building hydropower inflow totals per region"
-        script:
-            scripts("pypsa-at/build_inflow_totals_per_region_at.py")
+rule build_inflow_totals_per_region_at:
+    input:
+        powerplants=resources("powerplants.csv"),
+        hydro_inflows=branch(tyndp_enabled(), tyndp_extract("hydro_inflows")),
+        pemmdb_capacities=branch(tyndp_enabled(), tyndp_extract("pemmdb_capacities")),
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
+        hydro_inflow_targets=branch(
+            config_provider("mods", "update_hydro_capacities_AT", "enable"),
+            resources("hydro_inflow_targets.csv"),
+        ),
+        costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
+        code_files=at_code(scripts("pypsa-at/build_inflow_totals_per_region_at.py")),
+    output:
+        totals=resources("inflow_totals_per_region.csv"),
+    log:
+        logs("inflow_totals_per_region.log"),
+    benchmark:
+        benchmarks("inflow_totals_per_region")
+    resources:
+        mem_mb=5000,
+    params:
+        consider_efficiency_classes=config_provider(
+            "clustering", "consider_efficiency_classes"
+        ),
+        aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
+        exclude_carriers=config_provider("clustering", "exclude_carriers"),
+        hydro=config_provider("renewable", "hydro"),
+        tyndp=config_provider("mods", "tyndp"),
+        admin_levels=config_provider("clustering", "administrative"),
+        custom_clustering=custom_clustering_at,
+        update_hydro_capacities_AT=config_provider(
+            "mods", "update_hydro_capacities_AT", "enable"
+        ),
+    message:
+        "Building hydropower inflow totals per region"
+    script:
+        scripts("pypsa-at/build_inflow_totals_per_region_at.py")
 
 
 rule build_inflows_per_region_at:
@@ -678,7 +699,7 @@ rule build_klien_ror_corridor_at:
 
 rule build_hydro_corridors_at:
     input:
-        hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
+        pemmdb_capacities=branch(tyndp_enabled(), tyndp_extract("pemmdb_capacities")),
         tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         powerplants=resources("powerplants.csv"),
         klien_ror_corridor=branch(
@@ -709,6 +730,7 @@ rule build_hydro_corridors_at:
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
         ),
+        tyndp=config_provider("mods", "tyndp"),
         skip_countries=config_provider("mods", "PEMMDB_corridors", "skip_countries"),
         renewable_carriers=config_provider("electricity", "renewable_carriers"),
     message:
@@ -744,7 +766,7 @@ rule build_corridors_at:
     input:
         hydro=resources("corridors/hydro.csv"),
         pemmdb=branch(
-            config_provider("mods", "PEMMDB_corridors", "enable"),
+            tyndp_enabled("PEMMDB_corridors"),
             resources("corridors/pemmdb.csv"),
         ),
         code_files=at_code(scripts("pypsa-at/build_corridors_at.py")),
@@ -758,6 +780,7 @@ rule build_corridors_at:
         planning_horizons=config_provider("planning_horizons"),
         corridors=config_provider("mods", "corridors"),
         pemmdb_enable=config_provider("mods", "PEMMDB_corridors", "enable"),
+        tyndp_enable=config_provider("mods", "tyndp", "enable"),
         adjustments=config_provider("adjustments"),
     message:
         "Joining the sources into the corridor register"

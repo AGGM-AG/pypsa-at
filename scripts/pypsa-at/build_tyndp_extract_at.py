@@ -49,6 +49,7 @@ from build_tyndp_pemmdb_data import (  # noqa: E402
     read_pemmdb_data,
 )
 
+from mods.utils import TYNDP_NO_SCENARIO  # noqa: E402
 from scripts._helpers import configure_logging, set_scenario_config  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,6 @@ TABLES = [
     "h2_imports",
     "h2_import_profiles",
 ]
-NO_SCENARIO = "none"
 
 THERMAL_TECHS = [k for k, v in PEMMDB_SHEET_MAPPING.items() if v == "Thermal"]
 # PEMMDB sheets PyPSA-AT reads and the vendored parser of each
@@ -390,7 +390,7 @@ if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
 
-        snakemake = mock_snakemake("build_tyndp_extract")
+        snakemake = mock_snakemake("build_tyndp_extract_at")
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
@@ -410,19 +410,21 @@ if __name__ == "__main__":
         "thermal_parameters": add_identity(
             extract_thermal_parameters(Path(snakemake.input.common_data)),
             edition,
-            NO_SCENARIO,
+            TYNDP_NO_SCENARIO,
         ),
         "ntc": add_identity(
-            extract_ntc(Path(snakemake.input.elec_reference_grid)), edition, NO_SCENARIO
+            extract_ntc(Path(snakemake.input.elec_reference_grid)),
+            edition,
+            TYNDP_NO_SCENARIO,
         ),
         "hydro_inflows": add_identity(
             extract_hydro_inflows(Path(snakemake.input.hydro_inflows), years),
             edition,
-            NO_SCENARIO,
+            TYNDP_NO_SCENARIO,
         ),
         # the hydrogen tables name their own scenario (``All``: no split)
-        "h2_imports": add_identity(corridors, edition, NO_SCENARIO),
-        "h2_import_profiles": add_identity(profiles, edition, NO_SCENARIO),
+        "h2_imports": add_identity(corridors, edition, TYNDP_NO_SCENARIO),
+        "h2_import_profiles": add_identity(profiles, edition, TYNDP_NO_SCENARIO),
     }
     for name, table in tables.items():
         path = snakemake.output[name]

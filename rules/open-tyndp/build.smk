@@ -211,31 +211,6 @@ rule build_tyndp_transmission_projects:
         scripts("open-tyndp/build_tyndp_transmission_projects.py")
 
 
-rule build_tyndp_transmission_trajectories:
-    input:
-        invest_grid=rules.retrieve_open_tyndp.output.invest_grid,
-        elec_reference_grid=rules.retrieve_open_tyndp.output.elec_reference_grid,
-        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
-        code_files=at_code(scripts("pypsa-at/build_tyndp_transmission_trajectories.py")),
-    output:
-        tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
-    log:
-        logs("build_tyndp_transmission_trajectories.log"),
-    benchmark:
-        benchmarks("build_tyndp_transmission_trajectories")
-    threads: 1
-    resources:
-        mem_mb=1000,
-    params:
-        countries=config_provider("countries"),
-        admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
-    message:
-        "Building TYNDP transmission capacity trajectories"
-    script:
-        scripts("pypsa-at/build_tyndp_transmission_trajectories.py")
-
-
 if config.get("sector", {}).get("h2_topology_tyndp", False):
 
     rule build_tyndp_h2_network:

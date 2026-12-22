@@ -20,14 +20,18 @@ Outputs
 """
 
 import logging
-from pathlib import Path
 
 import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constants import HYDRO_CARRIER_MAPPING
 from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
-from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
+from mods.utils import (
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    select_tyndp,
+    tyndp_proxies,
+)
 from scripts._helpers import (
     configure_logging,
     load_costs,
@@ -38,46 +42,28 @@ from scripts.add_electricity import load_and_aggregate_powerplants
 logger = logging.getLogger(__name__)
 
 
-def extract_hydro_capacities_tyndp(
-    hydro_inflows_dir: str,
-) -> pd.DataFrame:
+def extract_hydro_capacities_tyndp(capacities: pd.DataFrame) -> pd.Series:
     """
-    Extract PEMMDB hydropower capacities from Excel files.
-
-    Reads all Excel files in hydro_inflows_dir/.
+    PEMMDB hydropower capacities per TYNDP year, market node and type.
 
     Parameters
     ----------
-    hydro_inflows_dir
-        Directory for the hydro inflows data
+    capacities
+        PEMMDB capacities of the TYNDP extract, one edition and scenario.
 
     Returns
     -------
-    hydro_capacities
-        DataFrame of capacities for hydro components
+    :
+        Values indexed by ``year`` (str), ``region`` (market node) and
+        ``carrier`` (PEMMDB hydro type).
     """
-    hydro_dir = Path(hydro_inflows_dir)
-    years = [p.name for p in hydro_dir.iterdir() if p.is_dir()]
-    market_info_data = []  # {country: {label: value}}
-    for year in years:
-        subdir = hydro_dir / year
-        excel_files = sorted(subdir.glob("*.xlsx"))
-        for excel_file in excel_files:
-            logger.info(f"Processing {excel_file.name}")
-            parts = excel_file.stem.split("_")
-            country_code = parts[1]
-
-            df_market = pd.read_excel(
-                excel_file, sheet_name="MarketNodeInfo", header=5, index_col=0
-            )
-            df_market.index.name = "carrier"
-            df_market.columns = pd.MultiIndex.from_tuples(
-                [(year, country_code)], names=["year", "region"]
-            )
-            market_info_data.append(df_market.T.stack().rename("value"))
-
-    market_info_df = pd.concat(market_info_data)
-    return market_info_df.fillna(0)
+    hydro = capacities[capacities["pemmdb_carrier"] == "Hydro"]
+    return (
+        hydro.assign(year=hydro["year"].astype(str))
+        .rename(columns={"market_node": "region", "pemmdb_type": "carrier"})
+        .groupby(["year", "region", "carrier"])["value"]
+        .sum()
+    )
 
 
 def _map_index(
@@ -125,31 +111,6 @@ def _map_index(
         pd.concat([idx.iloc[:, :loc], mapped, idx.iloc[:, loc:]], axis=1)
     )
     return out
-
-
-def convert_storage_volumes_to_mwh(market_info: pd.Series) -> pd.Series:
-    """
-    Convert the PEMMDB storage volumes from GWh to the network's MWh.
-
-    PEMMDB reports turbine and pump capacities in MW, which matches the
-    network's ``p_nom``, but storage volumes in GWh, while ``Store-e_nom`` is
-    in MWh. Without the conversion every store corridor is a thousand times
-    too small and blocks all storage expansion.
-
-    Parameters
-    ----------
-    market_info
-        Corridor values indexed by (year, region, carrier, variable, sense).
-
-    Returns
-    -------
-    :
-        The series with ``Store-e_nom`` rows multiplied by 1,000.
-    """
-    market_info = market_info.copy()
-    is_volume = market_info.index.get_level_values("variable") == "Store-e_nom"
-    market_info[is_volume] *= 1e3
-    return market_info
 
 
 def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.DataFrame:
@@ -378,9 +339,30 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
         # row may name a carrier the network lacks (F-SC-02-REQ-02 crit. 5)
         logger.info("No hydro in electricity.renewable_carriers: no hydro rows.")
         return pd.DataFrame(columns=[*KEY_COLUMNS, *map(str, horizons)])
-    market_info = extract_hydro_capacities_tyndp(snakemake.input.hydro_inflows)
-
     zones = read_tyndp_zones(snakemake.input.tyndp_zones)
+    if not snakemake.params.tyndp["enable"]:
+        # no TYNDP data (mods.tyndp): only the KLIEN rows of Austria remain
+        logger.info("TYNDP data disabled (mods.tyndp): no PEMMDB hydro rows.")
+        empty = pd.Series(
+            [],
+            index=pd.MultiIndex.from_arrays(
+                [[]] * 5, names=["year", "region", "carrier", "variable", "sense"]
+            ),
+            name="value",
+            dtype=float,
+        )
+        rows = apply_klien_hydro_buildout_at(empty, snakemake)
+        if rows.empty:
+            return pd.DataFrame(columns=[*KEY_COLUMNS, *map(str, horizons)])
+        return to_register(rows, horizons, tyndp_proxies(zones))
+    market_info = extract_hydro_capacities_tyndp(
+        select_tyndp(
+            pd.read_parquet(snakemake.input.pemmdb_capacities),
+            snakemake.params.tyndp,
+            "pemmdb_capacities",
+        )
+    )
+
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
     )
@@ -390,7 +372,6 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     )
     market_info = market_info[market_info.index.isin(market_info.index.dropna())]
     market_info = market_info.groupby(level=market_info.index.names).sum().abs()
-    market_info = convert_storage_volumes_to_mwh(market_info)
     market_info = drop_skip_countries(market_info, snakemake.params.skip_countries)
     market_info = filter_market_data(snakemake, market_info)
     market_info = market_info.sort_index()

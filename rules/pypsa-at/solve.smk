@@ -23,7 +23,7 @@ use rule solve_network_de as solve_network_at with:
         **rules.solve_network_de.input,
         tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_transmission_trajectories=branch(
-            config_provider("mods", "tyndp_cross_border_flow_limits", "enable"),
+            tyndp_enabled("tyndp_cross_border_flow_limits"),
             resources("tyndp_transmission_trajectories.csv"),
         ),
         corridors=branch(

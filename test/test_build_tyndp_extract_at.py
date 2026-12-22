@@ -2,11 +2,11 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Unit tests for scripts/pypsa-at/build_tyndp_extract.py (F-OT-02-REQ-03)."""
+"""Unit tests for scripts/pypsa-at/build_tyndp_extract_at.py (F-OT-02-REQ-03)."""
 
 import pandas as pd
 import pytest
-from build_tyndp_extract import (
+from build_tyndp_extract_at import (
     add_identity,
     annual_inflow,
     extract_h2_imports,

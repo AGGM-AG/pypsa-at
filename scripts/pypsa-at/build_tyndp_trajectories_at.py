@@ -28,34 +28,12 @@ import logging
 import numpy as np
 import pandas as pd
 
-from mods.utils import read_tyndp_zones
+from mods.utils import read_tyndp_zones, select_tyndp
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
 
 COLUMNS = ["bus", "pypsa_eur_carrier", "scenario", "pyear", "p_nom_min", "p_nom_max"]
-
-
-def select_tyndp(
-    table: pd.DataFrame, edition: str, scenario: str, name: str
-) -> pd.DataFrame:
-    """
-    Rows of one TYNDP edition and scenario of an extract table.
-
-    Raises
-    ------
-    ValueError
-        If the extract holds no rows of the configured edition and scenario,
-        so a scenario override never falls back silently (F-OT-02-REQ-02).
-    """
-    rows = table[(table["edition"] == edition) & (table["scenario"] == scenario)]
-    if rows.empty:
-        available = sorted(set(zip(table["edition"], table["scenario"])))
-        raise ValueError(
-            f"TYNDP extract table {name} has no rows for edition {edition}, "
-            f"scenario {scenario}; it holds {available}."
-        )
-    return rows
 
 
 def map_carriers(capacities: pd.DataFrame, carrier_map: pd.DataFrame) -> pd.DataFrame:
@@ -165,10 +143,7 @@ if __name__ == "__main__":
 
     tyndp = snakemake.params.tyndp
     capacities = select_tyndp(
-        pd.read_parquet(snakemake.input.pemmdb_capacities),
-        str(tyndp["edition"]),
-        tyndp["scenario"],
-        "pemmdb_capacities",
+        pd.read_parquet(snakemake.input.pemmdb_capacities), tyndp, "pemmdb_capacities"
     )
     trajectories = build_trajectories(
         capacities,

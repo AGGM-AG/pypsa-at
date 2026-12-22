@@ -341,7 +341,7 @@ if ENERGIEMOSAIK_AT["source"] in ["primary", "build", "archive"]:
 
 
 # TYNDP extract (F-OT-02-REQ-03): one Parquet table per TYNDP dataset PyPSA-AT reads.
-# source "build": build_tyndp_extract rebuilds the tables from the raw TYNDP 2026 files
+# source "build": build_tyndp_extract_at rebuilds the tables from the raw TYNDP 2026 files
 # (retrieve_tyndp_2026 in rules/open-tyndp/retrieve.smk).
 # source "archive": fetch the tables from the Zenodo record.
 TYNDP_EXTRACT_TABLES = [
@@ -359,9 +359,25 @@ def tyndp_extract(table: str) -> str:
     return f"{TYNDP_EXTRACT_AT['folder']}/{table}.parquet"
 
 
+def tyndp_enabled(*blocks: str):
+    """
+    Condition for branch(): TYNDP data on (mods.tyndp) and every named mods block on.
+
+    With mods.tyndp.enable false no TYNDP rule or download enters the graph
+    and every TYNDP consumer keeps the upstream behaviour (F-OT-02-REQ-06).
+    """
+
+    def condition(w) -> bool:
+        return config_provider("mods", "tyndp", "enable")(w) and all(
+            config_provider("mods", block, "enable")(w) for block in blocks
+        )
+
+    return condition
+
+
 if TYNDP_EXTRACT_AT["source"] == "build":
 
-    rule build_tyndp_extract:
+    rule build_tyndp_extract_at:
         input:
             pemmdb=rules.retrieve_tyndp_2026.output.pemmdb,
             common_data=rules.retrieve_tyndp_2026.output.common_data,
@@ -369,7 +385,7 @@ if TYNDP_EXTRACT_AT["source"] == "build":
             hydro_inflows=rules.retrieve_tyndp_2026.output.hydro_inflows,
             h2_imports=rules.retrieve_tyndp_2026.output.h2_imports,
             h2_import_profiles=rules.retrieve_tyndp_2026.output.h2_import_profiles,
-            code_files=at_code(scripts("pypsa-at/build_tyndp_extract.py"))
+            code_files=at_code(scripts("pypsa-at/build_tyndp_extract_at.py"))
             + [
                 "scripts/open-tyndp/build_tyndp_pemmdb_data.py",
                 "scripts/open-tyndp/_sb_helpers.py",
@@ -377,7 +393,7 @@ if TYNDP_EXTRACT_AT["source"] == "build":
         output:
             **{table: tyndp_extract(table) for table in TYNDP_EXTRACT_TABLES},
         log:
-            logs_shared("build_tyndp_extract.log"),
+            logs_shared("build_tyndp_extract_at.log"),
         resources:
             mem_mb=8000,
         params:
@@ -387,7 +403,7 @@ if TYNDP_EXTRACT_AT["source"] == "build":
         message:
             "Building the PyPSA-AT TYNDP extract from the raw TYNDP files"
         script:
-            scripts("pypsa-at/build_tyndp_extract.py")
+            scripts("pypsa-at/build_tyndp_extract_at.py")
 
 elif TYNDP_EXTRACT_AT["source"] == "archive":
 

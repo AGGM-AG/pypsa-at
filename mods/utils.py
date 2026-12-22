@@ -27,8 +27,12 @@ __all__ = [
     "get_tyndp_location",
     "read_tyndp_zones",
     "resolve_tyndp_locations",
+    "select_tyndp",
     "tyndp_proxies",
 ]
+
+# scenario of the TYNDP extract tables that do not depend on the TYNDP scenario
+TYNDP_NO_SCENARIO = "none"
 
 
 def get_tyndp_location(n: pypsa.Network, zones: pd.DataFrame) -> dict[str, str]:
@@ -452,6 +456,47 @@ def read_tyndp_zones(path: str | Path) -> pd.DataFrame:
     if zones.duplicated(["market_node", "carrier", "country"]).any():
         raise ValueError(f"{path}: duplicate market_node/carrier/country rows")
     return zones
+
+
+def select_tyndp(table: pd.DataFrame, tyndp: dict, name: str) -> pd.DataFrame:
+    """
+    Rows of the run's TYNDP edition and scenario of a TYNDP extract table.
+
+    A table whose data do not depend on the TYNDP scenario (NTC, hydro inflows,
+    H2 imports) holds the scenario ``none``; its rows apply to every scenario.
+
+    Parameters
+    ----------
+    table
+        A table of the TYNDP extract, with ``edition`` and ``scenario`` columns.
+    tyndp
+        The ``mods.tyndp`` configuration block with ``edition`` and ``scenario``.
+    name
+        The table name, for the error message.
+
+    Returns
+    -------
+    :
+        The matching rows, without the ``edition`` and ``scenario`` columns.
+
+    Raises
+    ------
+    ValueError
+        If the table holds no row of the configured edition and scenario, so a
+        scenario override never falls back silently (F-OT-02-REQ-02).
+    """
+    edition, scenario = str(tyndp["edition"]), str(tyndp["scenario"])
+    rows = table[
+        (table["edition"].astype(str) == edition)
+        & table["scenario"].isin([scenario, TYNDP_NO_SCENARIO])
+    ]
+    if rows.empty:
+        available = sorted(set(zip(table["edition"], table["scenario"])))
+        raise ValueError(
+            f"TYNDP extract table {name} has no rows for edition {edition}, "
+            f"scenario {scenario}; it holds {available}."
+        )
+    return rows.drop(columns=["edition", "scenario"])
 
 
 def tyndp_proxies(zones: pd.DataFrame) -> dict[str, str]:

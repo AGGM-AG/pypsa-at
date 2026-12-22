@@ -20,7 +20,7 @@ from pypsa import NetworkCollection
 from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
 from mods.utils import network_config
-from scripts._helpers import get_rdir, get_run_path
+from scripts._helpers import get_rdir, get_run_path, load_data_versions
 from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
@@ -202,6 +202,45 @@ def _get_config(config, keys, default=_ABSENT):
 TYNDP_ZONES_CSV = (
     pathlib.Path(__file__).parents[1] / "data" / "pypsa-at" / "tyndp_zones.csv"
 )
+
+
+def tyndp_extract_table(n, root: pathlib.Path, table: str) -> pd.DataFrame:
+    """
+    Read a table of the TYNDP extract that the run of a network resolved.
+
+    Parameters
+    ----------
+    n
+        A solved network whose ``n.meta`` holds the run config.
+    root
+        The project root directory.
+    table
+        The table name, e.g. ``pemmdb_capacities``.
+
+    Returns
+    -------
+    :
+        The rows of the run's TYNDP edition and scenario (F-OT-02-REQ-02).
+    """
+    from mods.utils import select_tyndp
+
+    config = network_config(n)
+    dataset = config["data"]["tyndp-extract-at"]
+    versions = load_data_versions(
+        *(root / file for file in config["data"]["version_files"])
+    )
+    rows = versions[
+        (versions["dataset"] == "tyndp-extract-at")
+        & (versions["source"] == dataset["source"])
+        & versions["supported"]
+    ]
+    if dataset["version"] == "latest":
+        rows = rows[rows["latest"]]
+    else:
+        rows = rows[rows["version"] == str(dataset["version"])]
+    folder = root / "data" / "tyndp-extract-at" / dataset["source"]
+    path = folder / rows["version"].squeeze() / f"{table}.parquet"
+    return select_tyndp(pd.read_parquet(path), config["mods"]["tyndp"], table)
 
 
 def run_resource_path(n, root: pathlib.Path, filename: str) -> pathlib.Path:

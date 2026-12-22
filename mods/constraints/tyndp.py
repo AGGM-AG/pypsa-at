@@ -66,7 +66,10 @@ def constraint_ntc_flow_limits(
     * Constraints are time-varying (one inequality per snapshot) and are
       therefore **not** registered as ``GlobalConstraint`` network objects.
     """
-    if not snakemake.params.mods["tyndp_cross_border_flow_limits"]["enable"]:
+    mods = snakemake.params.mods
+    if not (
+        mods["tyndp"]["enable"] and mods["tyndp_cross_border_flow_limits"]["enable"]
+    ):
         logger.info("TYNDP cross-border flow limits disabled — skipping.")
         return
     years_with_ntcs = snakemake.params.mods["tyndp_lower_bounds"]["years"]

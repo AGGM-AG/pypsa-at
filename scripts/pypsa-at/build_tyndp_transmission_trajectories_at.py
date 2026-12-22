@@ -18,7 +18,7 @@ import logging
 
 import pandas as pd
 
-from mods.utils import read_tyndp_zones, resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations, select_tyndp
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -138,7 +138,7 @@ def ntc_per_horizon(ntc: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
     )[["FROM NODE", "TO NODE", *CAPACITY_COLUMNS, "year"]]
 
 
-def build_tyndp_transmission_trajectories(
+def build_tyndp_transmission_trajectories_at(
     ntc: pd.DataFrame, location_mapping: dict, horizons: list[int]
 ) -> pd.DataFrame:
     """
@@ -178,8 +178,10 @@ def main(snakemake) -> None:
         read_tyndp_zones(snakemake.input.tyndp_zones),
         countries=snakemake.params.countries,
     )
-    tyndp_transmission = build_tyndp_transmission_trajectories(
-        pd.read_parquet(snakemake.input.ntc),
+    tyndp_transmission = build_tyndp_transmission_trajectories_at(
+        select_tyndp(
+            pd.read_parquet(snakemake.input.ntc), snakemake.params.tyndp, "ntc"
+        ),
         location_mapping,
         [int(year) for year in snakemake.params.planning_horizons],
     )
@@ -192,7 +194,7 @@ if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
 
-        snakemake = mock_snakemake("build_tyndp_transmission_trajectories")
+        snakemake = mock_snakemake("build_tyndp_transmission_trajectories_at")
     configure_logging(snakemake)
     set_scenario_config(snakemake)
     main(snakemake)

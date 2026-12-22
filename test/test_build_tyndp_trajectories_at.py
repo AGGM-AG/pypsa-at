@@ -6,13 +6,9 @@
 
 import pandas as pd
 import pytest
-from build_tyndp_trajectories_at import (
-    build_trajectories,
-    interpolate_horizons,
-    select_tyndp,
-)
+from build_tyndp_trajectories_at import build_trajectories, interpolate_horizons
 
-from mods.utils import read_tyndp_zones
+from mods.utils import read_tyndp_zones, select_tyndp
 from test.conftest import TYNDP_ZONES_CSV
 
 CARRIER_MAP = pd.read_csv("data/pypsa-at/pemmdb_technology_map.csv")
@@ -35,7 +31,16 @@ def _capacity(node, carrier, type_, year, value, quantity="p_nom"):
 def test_select_tyndp_fails_on_a_missing_scenario():
     table = pd.DataFrame([_capacity("AT00", "Wind", "Onshore wind e-market", 2030, 1)])
     with pytest.raises(ValueError, match="no rows for edition 2026, scenario DE"):
-        select_tyndp(table, "2026", "DE", "pemmdb_capacities")
+        select_tyndp(table, {"edition": 2026, "scenario": "DE"}, "pemmdb_capacities")
+
+
+def test_select_tyndp_keeps_scenario_independent_rows():
+    table = pd.DataFrame(
+        {"edition": ["2026", "2026", "2024"], "scenario": ["none", "DE", "none"]}
+    ).assign(value=[1, 2, 3])
+    out = select_tyndp(table, {"edition": 2026, "scenario": "NT+"}, "ntc")
+    assert out["value"].tolist() == [1]
+    assert list(out.columns) == ["value"]
 
 
 def test_interpolate_horizons_is_linear_inside_and_constant_outside():

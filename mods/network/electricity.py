@@ -234,7 +234,7 @@ def apply_tyndp_transmission_lower_bounds(
       raised if the relevant ``s_max_pu`` or ``p_max_pu`` sum is zero.
     """
     lower_bounds = snakemake.params.mods["tyndp_lower_bounds"]
-    if not lower_bounds["enable"]:
+    if not (snakemake.params.mods["tyndp"]["enable"] and lower_bounds["enable"]):
         logger.info("TYNDP transmission lower bounds disabled — skipping.")
         return
     pyear = int(snakemake.wildcards.horizon)

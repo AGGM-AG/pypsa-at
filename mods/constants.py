@@ -1,17 +1,20 @@
 from frozendict import frozendict
 
+# PEMMDB 2.X hydro type -> (model carrier, register variable, sense); pondage
+# storage has no model counterpart. Turbine and pump capacities in MW, storage
+# volumes in MWh (the vendored PEMMDB parser converts from GWh).
 HYDRO_CARRIER_MAPPING = {
-    "Run of River - MW": ("ror", "Generator-p_nom", "max"),
-    "Pondage - MW": ("ror", "Generator-p_nom", "max"),
-    "Pondage - GWh": ("ror", None, None),
-    "Reservoir - MW": ("hydro discharger", "Link-p_nom", "max"),
-    "Reservoir - GWh": ("hydro store", "Store-e_nom", "max"),
-    "PS Open (turbine) - MW": ("PHS discharger", "Link-p_nom", "max"),
-    "PS Open (pump) - MW": ("PHS charger", "Link-p_nom", "max"),
-    "PS Open - GWh": ("PHS store", "Store-e_nom", "max"),
-    "PS Closed (turbine) - MW": ("PHS discharger", "Link-p_nom", "max"),
-    "PS Closed (pump) - MW": ("PHS charger", "Link-p_nom", "max"),
-    "PS Closed - GWh": ("PHS store", "Store-e_nom", "max"),
+    "Run of River - Turbine": ("ror", "Generator-p_nom", "max"),
+    "Pondage - Turbine": ("ror", "Generator-p_nom", "max"),
+    "Pondage - Reservoir": ("ror", None, None),
+    "Reservoir - Turbine": ("hydro discharger", "Link-p_nom", "max"),
+    "Reservoir - Reservoir": ("hydro store", "Store-e_nom", "max"),
+    "Pump Storage - Turbine": ("PHS discharger", "Link-p_nom", "max"),
+    "Pump Storage - Pump": ("PHS charger", "Link-p_nom", "max"),
+    "Pump Storage - Reservoir": ("PHS store", "Store-e_nom", "max"),
+    "Pure Pump Storage - Turbine": ("PHS discharger", "Link-p_nom", "max"),
+    "Pure Pump Storage - Pump": ("PHS charger", "Link-p_nom", "max"),
+    "Pure Pump Storage - Reservoir": ("PHS store", "Store-e_nom", "max"),
 }
 NUTS2_CODES = {
     "Burgenland": "AT11",

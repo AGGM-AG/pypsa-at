@@ -760,7 +760,8 @@ def _potential_snakemake(tmp_path, enable=True):
         input=SimpleNamespace(corridors=str(path)),
         params=SimpleNamespace(
             mods={
-                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]}
+                "tyndp": {"enable": True},
+                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]},
             }
         ),
         wildcards=SimpleNamespace(horizon="2040"),

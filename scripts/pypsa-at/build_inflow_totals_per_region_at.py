@@ -20,14 +20,17 @@ Outputs
 """
 
 import logging
-from pathlib import Path
 
 import pandas as pd
 
-from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
+from mods.utils import (
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    select_tyndp,
+    tyndp_proxies,
+)
 from scripts._helpers import (
     configure_logging,
-    get_snapshots,
     load_costs,
     set_scenario_config,
 )
@@ -36,83 +39,64 @@ from scripts.add_electricity import load_and_aggregate_powerplants
 logger = logging.getLogger(__name__)
 
 
+# PECD hydro inflow code -> model carrier
+INFLOW_CARRIERS = {"HRR": "ror", "HPI": "ror", "HRI": "hydro", "HOL": "PHS"}
+# PEMMDB turbine capacities that normalise the run-of-river inflow
+ROR_CAPACITY_TYPES = {
+    "Run of River - Turbine": "Run of River - MW",
+    "Pondage - Turbine": "Pondage - MW",
+}
+
+
 def extract_inflow_totals_tyndp(
-    hydro_inflows_dir: str, year: int
+    hydro_inflows: pd.DataFrame, capacities: pd.DataFrame
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Extract hydropower inflow totals from Excel files.
+    Annual inflow energy and run-of-river capacity per market node.
 
-    Reads all Excel files in hydro_inflows_dir/2030/.
-    For each file and each year-dependent sheet, sums all rows matching
-    "Energy Inflow [GWh/day]" or "Energy Inflow [GWh/week]" for column year.
+    The inflow of a node and technology is the mean over all weather
+    scenarios of the first TYNDP year (F-HY-02-REQ-03); the run-of-river and
+    pondage turbine capacities of the same year normalise the run-of-river
+    inflow.
 
     Parameters
     ----------
-    hydro_inflows_dir:
-        Directory for the hydro inflows data
-    year:
-        Year to extract from data
+    hydro_inflows
+        Hydro inflows of the TYNDP extract, MWh/a per weather scenario.
+    capacities
+        PEMMDB capacities of the TYNDP extract.
 
     Returns
     -------
     tuple:
          (inflow_df, market_info_df)
-            - inflow_df: countries x technologies (sheet names)
-            - market_info_df: countries x market node info labels
+            - inflow_df: market nodes x model carriers, MWh/a
+            - market_info_df: market nodes x ``Run of River - MW``,
+              ``Pondage - MW``
     """
-    hydro_dir = Path(hydro_inflows_dir) / "2030"
-    excel_files = sorted(hydro_dir.glob("*.xlsx"))
-
-    # Sheet names to process
-    year_dependent_sheets = [
-        "Run of River - Year Dependent",
-        "Pondage - Year Dependent",
-        "Reservoir - Year Dependent",
-        "PS Open - Year Dependent",
-        "PS Closed - Year Dependent",
-    ]
-
-    # Data structures for outputs
-    inflow_data = {}  # {country: {technology: sum_value}}
-    market_info_data = []  # {country: {label: value}}
-
-    for excel_file in excel_files:
-        logger.info(f"Processing {excel_file.name}")
-        parts = excel_file.stem.split("_")
-        country_code = parts[1]
-        inflow_data[country_code] = {}
-
-        # calamine ready xlsx faster and replaces error cells with NaN
-        with pd.ExcelFile(excel_file, engine="calamine") as workbook:
-            dfs = pd.read_excel(
-                workbook,
-                sheet_name=year_dependent_sheets,
-                header=1,
-                index_col=[0, 1, 2],
-            )
-            # Extract MarketNodeInfo
-            df_market = pd.read_excel(
-                workbook, sheet_name="MarketNodeInfo", header=5, index_col=0
-            )
-
-        # Process year-dependent sheets
-        for sheet_name, df in dfs.items():
-            inflow = df[
-                df.index.get_level_values("Variable").isin(
-                    ["Energy Inflow [GWh/day]", "Energy Inflow [GWh/week]"]
-                )
-            ]
-            # Extract values from year column for matching rows
-            total = inflow[year].sum()
-            inflow_data[country_code][sheet_name] = total
-        df_market.columns = [country_code]
-        market_info_data.append(df_market.T)
-
-    # Convert to DataFrames
-    inflow_df = pd.DataFrame(inflow_data).T
+    year = hydro_inflows["year"].min()
+    inflows = hydro_inflows[hydro_inflows["year"] == year]
+    inflow_df = (
+        inflows.groupby(["market_node", "technology"])["value"]
+        .mean()
+        .unstack("technology")
+        .T.groupby(INFLOW_CARRIERS)
+        .sum()
+        .T.fillna(0.0)
+    )
     inflow_df.index.name = "country"
-    market_info_df = pd.concat(market_info_data)
-
+    ror = capacities[
+        (capacities["year"] == year)
+        & capacities["pemmdb_type"].isin(ROR_CAPACITY_TYPES)
+    ]
+    market_info_df = (
+        ror.pivot_table(
+            index="market_node", columns="pemmdb_type", values="value", aggfunc="sum"
+        )
+        .rename(columns=ROR_CAPACITY_TYPES)
+        .reindex(columns=list(ROR_CAPACITY_TYPES.values()), fill_value=0.0)
+        .fillna(0.0)
+    )
     return inflow_df, market_info_df
 
 
@@ -122,7 +106,7 @@ def process_inflow_per_region(
     location_mapping: dict,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Group PEMMDB inflow data by model carriers
+    Group PEMMDB inflow data by model location
 
     Parameters
     ----------
@@ -130,30 +114,21 @@ def process_inflow_per_region(
         DataFrame containing Inflow Totals
     market_info_df
         DataFrame containing market info data for hydro technologies
+    location_mapping
+        The resolved TYNDP location mapping; nodes outside the run map to None
 
     Returns
     -------
     tuple:
         (inflow_df, market_info_df)
-            - inflow_df: countries x technologies (sheet names)
-            - market_info_df: countries x market node info labels
+            - inflow_df: locations x model carriers, MWh/a
+            - market_info_df: locations x run-of-river capacity labels
     """
     inflow_df = inflow_df.groupby(inflow_df.index.map(location_mapping)).sum()
     market_info_df = market_info_df.groupby(
         market_info_df.index.map(location_mapping)
     ).sum()
 
-    inflow_df *= 1000  # GWh to MWh
-
-    technology_mapping = {
-        "Run of River - Year Dependent": "ror",
-        "Pondage - Year Dependent": "ror",
-        "Reservoir - Year Dependent": "hydro",
-        "PS Open - Year Dependent": "PHS",
-        "PS Closed - Year Dependent": "PHS",
-    }
-
-    inflow_df = inflow_df.T.groupby(technology_mapping).sum().T
     return inflow_df, market_info_df
 
 
@@ -338,9 +313,6 @@ if __name__ == "__main__":
 
     logger.info("Calculating distributed inflow totals totals per region...")
 
-    time = get_snapshots(snakemake.params.snapshots, snakemake.params.drop_leap_day)
-    year = pd.DatetimeIndex(time).year.unique().item()
-
     costs = load_costs(snakemake.input.costs)
     ppl = load_and_aggregate_powerplants(
         snakemake.input.powerplants,
@@ -352,24 +324,38 @@ if __name__ == "__main__":
     ppl = ppl[["bus", "carrier", "p_nom"]]
     ppl = ppl[ppl["carrier"].isin(["PHS", "hydro", "ror"])]
 
-    inflow_df, market_info_df = extract_inflow_totals_tyndp(
-        snakemake.input.hydro_inflows, year
-    )
+    tyndp = snakemake.params.tyndp
+    if tyndp["enable"]:
+        inflow_df, market_info_df = extract_inflow_totals_tyndp(
+            select_tyndp(
+                pd.read_parquet(snakemake.input.hydro_inflows), tyndp, "hydro_inflows"
+            ),
+            select_tyndp(
+                pd.read_parquet(snakemake.input.pemmdb_capacities),
+                tyndp,
+                "pemmdb_capacities",
+            ),
+        )
 
-    zones = read_tyndp_zones(snakemake.input.tyndp_zones)
-    location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-    )
-    inflow_df, market_info_df = process_inflow_per_region(
-        inflow_df, market_info_df, location_mapping
-    )
+        zones = read_tyndp_zones(snakemake.input.tyndp_zones)
+        location_mapping = resolve_tyndp_locations(
+            snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
+        )
+        inflow_df, market_info_df = process_inflow_per_region(
+            inflow_df, market_info_df, location_mapping
+        )
 
-    inflow, region_to_country_mapping = normalize_ror(
-        inflow_df, ppl, market_info_df, tyndp_proxies(zones)
-    )
-    distributed_inflow_df = distribute_inflow_to_powerplants(
-        inflow, ppl, region_to_country_mapping
-    )
+        inflow, region_to_country_mapping = normalize_ror(
+            inflow_df, ppl, market_info_df, tyndp_proxies(zones)
+        )
+        distributed_inflow_df = distribute_inflow_to_powerplants(
+            inflow, ppl, region_to_country_mapping
+        )
+    else:
+        # no TYNDP data (mods.tyndp): only the calibrated Austrian rows below;
+        # every other region keeps the upstream inflow (patch_inflows)
+        logger.info("TYNDP data disabled (mods.tyndp): no PEMMDB inflow totals.")
+        distributed_inflow_df = pd.DataFrame(columns=["bus", "carrier", "inflow"])
 
     if snakemake.params.update_hydro_capacities_AT:
         hydro_inflow_targets = pd.read_csv(snakemake.input.hydro_inflow_targets)

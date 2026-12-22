@@ -184,7 +184,8 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
     and adds an extendable nuclear Link where a band is non-zero
     (:func:`register_extendable_nuclear`). Nuclear stays non-extendable in the
     base year. The bands themselves reach the model as rows of the corridor
-    register. A no-op when ``mods.PEMMDB_corridors.enable`` is ``false``.
+    register. A no-op when ``mods.tyndp.enable`` or
+    ``mods.PEMMDB_corridors.enable`` is ``false``.
 
     Parameters
     ----------
@@ -202,7 +203,7 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
         If the PEMMDB band CSV contains no rows for the current planning horizon.
     """
     cfg = snakemake.params.mods["PEMMDB_corridors"]
-    if not cfg["enable"]:
+    if not (snakemake.params.mods["tyndp"]["enable"] and cfg["enable"]):
         logger.info("PEMMDB bands disabled. Skipping.")
         return
 
@@ -302,8 +303,8 @@ def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
     row (:func:`raise_potentials_to_corridors`). The new values are total
     potentials; :func:`mods.network.potentials.deduct_existing_capacities`
     subtracts the existing capacity afterwards, as for every AT potential. A
-    no-op when
-    ``mods.PEMMDB_corridors.enable`` is ``false``.
+    no-op when ``mods.tyndp.enable`` or ``mods.PEMMDB_corridors.enable`` is
+    ``false``.
 
     Parameters
     ----------
@@ -313,7 +314,7 @@ def apply_pemmdb_potentials(n: pypsa.Network, snakemake: Snakemake) -> None:
         Reads ``input.corridors``, ``params.mods`` and ``wildcards.horizon``.
     """
     cfg = snakemake.params.mods["PEMMDB_corridors"]
-    if not cfg["enable"]:
+    if not (snakemake.params.mods["tyndp"]["enable"] and cfg["enable"]):
         return
     column = str(snakemake.wildcards.horizon)
     corridors = pd.read_csv(

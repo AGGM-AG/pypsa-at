@@ -104,7 +104,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
 
 # Vendored from https://github.com/open-energy-transition/open-tyndp/blob/51cd29e9af79d5c56a922e7bd9f6eb0d8dc12d00/rules/retrieve.smk
 # (Open-TYNDP v0.10, `_unpack_tyndp_2026` and `retrieve_tyndp_2026`). PyPSA-AT changes:
-# only the files build_tyndp_extract reads are retrieved, PEMMDB_CommonData.xlsx is
+# only the files build_tyndp_extract_at reads are retrieved, PEMMDB_CommonData.xlsx is
 # added, the rule runs only for the build path of tyndp-extract-at (F-OT-02-REQ-03).
 if TYNDP_EXTRACT_AT["source"] == "build":
 
