@@ -694,32 +694,35 @@ behaviour PyPSA-AT relies on, so that a merge does not silently break an Austria
 merged. The PyPSA-DE layer is imported separately ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). Both are upstream updates:
 each is a pull request of its own. It names the PyPSA-Eur release or the PyPSA-DE commit it
 brings in and records it in the repository (the reference of the marker check,
-[F-EQ-08-REQ-02](#f-eq-08-req-02--an-automated-check-finds-unmarked-upstream-edits)); it walks every row of the contract ledger and states its status after the
+[F-EQ-08-REQ-02](#f-eq-08-req-02--an-automated-check-finds-unmarked-upstream-edits)); it runs every test of the contract ledger and reports the result after the
 update; it re-applies the marked PyPSA-AT blocks; and it references a 365H and a 3H run of the
-baseline before and after the update. The contract ledger is a file in pypsa-at, written from the
-current code: one row per upstream behaviour the AT layer relies on. EQ owns the ledger; each row
-names the consuming domain, which supplies the row and states its status after the update.
+baseline before and after the update. The contract ledger lives in the tests, not in a separate
+file: one test per upstream behaviour the AT layer relies on, written from the current code and
+marked as an upstream contract. The marker names the behaviour, the AT code that relies on it and
+the consuming domain, which supplies the test; the test result after the update is its status. EQ
+owns the marker.
 
 **Acceptance criteria.**
 1. Every PyPSA-Eur release is merged in its own pull request; every upstream update pull
    request names the PyPSA-Eur release or the PyPSA-DE commit it brings in, and the repository
    file of recorded upstream commits is updated. [I]
-2. The contract ledger exists in pypsa-at. Every row names the upstream behaviour, the AT code
-   that relies on it and its consuming domain, and has a status recorded for the merge. [I]
+2. Every upstream behaviour the AT layer relies on has a test marked as an upstream contract
+   that names the behaviour, the AT code that relies on it and its consuming domain; the update
+   pull request reports the result of these tests. [I]
 3. The pull request references before and after runs of the baseline at 365H and 3H. [I]
 4. After the merge every marked PyPSA-AT block is present. [T]
 
 **Rationale and sources.** PyPSA-Eur is the primary upstream, and every PyPSA-Eur release is
-merged ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). One owner keeps the ledger in one place; the consuming
-domain knows the behaviour it relies on.
+merged ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). The ledger lives in the tests, so it changes with
+the code and needs no list on top of it; the consuming domain knows the behaviour it relies on.
 
 **Depends on.** [F-EQ-08-REQ-02](#f-eq-08-req-02--an-automated-check-finds-unmarked-upstream-edits).
 
 **External dependencies and stakeholders.** WF (file ledger, [F-WF-14-REQ-01](workflow.md#f-wf-14-req-01--ownership-ledger-of-workflow-and-tooling-files)).
 
 **Benefit / effort.** High: it catches defects that exist today and move headline results, such as
-hydro and PHS plants lost in an upstream merge. Medium: the contract ledger and
-the record of upstream commits are set up once; the domains write their own rows.
+hydro and PHS plants lost in an upstream merge. Medium: the contract marker and
+the record of upstream commits are set up once; the domains write their own marked tests.
 
 ### F-EQ-05-REQ-02 — Upstream defects and their workarounds are listed
 
@@ -727,18 +730,20 @@ the record of upstream commits are set up once; the domains write their own rows
 |---|---|---|---|
 | AT / EU | MUST | [T] [I] | [F-EQ-05](../FEATURE-MAP.md#f-eq-05), GG §4.10, PyPSA/pypsa-eur#2191, PyPSA/pypsa-eur#2326 |
 
-**User story.** As an upstream contributor, I want one list of upstream defects that PyPSA-AT
+**User story.** As an upstream contributor, I want to find every upstream defect that PyPSA-AT
 works around, with the condition for removing each workaround, so that a workaround does not
 outlive its reason.
 
-**Description.** Known upstream defects are listed per domain with their upstream issue, the
-Austrian workaround and the condition for removing it. Each workaround keeps working, or fails
+**Description.** Every workaround of a known upstream defect has a test marked as an upstream
+workaround. The marker names the domain, the upstream issue, the location of the workaround and
+the condition for removing it; running the marked tests lists them all. No separate list
+exists. Each workaround keeps working, or fails
 loudly, when the upstream fix arrives. The gas-grid cases are named in `domains/gasgrid.md`.
 
 **Acceptance criteria.**
-1. Every PyPSA-AT workaround of an upstream defect is listed with upstream reference,
-   workaround location and removal condition. [I]
-2. Each listed workaround has a test that fails when the workaround stops having an effect or
+1. Every PyPSA-AT workaround of an upstream defect has a test marked as an upstream workaround
+   with upstream reference, workaround location and removal condition. [I]
+2. Each marked workaround has a test that fails when the workaround stops having an effect or
    conflicts with the upstream fix. [T]
 
 **Rationale and sources.** Feature intent of [F-EQ-05](../FEATURE-MAP.md#f-eq-05). PyPSA-Eur issues #2191 and #2326.
