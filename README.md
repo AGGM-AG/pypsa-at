@@ -64,11 +64,11 @@ modifications that are currently out of scope.
    pixi shell && snakemake -call all_at
    ```
 
-![Rulegraph Rule All PyPSA-AT](docs-at/assets/all_at-rulegraph.png)
+![Rulegraph Rule All PyPSA-AT](all_at-rulegraph.png)
 
 ## 📖 Documentation
 
-More detailed documentation of PyPSA-AT is hosted on [pypsa-at.readthedocs.io](https://pypsa-at.readthedocs.io).
+[pypsa-at.readthedocs.io](https://pypsa-at.readthedocs.io) shows the PyPSA-AT specification that we are implementing. A concise documentation follows after the implementation phase, starting in March 2027.
 
 
 ## ✨ Features

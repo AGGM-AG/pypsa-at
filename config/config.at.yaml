@@ -497,7 +497,7 @@ mods:
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to
-  # the model regions and scaled per planning horizon. See docs-at/explanations/data-flows/electricity-base-load.md
+  # the model regions and scaled per planning horizon. See F-ED-02 in specs/FEATURE-MAP.md
   electricity_base_load:
     enable: true
     distribution_key: energiemosaik  # energiemosaik (CC BY-NC-SA download) | population

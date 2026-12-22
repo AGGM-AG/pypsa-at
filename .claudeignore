@@ -74,7 +74,6 @@ pixi.lock
 public/
 doc/_build/
 _build/
-docs-at/site/
 
 # ── Notebooks & checkpoints ───────────────────────────────────────────────────
 *.ipynb

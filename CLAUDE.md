@@ -20,7 +20,7 @@ Grid Management AG).
 | `test/`                                   | Tests (see *Writing Tests*)         |
 | `specs/`                                  | Requirements (see *Specs and Code Stay in Sync*) |
 | `.claude/skills/specifications/`          | Skill for writing requirements      |
-| `docs-at/`, `mkdocs.yml`                  | AT documentation                    |
+| `mkdocs.yml`                              | Documentation site (renders `specs/`) |
 | `data/versions.csv`                       | Dataset version registry            |
 | `Snakefile`                               | Root entry point (ok to edit)       |
 | `.readthedocs.yml` and other infra files  | ok to edit                          |
@@ -216,7 +216,6 @@ pixi run pytest -m "AT" --result-path="results/{prefix}/{scenario}"  # PyPSA-AT 
 pixi run snakemake rulegraph --cores 1
 pixi run snakemake filegraph --cores 1
 pixi run update-dags                   # regenerate all_at-{rule,file}graph.png in the repo root
-                                       # (move the rulegraph to docs-at/assets/ for the docs)
 
 # Regenerate config defaults + JSON schema after touching scripts/lib/validation
 pixi run generate-config
@@ -261,23 +260,14 @@ To add new analysis/visualization:
 
 ### Writing Documentation
 
-Docs live in `docs-at/`, built with MkDocs. Structure follows:
+Documentation 1.0 is written after the implementation phase, starting in March 2027
+(F-EQ-10-REQ-01). Until then, MkDocs renders `specs/` as the site on
+`pypsa-at.readthedocs.io` (`docs_dir: specs` in `mkdocs.yml`):
 
-| Directory                | Purpose                                       |
-|--------------------------|-----------------------------------------------|
-| `docs-at/explanations/`  | Conceptual background (why things work)       |
-| `docs-at/how-to-guides/` | Task-oriented recipes (how to do X)           |
-| `docs-at/tutorials/`     | Learning-oriented walkthroughs                |
-| `docs-at/reference/`     | Auto-generated API docs — do not edit by hand |
-
-**Adding narrative docs:**
-
-1. Create a `.md` file in the appropriate `docs-at/` subdirectory.
-2. Add an entry to the `nav:` section of `mkdocs.yml`.
-3. Build locally to verify: `pixi run -e doc mkdocs build --strict`
-
-**Available Markdown extensions:** admonitions (`!!! note`), tabbed content (`=== "Tab"`), code blocks with copy
-buttons, Plotly charts, Marimo notebooks, footnotes, cross-references via `[text][module.Symbol]`.
+- `specs/index.md` is the landing page; `specs/assets/` holds the logo.
+- The navigation is built from the files, so a new domain file needs no `mkdocs.yml` edit.
+- Heading anchors are GitHub-style, so links in `specs/` resolve on GitHub and on the site.
+- Build locally to verify: `pixi run -e doc mkdocs build --strict`
 
 ### Writing Tests
 
