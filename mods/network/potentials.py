@@ -15,8 +15,8 @@ still available to the solver.
   potential CSVs, aggregates them to the network clustering, and writes the
   remaining headroom into ``p_nom_max``.
 
-TYNDP PEMMDB trajectory bands follow the same pattern but live in
-:mod:`mods.network.trajectories`.
+TYNDP PEMMDB bands follow the same pattern but live in
+:mod:`mods.network.pemmdb`.
 """
 
 from collections import defaultdict
@@ -185,6 +185,10 @@ def apply_klien_potential_limits(n: pypsa.Network, snakemake: Snakemake) -> None
     Brownfield capacity is estimated via ``n.statistics.installed_capacity()``,
     which captures carry-over from previous myopic periods.
     """
+    if not snakemake.params["klien_potential_limits_enable"]:
+        logger.info("KLIEN potential limits: disabled in config — skipping.")
+        return
+
     technologies = snakemake.params["klien_potential_limits_technologies"]
     if not technologies:
         logger.info("KLIEN potential limits: technologies list is empty — skipping.")
@@ -273,7 +277,7 @@ def deduct_existing_capacities(
 
     Upstream deducts existing (non-extendable) capacities from ``p_nom_max``
     in ``compose_network`` before the AT modifications run. AT limits such as
-    KLIEN potentials and TYNDP trajectories overwrite ``p_nom_max`` with total
+    KLIEN potentials and TYNDP bands overwrite ``p_nom_max`` with total
     potentials afterwards, so the deduction has to be repeated for exactly the
     generators whose ``p_nom_max`` the AT modifications changed. Before the
     merge, the solve-time land-use constraint did this after the AT

@@ -16,9 +16,11 @@ plugin skips its remote checks.
 
 import importlib
 import json
+import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
@@ -40,7 +42,7 @@ CONFIGS = {
 SUMMARISERS = (
     "test.test_rule_interception",
     "test.test_rerun_triggers",
-    "test.test_run_identity",
+    "test.test_feature_toggles",
 )
 
 
@@ -94,6 +96,19 @@ def graph(*configfiles: str) -> dict[str, Any]:
     if result.returncode != 0:
         pytest.fail(f"Building the job graph failed:\n{result.stderr[-3000:]}")
     return json.loads(result.stdout.splitlines()[-1])
+
+
+def graphs(configsets: Iterable[tuple[str, ...]]) -> list[dict[str, Any]]:
+    """
+    :func:`graph` for several configurations, built in parallel subprocesses.
+
+    Configurations already built in this test run come from the cache.
+    """
+    configsets = [tuple(files) for files in configsets]
+    unique = list(dict.fromkeys(configsets))
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+        built = dict(zip(unique, pool.map(lambda files: graph(*files), unique)))
+    return [built[files] for files in configsets]
 
 
 def _summarise(configfiles: list[str]) -> dict[str, Any]:

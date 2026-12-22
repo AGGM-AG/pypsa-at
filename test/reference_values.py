@@ -22,7 +22,4 @@ CI_RELAXED_CHECKS: dict[str, str] = {
     "test_gas_storage_update": (
         "Compares only the regions present in the reduced CI network."
     ),
-    "test_tyndp_trajectory_ceilings": (
-        "Compares only the (location, carrier) pairs present in the reduced CI network."
-    ),
 }

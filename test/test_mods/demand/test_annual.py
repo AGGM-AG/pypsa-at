@@ -2,54 +2,264 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Integration tests for annual demand overrides."""
+"""Tests for the annual industry demand overrides (F-IN-01)."""
+
+from types import SimpleNamespace
 
 import pandas as pd
+import pypsa
+import pytest
 
+from mods.demand.annual import apply_annual_demand_overrides
 from test.conftest import require_config
 
+MAPPING = {"industry": {"electricity": "industry electricity", "methane": "gas"}}
 
-def test_annual_industry_loads_match_input(nc):
-    """Compare annual network Load energy with the prepared override input."""
+# Provisional tolerance of the base-year checks per carrier and Bundesland until
+# VC fixes it (F-VC-05-REQ-05); owner decision D5 on #272.
+REFERENCE_RTOL = 0.01
+
+# Rows where NEA and Energiebilanz place energy differently, with the largest
+# absolute deviation explained (TWh); owner decision D7 on #272. The NEA books
+# 90 TJ (0.025 TWh) petroleum coke to Chemie und Petrochemie in Lower Austria,
+# the Energiebilanz of Lower Austria has no petroleum coke in that sector.
+# Load energy allowed where the Energiebilanz reports none (rounding of the
+# distribution), in TWh.
+ZERO_REFERENCE_ATOL_TWH = 1e-6
+
+KNOWN_DEVIATIONS_TWH = {("AT12", "coal for industry"): 0.03}
+
+# Energiebilanz carrier -> Austrian industry Load carrier, written for this test
+# independently of the build script. Coke is converted with the upstream factor.
+REFERENCE_CARRIERS = {
+    "Steinkohle": "coal for industry",
+    "Braunkohle": "coal for industry",
+    "Brenntorf": "coal for industry",
+    "Petrolkoks": "coal for industry",
+    "Koks": "coke",
+    "Erdöl": "naphtha for industry",
+    "Sonstiger Raffinerieeinsatz": "naphtha for industry",
+    "Benzin": "naphtha for industry",
+    "Petroleum": "naphtha for industry",
+    "Diesel": "naphtha for industry",
+    "Gasöl für Heizzwecke": "naphtha for industry",
+    "Heizöl": "naphtha for industry",
+    "Flüssiggas": "naphtha for industry",
+    "Naphta": "naphtha for industry",
+    "Sonstige": "naphtha for industry",
+    "Raffinerie-Restgas": "naphtha for industry",
+    "Wasserstoff": "H2 for industry",
+    "Erdgas": "gas for industry",
+    "Biogene Brenn- u  Treibstoffe": "solid biomass for industry",
+    "Scheitholz": "solid biomass for industry",
+    "Brennbare Abfälle": "solid biomass for industry",
+    "Elektrische Energie": "industry electricity",
+    "Fernwärme": "low-temperature heat for industry",
+}
+COAL_PER_COKE = 1.366
+
+
+def network(weightings: list[float], dynamic: bool) -> pypsa.Network:
+    """One region with an electricity Load (dynamic or static) and a gas Load."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2025-01-01", periods=len(weightings), freq="h"))
+    n.snapshot_weightings.loc[:, :] = pd.Series(weightings, index=n.snapshots)
+    for carrier in ("industry electricity", "gas"):
+        n.add("Bus", f"AT111 {carrier}", location="AT111", carrier=carrier)
+        n.add("Load", f"AT111 {carrier}", bus=f"AT111 {carrier}", carrier=carrier)
+    if dynamic:
+        n.loads_t.p_set = pd.DataFrame(
+            {"AT111 industry electricity": range(1, len(weightings) + 1)},
+            index=n.snapshots,
+            dtype=float,
+        )
+    return n
+
+
+def apply(n, tmp_path, rows: list[dict]):
+    path = tmp_path / "overrides.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    snakemake = SimpleNamespace(
+        params=SimpleNamespace(
+            annual_demand_overrides={"enable": True, "target_years": [2025]},
+            carrier_to_load_mapping=MAPPING,
+        ),
+        wildcards=SimpleNamespace(horizon="2025"),
+        input=SimpleNamespace(annual_demand_overrides=path),
+    )
+    apply_annual_demand_overrides(n, snakemake)
+
+
+def row(carrier, twh, region="AT111"):
+    return {
+        "year": 2025,
+        "region": region,
+        "sector": "industry",
+        "nea_sector": "Bau",
+        "carrier": carrier,
+        "value_TWh": twh,
+    }
+
+
+def annual_energy(n: pypsa.Network) -> pd.Series:
+    weights = n.snapshot_weightings.generators
+    energy = n.loads.p_set * weights.sum()
+    dynamic = n.loads_t.p_set.mul(weights, axis=0).sum()
+    energy.loc[dynamic.index] = dynamic
+    return energy / 1e6
+
+
+@pytest.mark.parametrize(
+    "weightings",
+    [[2190.0] * 4, [3.0] * 2920, [1.0, 5.0, 10.0, 8744.0], [1.0] * 8760],
+    ids=["365H-like", "3H", "segmented", "1H"],
+)
+@pytest.mark.parametrize("dynamic", [True, False], ids=["profile", "flat"])
+def test_annual_energy_independent_of_resolution(tmp_path, weightings, dynamic):
+    """F-IN-01-REQ-05 criterion 1: the same annual energy at every resolution."""
+    n = network(weightings, dynamic)
+    apply(n, tmp_path, [row("electricity", 3.0), row("methane", 1.5)])
+    energy = annual_energy(n)
+    assert energy["AT111 industry electricity"] == pytest.approx(3.0)
+    assert energy["AT111 gas"] == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("dynamic", [True, False], ids=["profile", "flat"])
+def test_part_of_a_year_gets_its_share_of_the_annual_target(tmp_path, dynamic):
+    """One week of daily snapshots, as in the CI configuration."""
+    n = network([24.0] * 7, dynamic)
+    apply(n, tmp_path, [row("electricity", 8.76), row("methane", 4.38)])
+    energy = annual_energy(n)
+    assert energy["AT111 industry electricity"] == pytest.approx(8.76 * 168 / 8760)
+    assert energy["AT111 gas"] == pytest.approx(4.38 * 168 / 8760)
+
+
+def test_profile_is_rescaled_with_its_shape(tmp_path):
+    n = network([2920.0] * 3, dynamic=True)  # one full year
+    apply(n, tmp_path, [row("electricity", 0.03504)])  # twice the profile energy
+    assert n.loads_t.p_set["AT111 industry electricity"].tolist() == pytest.approx(
+        [2.0, 4.0, 6.0]
+    )
+
+
+def test_positive_target_without_load_stops(tmp_path):
+    n = network([1.0, 1.0], dynamic=False)
+    with pytest.raises(ValueError, match="No Load 'gas' in AT112"):
+        apply(n, tmp_path, [row("methane", 1.0, region="AT112")])
+
+
+def test_zero_target_without_load_is_skipped(tmp_path):
+    n = network([1.0, 1.0], dynamic=False)
+    apply(n, tmp_path, [row("methane", 0.0, region="AT112")])
+
+
+def test_target_with_several_loads_stops(tmp_path):
+    n = network([1.0, 1.0], dynamic=False)
+    n.add("Load", "AT111 gas 2", bus="AT111 gas", carrier="gas")
+    with pytest.raises(ValueError, match="Several Loads"):
+        apply(n, tmp_path, [row("methane", 1.0)])
+
+
+def test_profile_without_energy_stops(tmp_path):
+    n = network([1.0, 1.0], dynamic=True)
+    n.loads_t.p_set.loc[:, :] = 0.0
+    with pytest.raises(ValueError, match="would set it to zero"):
+        apply(n, tmp_path, [row("electricity", 1.0)])
+
+
+def test_unmapped_carrier_stops(tmp_path):
+    n = network([1.0, 1.0], dynamic=False)
+    with pytest.raises(ValueError, match="No demand.carrier_to_load_mapping entry"):
+        apply(n, tmp_path, [row("plasma", 1.0)])
+
+
+def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
+    """
+    Austrian industry on the gate boundary from the Energiebilanz alone.
+
+    Sectoral final energy of the 13 industry sectors, without Gichtgas,
+    Kokereigas and ambient heat, plus non-energy use without bitumen and
+    lubricants, plus blast-furnace input; coke in coal equivalent.
+    """
+    rows = energiebilanz[
+        energiebilanz["year"].eq(year)
+        & energiebilanz["nuts"].ne("AT")
+        & energiebilanz["carrier"].isin(REFERENCE_CARRIERS)
+        & energiebilanz["item"].isin(
+            [
+                "Energetischer Endverbrauch",
+                "Nichtenergetischer Verbrauch",
+                "Umwandlungseinsatz Hochofen",
+            ]
+        )
+    ].copy()
+    rows["load"] = rows["carrier"].map(REFERENCE_CARRIERS)
+    coke = rows["load"].eq("coke")
+    rows.loc[coke, "value_TWh"] *= COAL_PER_COKE
+    rows.loc[coke, "load"] = "coal for industry"
+    return rows.groupby(["nuts", "load"])["value_TWh"].sum()
+
+
+def model_loads(n: pypsa.Network) -> pd.Series:
+    regions = n.loads.bus.map(n.buses.location).fillna(n.loads.bus)
+    austria = regions.str.startswith("AT") & n.loads.carrier.isin(
+        set(REFERENCE_CARRIERS.values())
+    )
+    # energy of the modelled period, extrapolated to a year (the targets are annual)
+    nyears = n.snapshot_weightings.generators.sum() / 8760
+    energy = annual_energy(n)[austria] / nyears
+    parent = regions[austria].map(lambda r: "AT33" if r == "AT333" else r[:4])
+    return energy.groupby([parent, n.loads.carrier[austria]]).sum()
+
+
+@pytest.mark.AT
+def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
+    """
+    F-IN-01-REQ-07 criteria 1 and 2 [V], F-IN-01-REQ-02 criterion 1.
+
+    The expected values come from the Energiebilanz, not from the NEA tables
+    the build script reads, nor from its output.
+    """
     override_config = require_config(
         nc, "industry", "annual_demand_overrides", enable=False
     )
-    carrier_mapping = require_config(nc, "demand", "carrier_to_load_mapping")
+    data = require_config(nc, "data", "energiebilanz-at")
+    path = (
+        project_root
+        / "data"
+        / "energiebilanz-at"
+        / data["source"]
+        / str(data["version"])
+        / "energiebilanz_at.csv"
+    )
+    energiebilanz = pd.read_csv(path, keep_default_na=False)
 
-    target_years = {str(year) for year in override_config["target_years"]}
     checked = False
-
-    for year, network in nc.networks.items():
-        if str(year) not in target_years:
+    for year, n in nc.networks.items():
+        if int(year) not in override_config["target_years"]:
             continue
-
-        overrides = pd.DataFrame.from_dict(
-            network.meta["resources"]["industrial_demand_overrides"]
+        expected = reference(energiebilanz, int(year))
+        actual = model_loads(n).reindex(expected.index, fill_value=0.0)
+        national = pd.concat(
+            [expected.groupby(level=1).sum(), actual.groupby(level=1).sum()],
+            axis=1,
+            keys=["reference", "model"],
         )
-        overrides = overrides[overrides["year"].eq(int(year))].copy()
-        overrides["load_carrier"] = [
-            carrier_mapping[sector][carrier]
-            for sector, carrier in zip(overrides["sector"], overrides["carrier"])
-        ]
-        expected = overrides.groupby(["region", "load_carrier"])["value_TWh"].sum()
-
-        regions = network.loads.bus.map(network.buses.location).fillna(
-            network.loads.bus
-        )
-        weights = network.snapshot_weightings["generators"]
-        actual = network.loads.p_set * weights.sum()
-        dynamic = network.loads_t.p_set.mul(weights, axis=0).sum()
-        actual.loc[dynamic.index] = dynamic
-        actual = actual.groupby([regions, network.loads.carrier]).sum() / 1e6
-
-        pd.testing.assert_series_equal(
-            actual.reindex(expected.index),
-            expected,
-            check_names=False,
-            check_exact=False,
-            rtol=1e-6,
-            atol=1e-6,
-        )
+        per_land = pd.concat([expected, actual], axis=1, keys=["reference", "model"])
+        known = per_land.index.isin(list(KNOWN_DEVIATIONS_TWH))
+        explained = per_land[known]
+        gap = (explained["model"] - explained["reference"]).abs()
+        limit = pd.Series(KNOWN_DEVIATIONS_TWH).reindex(explained.index)
+        assert gap.le(limit).all(), f"{year}: known deviation grew:\n{explained}"
+        for table in (national, per_land[~known]):
+            positive = table["reference"].gt(0)
+            deviation = (table["model"] / table["reference"] - 1).abs()
+            # a carrier without reference energy must have no Load energy either
+            off = table[
+                (positive & deviation.gt(REFERENCE_RTOL))
+                | (~positive & table["model"].abs().gt(ZERO_REFERENCE_ATOL_TWH))
+            ]
+            assert off.empty, f"{year}: deviation above {REFERENCE_RTOL:.0%}:\n{off}"
         checked = True
 
-    assert checked, f"No network found for configured target years {target_years}."
+    assert checked, "No network for the configured target years."

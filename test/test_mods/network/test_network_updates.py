@@ -9,7 +9,7 @@ import pypsa
 import pytest
 
 from mods.utils import get_relevant_links_and_lines
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 
 def _make_energy_totals() -> pd.DataFrame:
@@ -110,9 +110,8 @@ def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
     """2040 capacities should be at least TYNDP NTC capacity."""
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
 
-    ntc_path = (
-        run_resources_path(nc[nc.index[0]], pytestconfig.rootpath)
-        / "tyndp_transmission_trajectories.csv"
+    ntc_path = run_resource_path(
+        nc[nc.index[0]], pytestconfig.rootpath, "tyndp_transmission_trajectories.csv"
     )
     ntc_df = pd.read_csv(ntc_path)
 

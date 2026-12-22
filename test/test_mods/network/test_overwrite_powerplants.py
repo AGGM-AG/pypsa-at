@@ -15,7 +15,7 @@ import pytest
 from overwrite_powerplants import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
 
 from mods.utils import network_config
-from test.conftest import run_resources_path
+from test.conftest import require_config, run_resource_path
 
 # Column header of the capacity in the Anlagenregister plant-level csv
 CAPACITY_COL = "engpassleistung_kw"
@@ -278,7 +278,7 @@ def _expected_at_biogas_per_node(n, threshold, project_root):
     resolution). The node total must exceed the existing_capacities
     threshold like in add_existing_baseyear.py.
     """
-    csv_path = run_resources_path(n, project_root) / "biogas_plants_at.csv"
+    csv_path = run_resource_path(n, project_root, "biogas_plants_at.csv")
     plants = pd.read_csv(csv_path)
     per_node = plants.groupby("bus")["Capacity"].sum()
     return per_node[per_node > threshold]
@@ -290,6 +290,7 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
     Compare expected biogas capacities in each node with
     biogas CHP capacity of links in the base year network
     """
+    require_config(nc, "mods", "add_biogas_to_power_plants_AT", enable=False)
     # Existing biogas CHP links are not extendable, so the solved base year
     # network carries the capacities mods.network.biogas assigned.
     n = nc[min(nc.index)]

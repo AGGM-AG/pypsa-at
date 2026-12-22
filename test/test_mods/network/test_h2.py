@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from mods.utils import network_config
-from test.conftest import require_config, run_resources_path
+from test.conftest import require_config, run_resource_path
 
 
 def test_h2_import_configuration_matches_csv(nc, project_root):
@@ -10,6 +10,7 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
     Cross-reference H2 import buses, generators, and links in the solved network
     against the TYNDP CSV used to build them, verifying exact attribute values.
     """
+    require_config(nc, "mods", "tyndp_h2_imports", enable=False)
     carriers = require_config(nc, "sector", "imports", "carriers_tyndp")
     h2_tyndp = require_config(nc, "sector", "h2_topology_tyndp")
     if not h2_tyndp or "H2" not in carriers:
@@ -20,8 +21,8 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
 
     for year, n in nc.networks.items():
         # load the same CSV that prepare_sector_network.py consumed for this horizon
-        csv_path = (
-            run_resources_path(n, project_root) / f"h2_import_potentials_{year}.csv"
+        csv_path = run_resource_path(
+            n, project_root, f"h2_import_potentials_{year}.csv"
         )
         # index_col=0 mirrors the identical call in prepare_sector_network.py;
         # the first column is the link name set by clean_tyndp_h2_imports.py

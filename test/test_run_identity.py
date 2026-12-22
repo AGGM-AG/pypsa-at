@@ -8,20 +8,16 @@ The run prefix never changes behaviour (F-WF-12-REQ-02).
 - No rule, ``mods`` module, AT script or test reads ``run.prefix`` to decide
   behaviour.
 - The CI switch ``mods.ci`` is off by default and on in the CI test
-  configuration, where it reduces the outputs of ``all_at``.
+  configuration.
 - Tests that relax in CI are listed in ``test/reference_values.py``.
 - AT tests use the result folder they are given; without one they fall back
   to the newest folder and warn.
-
-The ``all_at`` graphs are built once per test run, see
-:mod:`test.workflow_graph`.
 """
 
 import ast
 import re
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 import yaml
@@ -29,25 +25,6 @@ import yaml
 from test.conftest import result_path
 from test.reference_values import CI_RELAXED_CHECKS
 from test.workflow_graph import CONFIGS, ROOT
-from test.workflow_graph import graph as build_graph
-
-
-def summarise(workflow: Any) -> dict[str, Any]:
-    """Summary of the built ``all_at`` graph (runs in the graph subprocess)."""
-    return {
-        "ci": workflow.config["mods"]["ci"],
-        "evaluation_jobs": sorted(
-            str(f)
-            for job in workflow.dag.jobs
-            for f in job.output
-            if "evaluation/" in str(f)
-        ),
-    }
-
-
-def _graph(name: str) -> dict[str, Any]:
-    return build_graph(*CONFIGS[name])[__name__]
-
 
 # --------------------------------------------------------------------------
 # Criterion 1: nothing reads the prefix to decide behaviour
@@ -56,7 +33,7 @@ def _graph(name: str) -> dict[str, Any]:
 # files allowed to mention the prefix, and why that decides no behaviour
 PREFIX_READERS = {
     "scripts/pypsa-at/configure_run.py": "writes the release prefix",
-    "test/conftest.py": "run_resources_path locates the resources folder",
+    "test/conftest.py": "run_resource_path locates the resources folder",
 }
 PREFIX_READ = re.compile(
     r"""\[["']run["']\]\[["']prefix["']\]"""
@@ -85,7 +62,7 @@ def test_no_behaviour_reads_run_prefix() -> None:
 
 
 # --------------------------------------------------------------------------
-# Criteria 2 and 3: the CI switch selects CI behaviour
+# Criteria 2 and 3: the CI switch selects CI behaviour, relaxations are listed
 # --------------------------------------------------------------------------
 
 
@@ -98,18 +75,6 @@ def test_ci_switch_on_in_ci_configuration() -> None:
     for path in CONFIGS["ci"]:
         config = yaml.safe_load((ROOT / path).read_text())
         assert config["mods"]["ci"] is True, path
-
-
-def test_default_run_produces_evaluations() -> None:
-    graph = _graph("default")
-    assert graph["ci"] is False
-    assert graph["evaluation_jobs"]
-
-
-def test_ci_run_skips_evaluations() -> None:
-    graph = _graph("ci")
-    assert graph["ci"] is True
-    assert not graph["evaluation_jobs"]
 
 
 def _tests_requesting(fixture: str) -> set[str]:

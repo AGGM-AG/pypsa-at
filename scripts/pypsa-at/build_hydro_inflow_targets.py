@@ -1104,19 +1104,9 @@ def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:
     -------
     :
         Tuple of the targets per Austrian region and carrier and the
-        catchment to region map, both empty frames when the feature is
-        disabled.
+        catchment to region map. The rule runs only when
+        ``mods.update_hydro_capacities_AT.enable`` is true.
     """
-    if not snakemake.params.update_hydro_capacities_AT:
-        logger.info(
-            "Skipping the KLIEN hydro inflow targets for AT. config option "
-            "mods.update_hydro_capacities_AT.enable is false."
-        )
-        return (
-            pd.DataFrame(columns=OUTPUT_COLUMNS),
-            pd.DataFrame(columns=CATCHMENT_REGION_COLUMNS),
-        )
-
     snapshots = get_snapshots(
         snakemake.params.snapshots, snakemake.params.drop_leap_day
     )

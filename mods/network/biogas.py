@@ -163,7 +163,7 @@ def add_existing_biogas_chp_at(
 
     Runs in the base year only; later horizons receive the Links through
     ``add_brownfield``. Returns early when
-    ``mods: existing_capacities: add_biogas_to_power_plants_AT`` is false.
+    ``mods: add_biogas_to_power_plants_AT: enable`` is false.
 
     Parameters
     ----------
@@ -189,7 +189,7 @@ def add_existing_biogas_chp_at(
     """
     if not snakemake.params.add_biogas_to_power_plants_AT:
         logger.info(
-            "Skipping Austrian biogas CHPs: add_biogas_to_power_plants_AT is false."
+            "Skipping Austrian biogas CHPs: add_biogas_to_power_plants_AT.enable is false."
         )
         return
 

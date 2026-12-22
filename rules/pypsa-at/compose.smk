@@ -12,81 +12,119 @@ the former ``prepare_sector_network_at``, ``add_existing_baseyear_at`` and
 ``scripts/compose_network.py`` consume them.
 """
 
+# Upstream inputs that an AT feature replaces when it is enabled (F-WF-02).
+AT_REPLACED_COMPOSE_INPUTS = [
+    "transport_demand",
+    "transport_data",
+    "avail_profile",
+    "dsm_profile",
+    "district_heat_share",
+]
+
+
+def upstream_compose_input(
+    key: str,
+) -> "Callable[[snakemake.io.Wildcards], str | list[str]]":
+    """Input function for the PyPSA-DE compose input ``key``."""
+    return lambda w: get_compose_inputs_de(w).get(key, [])
+
 
 def get_compose_inputs_at(w):
-    """PyPSA-DE compose inputs plus the AT replacements and additions."""
+    """PyPSA-DE compose inputs without the ones AT features replace."""
     inputs = get_compose_inputs_de(w)
-
-    # former prepare_sector_network_at: AT replacements of upstream inputs
-    if config_provider("demand", "transport", "use_nea_demand")(w):
-        inputs["transport_demand"] = resources("transport_demand_at.csv")
-        inputs["transport_data"] = resources("transport_data_at.csv")
-        inputs["avail_profile"] = resources("avail_profile_at.csv")
-        inputs["dsm_profile"] = resources("dsm_profile_at.csv")
-    if config_provider("demand", "heat", "apply_at_demand")(w):
-        inputs["district_heat_share"] = resources(
-            "district_heat_share_{horizon}-modified_at.csv"
-        )
-
-    inputs.update(
-        # former prepare_sector_network_at
-        powerplants=resources("powerplants.csv"),
-        inflow=resources("inflow_per_region.nc"),
-        hydro_capacities=ancient("data/hydro_capacities.csv"),
-        trajectories=resources("trajectories.csv"),
-        klien_ror_trajectory=resources("klien_ror_trajectory.csv"),
-        industrial_demand_profiles=(
-            resources("industrial_demand_profiles.csv")
-            if config_provider("industry", "demand_profiles", "enable")(w)
-            else []
-        ),
-        annual_demand_overrides=(
-            resources("industrial_demand_overrides.csv")
-            if config_provider("industry", "annual_demand_overrides", "enable")(w)
-            else []
-        ),
-        # former modify_prenetwork_at
-        tyndp_trajectories=(
-            resources("tyndp_trajectories.csv")
-            if config_provider("mods", "PEMMDB_trajectories", "enable")(w)
-            else []
-        ),
-        tyndp_transmission_trajectories=(
-            resources("tyndp_transmission_trajectories.csv")
-            if config_provider("mods", "tyndp_lower_bounds", "enable")(w)
-            else []
-        ),
-        nuts3_buildings=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
-        nuts3_ground=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
-        nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
-        onwind_brownfield=resources("onwind_brownfield_at.csv"),
-        biogas_plants_at=resources("biogas_plants_at.csv"),
-        gas_input_nodes_simplified=resources("gas_input_locations_simplified.csv"),
-        gas_storage_capacities="data/pypsa-at/gas_input_locations_s_AT35DE16_updated.csv",
-        clustered_gas_network=resources("gas_network_clustered.csv"),
-        h2_imports_tyndp=(
-            resources("h2_import_potentials_{horizon}.csv")
-            if config_provider("sector", "h2_topology_tyndp")(w)
-            else []
-        ),
-        heat_demand_nea_at=(
-            resources("heat_demand_nea_at.csv")
-            if config_provider("demand", "heat", "apply_at_demand")(w)
-            else []
-        ),
-        electricity_base_load_at=(
-            resources("electricity_base_load_at.csv")
-            if config_provider("mods", "electricity_base_load", "enable")(w)
-            else []
-        ),
-        code_files=at_code(scripts("compose_network.py")),
-    )
+    for key in AT_REPLACED_COMPOSE_INPUTS:
+        inputs.pop(key, None)
     return inputs
 
 
 use rule compose_network_de as compose_network_at with:
     input:
         unpack(get_compose_inputs_at),
+        # former prepare_sector_network_at: AT replacements of upstream inputs
+        transport_demand=branch(
+            config_provider("demand", "transport", "use_nea_demand"),
+            then=resources("transport_demand_at.csv"),
+            otherwise=upstream_compose_input("transport_demand"),
+        ),
+        transport_data=branch(
+            config_provider("demand", "transport", "use_nea_demand"),
+            then=resources("transport_data_at.csv"),
+            otherwise=upstream_compose_input("transport_data"),
+        ),
+        avail_profile=branch(
+            config_provider("demand", "transport", "use_nea_demand"),
+            then=resources("avail_profile_at.csv"),
+            otherwise=upstream_compose_input("avail_profile"),
+        ),
+        dsm_profile=branch(
+            config_provider("demand", "transport", "use_nea_demand"),
+            then=resources("dsm_profile_at.csv"),
+            otherwise=upstream_compose_input("dsm_profile"),
+        ),
+        district_heat_share=branch(
+            config_provider("demand", "heat", "apply_at_demand"),
+            then=resources("district_heat_share_{horizon}-modified_at.csv"),
+            otherwise=upstream_compose_input("district_heat_share"),
+        ),
+        # former prepare_sector_network_at
+        powerplants=resources("powerplants.csv"),
+        inflow=resources("inflow_per_region.nc"),
+        hydro_capacities=ancient("data/hydro_capacities.csv"),
+        corridors=resources("corridors.csv"),
+        klien_ror_corridor=branch(
+            config_provider("mods", "update_hydro_capacities_AT", "enable"),
+            then=resources("klien_ror_corridor.csv"),
+        ),
+        industrial_demand_profiles=branch(
+            config_provider("industry", "demand_profiles", "enable"),
+            then=resources("industrial_demand_profiles.csv"),
+        ),
+        annual_demand_overrides=branch(
+            config_provider("industry", "annual_demand_overrides", "enable"),
+            then=resources("industrial_demand_overrides.csv"),
+        ),
+        # former modify_prenetwork_at
+        tyndp_trajectories=branch(
+            config_provider("mods", "PEMMDB_corridors", "enable"),
+            then=resources("tyndp_trajectories.csv"),
+        ),
+        tyndp_transmission_trajectories=branch(
+            config_provider("mods", "tyndp_lower_bounds", "enable"),
+            then=resources("tyndp_transmission_trajectories.csv"),
+        ),
+        nuts3_buildings=branch(
+            config_provider("mods", "klien_potential_limits", "enable"),
+            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
+        ),
+        nuts3_ground=branch(
+            config_provider("mods", "klien_potential_limits", "enable"),
+            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
+        ),
+        nuts3_wind=branch(
+            config_provider("mods", "klien_potential_limits", "enable"),
+            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
+        ),
+        onwind_brownfield=resources("onwind_brownfield_at.csv"),
+        biogas_plants_at=resources("biogas_plants_at.csv"),
+        gas_input_nodes_simplified=resources("gas_input_locations_simplified.csv"),
+        gas_storage_capacities="data/pypsa-at/gas_input_locations_s_AT35DE16_updated.csv",
+        clustered_gas_network=resources("gas_network_clustered.csv"),
+        h2_imports_tyndp=branch(
+            lambda w: config_provider("sector", "h2_topology_tyndp")(w)
+            and config_provider("sector", "imports", "enable")(w)
+            and "H2" in config_provider("sector", "imports", "carriers_tyndp")(w)
+            and config_provider("mods", "tyndp_h2_imports", "enable")(w),
+            then=resources("h2_import_potentials_{horizon}.csv"),
+        ),
+        heat_demand_nea_at=branch(
+            config_provider("demand", "heat", "apply_at_demand"),
+            then=resources("heat_demand_nea_at.csv"),
+        ),
+        electricity_base_load_at=branch(
+            config_provider("mods", "electricity_base_load", "enable"),
+            then=resources("electricity_base_load_at.csv"),
+        ),
+        code_files=at_code(scripts("compose_network.py")),
     params:
         **rules.compose_network_de.params,
         # former prepare_sector_network_at
@@ -101,6 +139,9 @@ use rule compose_network_de as compose_network_at with:
         aviation_demand_factor=config_provider("mods", "aviation_demand_factor"),
         bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),
         # former modify_prenetwork_at
+        klien_potential_limits_enable=config_provider(
+            "mods", "klien_potential_limits", "enable"
+        ),
         klien_potential_limits_technologies=config_provider(
             "mods", "klien_potential_limits", "technologies"
         ),
@@ -118,14 +159,14 @@ use rule compose_network_de as compose_network_at with:
         ),
         block_russian_gas_imports=config_provider("mods", "block_russian_gas_imports"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         apply_at_heat_demand=config_provider("demand", "heat", "apply_at_demand"),
         # read by mods (F-WF-07-REQ-02)
         mods=config_provider("mods"),
         biomass=config_provider("biomass"),
         ci=config_provider("mods", "ci"),
         add_biogas_to_power_plants_AT=config_provider(
-            "mods", "existing_capacities", "add_biogas_to_power_plants_AT"
+            "mods", "add_biogas_to_power_plants_AT", "enable"
         ),
         electricity_base_load=config_provider("mods", "electricity_base_load"),
         use_nea_transport_demand=config_provider(

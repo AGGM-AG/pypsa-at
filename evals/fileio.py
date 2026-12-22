@@ -320,7 +320,11 @@ class Exporter:
         :
         """
         scenario_name = output_path.parent.name
-        resolution_space = run_config.get("mods", {}).get("modify_nuts3_shapes", "")
+        resolution_space = (
+            run_config.get("mods", {})
+            .get("modify_nuts3_shapes", {})
+            .get("clustering", "")
+        )
         resolution_time = run_config["clustering"]["temporal"]["averaging"]
 
         with Path("pixi.toml").open("rb") as fh:

@@ -111,7 +111,7 @@ def test_custom_clustering(nc, ci_relaxed):
         pytest.xfail(
             "Testrun has different countries and is expected to fail this test."
         )
-    clustering = require_config(nc, "mods", "modify_nuts3_shapes")
+    clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
     for n in nc:
         locations = n.buses.location.unique()
         locations_at = [loc for loc in locations if loc.startswith("AT")]

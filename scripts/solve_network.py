@@ -35,7 +35,10 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
-from mods.utils import attach_resources_to_network_meta
+from mods.utils import (
+    attach_provenance_to_network_meta,
+    attach_resources_to_network_meta,
+)
 
 # --- END: Block Maintained by PyPSA-AT ---
 from scripts._benchmark import memory_logger
@@ -1502,6 +1505,14 @@ if __name__ == "__main__":
         rolling_horizon=cf_solving["rolling_horizon"],
     )
 
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Code provenance and the input tables reports read go into n.meta before
+    # the solve, so a failure stops the run before a network is written
+    # (F-SC-08-REQ-01).
+    attach_provenance_to_network_meta(n)
+    attach_resources_to_network_meta(n=n, snakemake=snakemake)
+    # --- END: Block Maintained by PyPSA-AT ---
+
     # Determine solve mode
     rolling_horizon = cf_solving["rolling_horizon"]
     skip_iterations = cf_solving.get("skip_iterations", False)
@@ -1607,10 +1618,6 @@ if __name__ == "__main__":
     n.meta["snakemake_config"] = dict(
         snakemake.config, wildcards=dict(snakemake.wildcards)
     )
-    # --- START: Block Maintained by PyPSA-AT ---
-    # Attach resource tables to n.meta before export; read by evals and tests.
-    attach_resources_to_network_meta(n=n, snakemake=snakemake)
-    # --- END: Block Maintained by PyPSA-AT ---
     n.export_to_netcdf(snakemake.output.network)
 
     if snakemake.output.get("model"):

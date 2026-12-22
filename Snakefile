@@ -108,6 +108,7 @@ OSM_DATASET = dataset_version("osm")
 # --- START: Block Maintained by PyPSA-AT ---
 KLIEN_POTENTIALS = dataset_version("klien_potentials")
 NEA_AT = dataset_version("nea-at")
+ENERGIEBILANZ_AT = dataset_version("energiebilanz-at")
 ANLAGENREGISTER = dataset_version("anlagenregister")
 KFZ_BESTAND_AT = dataset_version("kfz-bestand-at")
 STATISTIK_AT_REGIONS = dataset_version("statistik-at-regions")
@@ -226,6 +227,21 @@ def at_code(entry: str | Path, *loaded_scripts: str | Path) -> list[str]:
                 if source is not None:
                     todo.append((source, search_dirs))
     return sorted(found)
+
+
+def custom_clustering_at(w: "snakemake.io.Wildcards") -> str:
+    """Name of the AT custom clustering (F-WF-02).
+
+    The AT code needs the name of the custom clustering. Runs without it
+    follow once clustering.administrative is its single source (F-WF-08).
+    """
+    cfg = config_provider("mods", "modify_nuts3_shapes")(w)
+    if not cfg["enable"]:
+        raise ValueError(
+            "mods.modify_nuts3_shapes.enable: false is not supported yet; "
+            "the AT rules need the custom clustering."
+        )
+    return cfg["clustering"]
 
 
 # --- END: Block Maintained by PyPSA-AT ---

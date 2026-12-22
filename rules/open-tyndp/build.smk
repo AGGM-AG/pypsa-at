@@ -64,7 +64,7 @@ rule build_pemmdb_data:
         available_years=config_provider(
             "electricity", "pemmdb_capacities", "available_years"
         ),
-        tyndp_scenario=config_provider("mods", "PEMMDB_trajectories", "tyndp_scenario"),
+        tyndp_scenario=config_provider("mods", "PEMMDB_corridors", "tyndp_scenario"),
         countries=config_provider("countries"),
     message:
         "Building PEMMDB v2.4 capacity table and hourly profiles for {wildcards.horizon}"
@@ -227,7 +227,7 @@ rule build_tyndp_transmission_trajectories:
         mem_mb=1000,
     params:
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
     message:
         "Building TYNDP transmission capacity trajectories"
     script:
@@ -306,7 +306,7 @@ if config.get("sector", {}).get("h2_topology_tyndp", False):
         resources:
             mem_mb=2000,
         params:
-            scenario=config_provider("mods", "tyndp_h2_import_scenario"),
+            scenario=config_provider("mods", "tyndp_h2_imports", "scenario"),
             countries=config_provider("countries"),
             admin_levels=config_provider("clustering", "administrative"),
         message:
@@ -327,9 +327,7 @@ if config.get("sector", {}).get("h2_topology_tyndp", False):
         resources:
             mem_mb=2000,
         params:
-            tyndp_scenario=config_provider(
-                "mods", "PEMMDB_trajectories", "tyndp_scenario"
-            ),
+            tyndp_scenario=config_provider("mods", "PEMMDB_corridors", "tyndp_scenario"),
         message:
             "Preprocessing TYNDP SMR data for {wildcards.horizon}"
         script:

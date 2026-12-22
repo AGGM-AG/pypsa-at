@@ -1,14 +1,11 @@
 import numpy as np
-import pandas as pd
 
 
-def test_onwind_brownfield_capacity(nc):
+def test_onwind_brownfield_capacity(nc, run_resource):
     """The fixed Austrian onshore-wind capacity matches the prepared vintages."""
     for year, network in nc.networks.items():
         year = int(year)
-        brownfield = pd.DataFrame.from_dict(
-            network.meta["resources"]["onwind_brownfield"]
-        )
+        brownfield = run_resource(network, "onwind_brownfield_at.csv")
         lifetime = network.generators.loc[
             network.generators.carrier.eq("onwind"), "lifetime"
         ].iloc[0]

@@ -120,7 +120,7 @@ def add_methane_pyrolysis_plasma(
     """
     config = snakemake.params.mods["methane_pyrolysis"]
 
-    if not config.get("plasma", False):
+    if not config["enable"]:
         logger.info("Methane pyrolysis plasma: disabled — skipping.")
         return
 
@@ -204,7 +204,8 @@ def add_h2_imports(n: pypsa.Network, snakemake: Snakemake) -> None:
     options = snakemake.params["sector"]
     import_config = options["imports"]
     if (
-        import_config["enable"]
+        snakemake.params.mods["tyndp_h2_imports"]["enable"]
+        and import_config["enable"]
         and "H2" in import_config["carriers_tyndp"]
         and options["h2_topology_tyndp"]
     ):

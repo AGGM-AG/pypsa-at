@@ -47,12 +47,12 @@ from mods.network.h2 import (
 )
 from mods.network.hydro import process_hydro
 from mods.network.onwind import apply_onwind_brownfield
+from mods.network.pemmdb import apply_pemmdb_potentials, register_pemmdb_nuclear
 from mods.network.potentials import (
     apply_klien_potential_limits,
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
-from mods.network.trajectories import apply_pemmdb_trajectories
 
 logger = getLogger(__name__)
 
@@ -171,7 +171,8 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     deduct_retrofitted_gas_capacity(n, snakemake)
     check_retrofit_pairing(n)
 
-    apply_pemmdb_trajectories(n, snakemake, costs)
+    register_pemmdb_nuclear(n, snakemake, costs)
+    apply_pemmdb_potentials(n, snakemake)
     apply_onwind_brownfield(n, snakemake)
     add_existing_biogas_chp_at(n, snakemake, costs)
     override_gas_storage_capacities(n, snakemake)
@@ -341,20 +342,39 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             raise RuntimeError(f"Expected negative electricity Loads for {location}.")
         p_set[columns] = p_set[columns].clip(lower=0)
 
-    def _clip_all_electricity() -> None:
-        is_split = n.loads["carrier"].isin(BASE_LOAD_CARRIERS)
-        if skip_at:
-            is_split &= ~n.loads.index.str.startswith("AT")
+    def _clip_varying(loads: pd.Index, label: str) -> None:
+        """
+        Clip the negative hours of time-varying Loads to zero.
+
+        Parameters
+        ----------
+        loads
+            Names of the Loads to clip; Loads without a time series are ignored.
+        label
+            What the Loads are, for the warning.
+        """
         p_set = n.loads_t["p_set"]
-        columns = p_set.columns.intersection(n.loads.index[is_split])
+        columns = p_set.columns.intersection(loads)
         negatives = columns[p_set[columns].lt(0).any()]
         if negatives.empty:
             return
-        locations = sorted({name.split(" ")[0] for name in negatives})
         logger.warning(
-            f"Clipping negative electricity Loads in segmented run at {locations}."
+            f"Clipping negative {label} Loads in {investment_year}: "
+            f"{negatives.tolist()}."
         )
         p_set[negatives] = p_set[negatives].clip(lower=0)
+
+    def _clip_all_electricity() -> None:
+        loads = n.loads.query("carrier in @BASE_LOAD_CARRIERS").index
+        if skip_at:
+            loads = loads[~loads.str.startswith("AT")]
+        _clip_varying(loads, "electricity")
+
+    def _clip_austrian_road_electricity() -> None:
+        loads = n.loads.query("carrier == 'electricity for road'").index
+        _clip_varying(
+            loads[loads.str.startswith("AT")], "Austrian 'electricity for road'"
+        )
 
     def _raise_on_negative_loads() -> None:
         # process emissions are negative Loads on CO2 buses by design (upstream)
@@ -400,5 +420,11 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
 
     # Chlorine by-product hydrogen makes "H2 for industry" Loads
     _clip_negative_h2_for_industry()
+
+    # The rebuilt Austrian base load skips "electricity for road", which stays
+    # when the NEA transport demand is off. Provisional clip; the clean
+    # handling of negative Loads is a separate topic.
+    if skip_at:
+        _clip_austrian_road_electricity()
 
     _raise_on_negative_loads()

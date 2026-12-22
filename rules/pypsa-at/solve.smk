@@ -6,30 +6,10 @@
 Solve rule extensions for AT-specific datasets.
 """
 
-OPEN_TYNDP_DATASET = dataset_version("tyndp")
-RESOURCE_META = {
-    "inflow_data": resources("inflow_per_region.nc"),
-    "co2_totals": resources("co2_totals.csv"),
-    "open_tyndp_hydro": f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
-    "powerplants": resources("powerplants.csv"),
-    "onwind_brownfield": resources("onwind_brownfield_at.csv"),
-    "klien_ror_trajectory": resources("klien_ror_trajectory.csv"),
-    "aggm_gas_pipeline_data": resources("gas_network_clustered.csv"),
-    "industrial_demand_profiles": resources("industrial_demand_profiles.csv"),
-    "industrial_demand_overrides": resources("industrial_demand_overrides.csv"),
-    "heat_demand_nea_at": resources("heat_demand_nea_at.csv"),
-    "electricity_base_load_at": branch(
-        config_provider("mods", "electricity_base_load", "enable"),
-        resources("electricity_base_load_at.csv"),
-        [],
-    ),
-    "transport_data_at": branch(
-        config_provider("demand", "transport", "use_nea_demand"),
-        resources("transport_data_raw_at.csv"),
-        [],
-    ),
-}
-INPUT_META = ["energy_totals", "trajectories"]
+# Inputs of the solve whose tables reports (statistics store, evaluations,
+# IAMC export) read from the solved network; tables only tests read stay
+# out of n.meta (F-SC-08-REQ-01).
+REPORT_TABLES = ["energy_totals"]
 
 
 def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
@@ -41,30 +21,45 @@ def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
 use rule solve_network_de as solve_network_at with:
     input:
         **rules.solve_network_de.input,
-        **RESOURCE_META,
-        tyndp_trajectories=resources("tyndp_trajectories.csv"),
-        tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
-        trajectories=resources("trajectories.csv"),
-        costs=lambda w: resources(f"costs_{at_cost_year(w)}_processed.csv"),
+        tyndp_transmission_trajectories=branch(
+            config_provider("mods", "tyndp_cross_border_flow_limits", "enable"),
+            resources("tyndp_transmission_trajectories.csv"),
+        ),
+        corridors=branch(
+            config_provider("mods", "corridors", "enable"),
+            resources("corridors.csv"),
+        ),
         code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,
-        apply_trajectories=config_provider("mods", "trajectories", "apply_trajectories"),
-        trajectories_tol=config_provider("mods", "trajectories", "tol"),
-        resource_meta=lambda wildcards, input: {
-            key: value
-            for key, value in input.items()
-            if (key in RESOURCE_META or key in INPUT_META) and value
+        corridors=config_provider("mods", "corridors"),
+        report_tables=lambda wildcards, input: {
+            key: input[key] for key in REPORT_TABLES
         },
-        consider_efficiency_classes=config_provider(
-            "clustering", "consider_efficiency_classes"
-        ),
-        aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
-        exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=config_provider("mods", "modify_nuts3_shapes"),
+        custom_clustering=custom_clustering_at,
         # read by the mods constraints (F-WF-07-REQ-02)
         mods=config_provider("mods"),
 
 
 ruleorder: solve_network_at > solve_network_de > solve_network
+
+
+rule check_corridors_at:
+    input:
+        network=RESULTS + "networks/solved_{horizon}.nc",
+        corridors=resources("corridors.csv"),
+        code_files=at_code(scripts("pypsa-at/check_corridors_at.py")),
+    output:
+        check=RESULTS + "networks/corridors_check_{horizon}.csv",
+    log:
+        logs("check_corridors_at_{horizon}.log"),
+    resources:
+        mem_mb=8000,
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        corridors=config_provider("mods", "corridors"),
+    message:
+        "Checking the corridor register on the solved network of {wildcards.horizon}"
+    script:
+        scripts("pypsa-at/check_corridors_at.py")

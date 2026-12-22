@@ -38,7 +38,7 @@ atlite:
 
 industry:
   annual_demand_overrides:
-    enable: false
+    enable: true
 
 renewable:
   onwind:
@@ -86,8 +86,9 @@ solving:
           2030: 0
 
 mods:
-  modify_nuts3_shapes: AT10DE5
-  # CI run: skip evaluations and relax the checks listed in test/reference_values.py
+  modify_nuts3_shapes:
+    clustering: AT10DE5
+  # CI run: adapt network modifications and relax the checks listed in test/reference_values.py
   ci: true
 
 wasserstoff_kernnetz:

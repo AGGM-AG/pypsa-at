@@ -542,7 +542,7 @@ the biomass conversion technologies, so that market introduction follows a plan 
 exists and the optimiser decides where none does.
 
 **Description.** BM supplies scenario-specific buildout values for biomass-related pathways to
-the unified corridor register ([F-SC-02](../FEATURE-MAP.md#f-sc-02), `trajectories.csv`); SC owns the interface, and
+the unified corridor register ([F-SC-02](../FEATURE-MAP.md#f-sc-02), `corridors.csv`); SC owns the interface, and
 each output domain owns its technologies. Without values the model optimises freely. Buildout
 values of biomass-to-methanol, electrobiofuels and biomass-to-liquid are SF's ([F-SF-07-REQ-02](synthetic-fuels.md#f-sf-07-req-02--configurable-regional-potentials-for-new-sf-capacity)).
 
