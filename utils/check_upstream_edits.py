@@ -1,0 +1,329 @@
+# SPDX-FileCopyrightText: 2023-2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+"""
+Find unmarked PyPSA-AT edits in upstream files (F-EQ-08-REQ-02).
+
+The check compares every upstream file with the upstream commit recorded in
+``data/pypsa-at/upstream/upstream.yaml`` and fails if a difference lies
+outside a block (F-EQ-08-REQ-01)
+
+    # --- START: Block Maintained by PyPSA-AT ---
+    # <reason>
+    ...
+    # --- END: Block Maintained by PyPSA-AT ---
+
+With ``--blocks-from`` it also
+compares the marked blocks with those of a git reference, for example ``main``
+before an upstream merge, so a marked block that the merge dropped is found
+(F-EQ-05-REQ-01 criterion 4).
+
+The check runs by hand in every upstream update, not in
+the pull request CI.
+
+Usage::
+
+    pixi run check-upstream-edits                          # fetches upstream
+    pixi run check-upstream-edits --blocks-from origin/main  # during a merge
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import fnmatch
+import logging
+import re
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+logger = logging.getLogger(__name__)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+UPSTREAM_DIR = Path("data/pypsa-at/upstream")
+SETTINGS_FILE = UPSTREAM_DIR / "upstream.yaml"
+
+# Built from parts, so that this file holds no marker of its own.
+_MARKER = "Block Maintained by " + "PyPSA-AT"
+START_RE = re.compile(rf"^\s*# --- START: {_MARKER} ---\s*$")
+END_RE = re.compile(rf"^\s*# --- END: {_MARKER} ---\s*$")
+COMMENT_RE = re.compile(r"^\s*#\s*(?P<text>\S.*?)\s*$")
+
+
+@dataclass(frozen=True)
+class Block:
+    """One marked PyPSA-AT block."""
+
+    path: str
+    line: int  # 1-based line of the START marker
+    reason: str
+
+
+def parse_blocks(
+    path: str, lines: list[str]
+) -> tuple[list[bool], list[Block], list[str]]:
+    """
+    Find the marked PyPSA-AT blocks of one file.
+
+    Parameters
+    ----------
+    path
+        Repository-relative path, used in the messages.
+    lines
+        The lines of the file, without line endings.
+
+    Returns
+    -------
+    :
+        Per line whether it lies inside a block, including the marker lines;
+        the blocks found; and the
+        style problems: an unclosed or unopened block, a block without reason
+        line, or another spelling of the marker.
+    """
+    covered = [False] * len(lines)
+    blocks: list[Block] = []
+    problems: list[str] = []
+    start: int | None = None
+    for i, line in enumerate(lines):
+        if START_RE.match(line):
+            if start is not None:
+                problems.append(
+                    f"{path}:{i + 1}: block opened inside the block of line {start + 1}"
+                )
+            start = i
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            comment = COMMENT_RE.match(nxt)
+            if comment is None or END_RE.match(nxt) or START_RE.match(nxt):
+                problems.append(f"{path}:{i + 1}: block has no reason line after START")
+                reason = ""
+            else:
+                reason = comment.group("text")
+            blocks.append(Block(path, i + 1, reason))
+            covered[i] = True
+            continue
+        if END_RE.match(line):
+            if start is None:
+                problems.append(f"{path}:{i + 1}: END without START")
+            covered[i] = True
+            start = None
+            continue
+        if _MARKER in line:
+            problems.append(f"{path}:{i + 1}: marker in another style: {line.strip()}")
+        if start is not None:
+            covered[i] = True
+    if start is not None:
+        problems.append(f"{path}:{start + 1}: block is not closed")
+    return covered, blocks, problems
+
+
+def unmarked_differences(
+    path: str, upstream: list[str], current: list[str], covered: list[bool]
+) -> list[str]:
+    """
+    Return the differences to upstream that lie outside marked blocks.
+
+    Added or changed lines must be marked. Deleted upstream lines must lie
+    inside a block: the lines on both sides of the gap are marked. Lines that
+    hold only whitespace are ignored, because formatters add them around
+    blocks.
+
+    Parameters
+    ----------
+    path
+        Repository-relative path, used in the messages.
+    upstream
+        Lines of the file at the recorded upstream commit.
+    current
+        Lines of the file in PyPSA-AT.
+    covered
+        Result of :func:`parse_blocks` for ``current``.
+
+    Returns
+    -------
+    :
+        One message per unmarked difference.
+    """
+    problems = []
+    matcher = difflib.SequenceMatcher(None, upstream, current, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        for j in range(j1, j2):
+            if current[j].strip() and not covered[j]:
+                problems.append(
+                    f"{path}:{j + 1}: unmarked PyPSA-AT line: {current[j].strip()}"
+                )
+        if tag == "delete":
+            deleted = [line for line in upstream[i1:i2] if line.strip()]
+            inside = 0 < j1 < len(current) and covered[j1 - 1] and covered[j1]
+            if deleted and not inside:
+                problems.append(
+                    f"{path}:{j1}: upstream lines {i1 + 1}-{i2} deleted outside a block: "
+                    f"{deleted[0].strip()}"
+                )
+    return problems
+
+
+def check_file(path: str, upstream_text: str, current_text: str) -> list[str]:
+    """Style problems and unmarked differences of one upstream file."""
+    current = current_text.splitlines()
+    covered, _, problems = parse_blocks(path, current)
+    return problems + unmarked_differences(
+        path, upstream_text.splitlines(), current, covered
+    )
+
+
+def is_exempt(path: str, exempt: list[dict]) -> bool:
+    """Whether a path matches one of the exempt patterns (``*`` spans folders)."""
+    return any(fnmatch.fnmatchcase(path, entry["pattern"]) for entry in exempt)
+
+
+def load_settings(root: Path = REPO_ROOT) -> dict:
+    """Read the recorded upstream commits and the exempt patterns."""
+    return yaml.safe_load((root / SETTINGS_FILE).read_text(encoding="utf-8"))
+
+
+def marker_paths(root: Path, settings: dict, ref: str | None = None) -> list[str]:
+    """
+    Files with marked blocks, in the working tree or in a git reference.
+
+    Files that only quote the marker (``marker_scan_exclude`` in the
+    settings) are left out.
+    """
+    args = ["grep", "-l", "-F", _MARKER]
+    try:
+        found = _git(root, *args, *([ref] if ref else [])).splitlines()
+    except subprocess.CalledProcessError:  # git grep exits 1 without a match
+        found = []
+    paths = [line.split(":", 1)[1] if ref else line for line in found]
+    skip = settings["marker_scan_exclude"]
+    return [p for p in paths if not any(fnmatch.fnmatchcase(p, s) for s in skip)]
+
+
+def scan_blocks(
+    root: Path, paths: list[str], ref: str | None = None
+) -> tuple[list[Block], list[str]]:
+    """Blocks and style problems of text files in the working tree or a reference."""
+    blocks, problems = [], []
+    for path in paths:
+        try:
+            if ref:
+                text = _git(root, "show", f"{ref}:{path}")
+            else:
+                text = (root / path).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+        _, found, issues = parse_blocks(path, text.splitlines())
+        blocks += found
+        problems += issues
+    return blocks, problems
+
+
+def dropped_blocks(before: list[Block], after: list[Block]) -> list[str]:
+    """
+    Files that have fewer marked blocks than in ``before``.
+
+    Blocks are counted per file, so a moved block or a reworded reason line is
+    no drop.
+    """
+    count_after = Counter(b.path for b in after)
+    problems = []
+    for path, n in Counter(b.path for b in before).items():
+        if count_after[path] < n:
+            reasons = [b.reason for b in before if b.path == path]
+            problems.append(
+                f"{path}: {n - count_after[path]} marked block(s) gone; "
+                f"reason lines before: {reasons}"
+            )
+    return problems
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def _git_bytes(root: Path, *args: str) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], check=True, capture_output=True
+    ).stdout
+
+
+def fetch(store: Path, url: str, commit: str) -> None:
+    """Fetch one upstream commit into a bare object store, without refs."""
+    _git(store, "fetch", "--quiet", "--no-tags", "--depth=1", url, commit)
+
+
+def compare_with_upstream(root: Path, settings: dict) -> list[str]:
+    """Compare every upstream file with its recorded upstream commit."""
+    eur, de = settings["pypsa_eur"], settings["pypsa_de"]
+    exempt = settings["exempt"]
+    tracked = set(_git(root, "ls-files").splitlines())
+    de_files = set(de["files"])
+    with tempfile.TemporaryDirectory() as tmp:
+        store = Path(tmp)
+        _git(store, "init", "--quiet", "--bare")
+        targets = []  # (path, commit)
+        fetch(store, eur["url"], eur["commit"])
+        upstream_paths = _git(store, "ls-tree", "-r", "--name-only", eur["commit"])
+        for path in upstream_paths.splitlines():
+            if path in tracked and path not in de_files and not is_exempt(path, exempt):
+                targets.append((path, eur["commit"]))
+        if de_files:
+            fetch(store, de["url"], de["commit"])
+            targets += [(path, de["commit"]) for path in sorted(de_files)]
+        return [
+            problem
+            for path, commit in targets
+            for problem in _compare_one(root, store, path, commit)
+        ]
+
+
+def _compare_one(root: Path, store: Path, path: str, commit: str) -> list[str]:
+    """Problems of one file compared with its upstream commit."""
+    upstream = _git_bytes(store, "show", f"{commit}:{path}")
+    current = (root / path).read_bytes()
+    if upstream == current:
+        return []
+    try:
+        return check_file(path, upstream.decode(), current.decode())
+    except UnicodeDecodeError:
+        return [f"{path}: binary file differs from upstream"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument(
+        "--blocks-from",
+        metavar="REF",
+        help="git reference, e.g. origin/main before a merge, whose marked blocks "
+        "must all still be present",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    settings = load_settings(REPO_ROOT)
+    blocks, problems = scan_blocks(REPO_ROOT, marker_paths(REPO_ROOT, settings))
+    if args.blocks_from:
+        ref = args.blocks_from
+        before, _ = scan_blocks(REPO_ROOT, marker_paths(REPO_ROOT, settings, ref), ref)
+        problems += dropped_blocks(before, blocks)
+    problems += compare_with_upstream(REPO_ROOT, settings)
+    for problem in dict.fromkeys(problems):
+        logger.error(problem)
+    if problems:
+        logger.error(f"{len(set(problems))} problems found (F-EQ-08).")
+        return 1
+    logger.info("Every upstream edit is marked.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

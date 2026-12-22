@@ -152,6 +152,7 @@ if __name__ == "__main__":
         ).rename({"name": "carrier"})
 
         # --- START: Block Maintained by PyPSA-AT ---
+        # AT networks carry the AC load on low voltage buses: show both
         if carrier == "AC" and (n.buses.carrier == "low voltage").any():
             carrier = [carrier, "low voltage"]
 

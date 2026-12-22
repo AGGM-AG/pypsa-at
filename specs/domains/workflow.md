@@ -260,6 +260,7 @@ merge procedure itself belongs to EQ. The ledger (WF rows):
 | `README.md`, `CHANGELOG.AT.md`, `REVIEW.md`, `CLAUDE.md`, `.claude/**` | AT-owned | Keep ours. |
 | `pytest.ini`, `test/conftest.py` | AT-owned | Keep ours; port upstream test fixtures deliberately. |
 | `.gitignore` | AT-extended | Union of both; AT lines kept. |
+| `CITATION.cff`, `.pre-commit-config.yaml`, `.git-blame-ignore-revs`, `.lychee.toml`, `.github/dependabot.yaml` | AT-owned | Keep ours; port upstream changes deliberately. |
 | `.github/ISSUE_TEMPLATE/**`, `.github/pull_request_template.md` | AT-owned | Keep ours. |
 | `.github/workflows/test.yaml`, `push-images.yaml`, `security-scan.yaml` | mixed | Merge by hand; AT jobs and targets kept. |
 | `.github/workflows/link-check.yaml`, `zizmor.yaml` | AT-owned | Keep ours. |

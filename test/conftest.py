@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 # --- START: Block Maintained by PyPSA-AT ---
+# Imports of the AT fixtures below
 from pypsa import NetworkCollection
 
 from evals.fileio import read_networks
@@ -178,6 +179,7 @@ def italy_shape(download_natural_earth, tmpdir):
 
 
 # --- START: Block Maintained by PyPSA-AT ---
+# AT fixtures: solved networks, configuration and workflow graph
 _ABSENT = object()
 
 
@@ -351,6 +353,7 @@ def nc(result_path: pathlib.Path) -> NetworkCollection:
 
 def pytest_addoption(parser):
     # --- START: Block Maintained by PyPSA-AT ---
+    # Result folder of the solved run for AT tests
     parser.addoption(
         "--result-path", action="store", help="Path to the ESM results folder."
     )
@@ -370,6 +373,7 @@ def pytest_addoption(parser):
 
 
 # --- START: Block Maintained by PyPSA-AT ---
+# AT marker and its automatic use for tests of solved networks
 def pytest_configure(config):
     """Register custom markers."""
     config.addinivalue_line(

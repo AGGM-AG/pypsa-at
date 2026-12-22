@@ -35,6 +35,7 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
+# Provenance and input tables in n.meta (F-SC-08)
 from mods.utils import (
     attach_provenance_to_network_meta,
     attach_resources_to_network_meta,
