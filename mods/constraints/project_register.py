@@ -317,15 +317,10 @@ def _check_one_source(records: pd.DataFrame) -> None:
     ValueError
         Naming the corridor and its sources.
     """
-    corridor = np.where(
-        records["class"] == "grid",
-        records["technology"]
-        + " "
-        + records[["location0", "location1"]].astype(str).min(axis=1)
-        + "<->"
-        + records[["location0", "location1"]].astype(str).max(axis=1),
-        records["technology"] + " " + records["location"].astype(str),
-    )
+    endpoints = records[["location0", "location1"]].astype(str)
+    pair = endpoints.min(axis=1) + "<->" + endpoints.max(axis=1)
+    site = records["location"].astype(str).where(records["class"] != "grid", pair)
+    corridor = records["technology"] + " " + site
     sources = records.groupby(corridor)["source"].unique()
     shared = sources[sources.map(len) > 1]
     if not shared.empty:

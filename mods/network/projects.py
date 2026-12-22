@@ -20,19 +20,12 @@ import logging
 
 import pandas as pd
 import pypsa
+from pypsa.descriptors import nominal_attrs
 from snakemake.script import Snakemake
 
 from mods.constraints.project_register import capacity_in_model_units
 
 logger = logging.getLogger(__name__)
-
-NOMINAL = {
-    "Generator": "p_nom",
-    "Link": "p_nom",
-    "StorageUnit": "p_nom",
-    "Store": "e_nom",
-}
-PORT = {"Generator": "bus", "Link": "bus0", "StorageUnit": "bus", "Store": "bus"}
 
 
 def due_projects(
@@ -56,15 +49,13 @@ def due_projects(
         Projects commissioned after ``previous`` and at or before ``horizon``;
         brownfield projects never enter.
     """
-    selected = (
-        (register["class"] == "non-grid")
-        & (register["status"] == "FID")
-        & ~register["brownfield"].astype(bool)
-        & (register["commissioning_year"] <= horizon)
+    query = (
+        "`class` == 'non-grid' and status == 'FID' and not brownfield"
+        " and commissioning_year <= @horizon"
     )
     if previous is not None:
-        selected &= register["commissioning_year"] > previous
-    return register[selected]
+        query += " and commissioning_year > @previous"
+    return register.query(query)
 
 
 def template_component(n: pypsa.Network, project: pd.Series) -> str:
@@ -90,15 +81,14 @@ def template_component(n: pypsa.Network, project: pd.Series) -> str:
         If no such component or more than one exists, naming the project.
     """
     c = project["component"]
-    static = n.components[c].static
-    nominal = NOMINAL[c]
-    location = n.buses["location"].reindex(static[PORT[c]]).fillna("").to_numpy()
-    candidates = static.index[
-        (static["carrier"] == project["technology"])
-        & static[f"{nominal}_extendable"]
-        & pd.Series(location, index=static.index).str.startswith(
-            str(project["location"])
-        )
+    component = n.components[c]
+    extendable = component.static.loc[component.extendables]
+    # the first port: bus of a Generator, Store or StorageUnit, bus0 of a Link
+    port = f"bus{component.ports[0]}"
+    location = extendable[port].map(n.buses["location"]).fillna("")
+    candidates = extendable.index[
+        (extendable["carrier"] == project["technology"])
+        & location.str.startswith(str(project["location"]))
     ]
     if len(candidates) != 1:
         raise ValueError(
@@ -141,7 +131,7 @@ def add_project_vintages(
     added = []
     for idx, project in projects.iterrows():
         c = project["component"]
-        nominal = NOMINAL[c]
+        nominal = nominal_attrs[c]
         template = template_component(n, project)
         name = f"{template} {project['project_id']}"
         if name in n.components[c].static.index:
