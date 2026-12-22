@@ -25,7 +25,7 @@ def _klien_scenario_column(meta) -> str:
     return f"C_{cfg['year']}_{cfg['ambition']}_{cfg['climate_scenario']}"
 
 
-def test_klien_potentials(nc, project_root, is_testrun):
+def test_klien_potentials(nc, project_root):
     """
     Verify AT extendable generator p_nom_max against KLIEN study input data for all
     planning horizons and carriers.
