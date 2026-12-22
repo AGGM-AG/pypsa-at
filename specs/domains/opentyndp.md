@@ -10,7 +10,7 @@
 | [F-OT-02-REQ-01](#f-ot-02-req-01--tyndp-market-nodes-as-one-zone-table) | One zone table maps TYNDP market nodes to model regions for every consumer. |
 | [F-OT-02-REQ-02](#f-ot-02-req-02--one-tyndp-dataset-and-scenario-per-model-run-shared-by-every-consuming-domain) | One pinned TYNDP edition and scenario per run, recorded in the metadata and handed to every consuming domain. |
 | [F-OT-02-REQ-03](#f-ot-02-req-03--reproducible-tyndp-extract-archived-on-zenodo) | A dedicated rule extracts the used TYNDP data; the AT Zenodo archive is the default input. |
-| [F-OT-02-REQ-04](#f-ot-02-req-04--vendored-open-tyndp-code-documented) | Vendored Open-TYNDP code is documented with its source and serves retrieval and processing only. |
+| [F-OT-02-REQ-04](#f-ot-02-req-04--vendored-open-tyndp-code-documented) | Vendored Open-TYNDP code is used, names its source and serves retrieval and processing only. |
 | [F-OT-02-REQ-05](#f-ot-02-req-05--country-scope-of-tyndp-data) | TYNDP data applies to every modelled country that has it, except Austria and Germany. |
 | [F-OT-02-REQ-06](#f-ot-02-req-06--every-ot-feature-can-be-switched-off-with-a-documented-upstream-fallback) | Every OT feature can be switched off; off means the documented upstream behaviour. |
 | [F-OT-03-REQ-01](#f-ot-03-req-01--must-run-and-availability-of-the-european-thermal-fleet) | The European thermal fleet runs with TYNDP must-run and availability values. |
@@ -232,17 +232,15 @@ stay local; results do not change. Medium: one extract rule and a Zenodo record.
 **User story.** As an upstream contributor, I want to know which Open-TYNDP code PyPSA-AT
 carries and from which commit, so that fixes can be traced and exchanged.
 
-**Description.** Open-TYNDP scripts and rules are vendored once and serve data retrieval and
-processing only. They are not synchronised with upstream regularly. Every vendored file names
-its Open-TYNDP source commit; the documentation lists which vendored rules the default
-workflow uses and which it does not. The vendored code stays as it is: this includes
-`_tyndp_helpers.py`, which stays vendored and documented instead of going upstream or being
-removed, and the unused vendored rules, which stay and are documented as unused.
+**Description.** Open-TYNDP scripts and rules are vendored only where PyPSA-AT uses them, and
+serve data retrieval and processing only. They are not synchronised with upstream regularly.
+Every vendored file names its Open-TYNDP source commit. Vendored code without a consumer in the
+workflow is removed. PyPSA-AT supports only the TYNDP edition pinned in the registry.
 
 **Acceptance criteria.**
 1. Every vendored Open-TYNDP file names its source repository and commit. [I]
-2. The documentation lists every vendored rule with its use in the default workflow (used /
-   not used). [I]
+2. Every vendored rule and script is used by the workflow, at least on the build path of the
+   TYNDP extract (`source: build`); no unused vendored file is in the repository. [I]
 3. No vendored code adds network components or constraints; it only retrieves or processes
    data. [I]
 
