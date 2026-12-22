@@ -1,7 +1,11 @@
 import build_inflow_totals_per_region_at as build
 import pandas as pd
 
-from mods.constants import TYNDP_TO_PYPSA_LOCATION
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
+from test.conftest import TYNDP_ZONES_CSV
+
+ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
+TYNDP_LOCATIONS = resolve_tyndp_locations({}, False, ZONES)
 
 
 def test_process_inflow_per_region_groups_regions_and_technologies():
@@ -13,7 +17,7 @@ def test_process_inflow_per_region_groups_regions_and_technologies():
             "PS Open - Year Dependent": [7.0, 8.0, 40.0],
             "PS Closed - Year Dependent": [9.0, 10.0, 50.0],
         },
-        index=["DE00", "DEKF", "FR00"],
+        index=["DE00", "DEKF_OFF", "FR00"],
     )
 
     market_info_df = pd.DataFrame(
@@ -21,13 +25,13 @@ def test_process_inflow_per_region_groups_regions_and_technologies():
             "market_node_a": [100, 200, 300],
             "market_node_b": [1, 2, 3],
         },
-        index=["DE00", "DEKF", "FR00"],
+        index=["DE00", "DEKF_OFF", "FR00"],
     )
 
     result_inflow_df, result_market_info_df = build.process_inflow_per_region(
         inflow_df,
         market_info_df,
-        TYNDP_TO_PYPSA_LOCATION,
+        TYNDP_LOCATIONS,
     )
 
     expected_inflow_df = pd.DataFrame(
@@ -88,6 +92,7 @@ def test_normalize_ror_normalizes_country_ror_inflow_using_powerplant_capacity()
         inflow_df,
         ppl,
         market_info_df,
+        {"XK": "RS"},
     )
 
     expected_inflow = pd.Series(

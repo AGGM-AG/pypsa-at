@@ -25,9 +25,9 @@ from pathlib import Path
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import HYDRO_CARRIER_MAPPING, PROXIES
+from mods.constants import HYDRO_CARRIER_MAPPING
 from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
-from mods.utils import resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
 from scripts._helpers import (
     configure_logging,
     load_costs,
@@ -294,7 +294,9 @@ def apply_klien_hydro_buildout_at(
     return pd.concat([corridors, regional]).sort_index()
 
 
-def to_register(corridors: pd.Series, horizons: list[int]) -> pd.DataFrame:
+def to_register(
+    corridors: pd.Series, horizons: list[int], proxies: dict[str, str]
+) -> pd.DataFrame:
     """
     Turn hydro source values into register rows.
 
@@ -305,6 +307,9 @@ def to_register(corridors: pd.Series, horizons: list[int]) -> pd.DataFrame:
         ``variable`` as ``<component>-<attribute>``.
     horizons
         The planning horizons of the run.
+    proxies
+        Countries sharing a market node with another one, from the zone
+        table (``{"XK": "RS"}``).
 
     Returns
     -------
@@ -314,7 +319,7 @@ def to_register(corridors: pd.Series, horizons: list[int]) -> pd.DataFrame:
     """
     long = corridors.rename("value").reset_index()
     long["component"] = long["variable"].str.split("-").str[0]
-    proxied = {source: proxy for proxy, source in PROXIES.items()}
+    proxied = {source: proxy for proxy, source in proxies.items()}
     long["location"] = long["region"].map(
         lambda region: f"{region}+{proxied[region]}" if region in proxied else region
     )
@@ -375,8 +380,9 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
         return pd.DataFrame(columns=[*KEY_COLUMNS, *map(str, horizons)])
     market_info = extract_hydro_capacities_tyndp(snakemake.input.hydro_inflows)
 
+    zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering
+        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
     )
     market_info = _map_index(market_info, location_mapping, "region")
     market_info = _map_index(
@@ -389,7 +395,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     market_info = filter_market_data(snakemake, market_info)
     market_info = market_info.sort_index()
     market_info = apply_klien_hydro_buildout_at(market_info, snakemake)
-    return to_register(market_info, horizons)
+    return to_register(market_info, horizons, tyndp_proxies(zones))
 
 
 if __name__ == "__main__":

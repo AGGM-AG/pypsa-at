@@ -7,10 +7,17 @@ import pytest
 from pypsa import Network, NetworkCollection
 
 from mods.constants import HYDRO_CARRIER_MAPPING
-from mods.utils import network_config, resolve_tyndp_locations
+from mods.utils import (
+    network_config,
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    tyndp_proxies,
+)
 from scripts._helpers import load_costs, load_data_versions
 from scripts.add_electricity import load_and_aggregate_powerplants
-from test.conftest import require_config, run_resource_path
+from test.conftest import TYNDP_ZONES_CSV, require_config, run_resource_path
+
+ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
 
 
 def _reverse_dict(d: dict[Any, Any]) -> dict[Any, list[Any]]:
@@ -99,6 +106,7 @@ def test_hydro_rows_equal_pemmdb(nc: NetworkCollection, project_root: Path) -> N
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
         config["mods"]["modify_nuts3_shapes"]["clustering"],
+        ZONES,
     )
     to_tyndp = _reverse_dict(location_mapping)
     rows = pd.read_csv(run_resource_path(n, project_root, "corridors/hydro.csv"))
@@ -244,9 +252,9 @@ class TestToRegister:
     def _rows(self):
         from build_hydro_corridors_at import to_register
 
-        return to_register(_sources(), [2025, 2030, 2035, 2040, 2050]).set_index(
-            ["location", "carrier"]
-        )
+        return to_register(
+            _sources(), [2025, 2030, 2035, 2040, 2050], tyndp_proxies(ZONES)
+        ).set_index(["location", "carrier"])
 
     def test_rows_are_upper_capacity_bounds_at_port_zero(self):
         rows = self._rows()

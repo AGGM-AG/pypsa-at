@@ -23,7 +23,7 @@ import pypsa
 from snakemake.script import Snakemake
 
 from mods.constraints.corridors import select
-from mods.utils import resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
 
 logger = getLogger(__name__)
 
@@ -48,7 +48,7 @@ def aggregate_by_cluster_and_country(
     location_mapping:
         The TYNDP location mapping resolved for the clustering
         configuration, see
-        :func:`mods.constants.resolve_tyndp_locations`.
+        :func:`mods.utils.resolve_tyndp_locations`.
     skip_countries:
         Two-letter ISO country codes (e.g. ``["AT", "DE"]``) whose locations
         are excluded from the output.  ``None`` skips no countries.
@@ -218,6 +218,7 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
         snakemake.params.custom_clustering,
+        read_tyndp_zones(snakemake.input.tyndp_zones),
     )
     traj_clustered = aggregate_by_cluster_and_country(
         bands, location_mapping, tuple(cfg["skip_countries"])

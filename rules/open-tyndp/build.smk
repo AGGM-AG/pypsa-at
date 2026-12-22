@@ -215,6 +215,7 @@ rule build_tyndp_transmission_trajectories:
     input:
         invest_grid=rules.retrieve_open_tyndp.output.invest_grid,
         elec_reference_grid=rules.retrieve_open_tyndp.output.elec_reference_grid,
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         code_files=at_code(scripts("pypsa-at/build_tyndp_transmission_trajectories.py")),
     output:
         tyndp_transmission_trajectories=resources("tyndp_transmission_trajectories.csv"),
@@ -226,6 +227,7 @@ rule build_tyndp_transmission_trajectories:
     resources:
         mem_mb=1000,
     params:
+        countries=config_provider("countries"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
     message:

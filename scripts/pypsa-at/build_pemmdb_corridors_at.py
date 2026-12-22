@@ -41,10 +41,9 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import PROXIES
 from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
 from mods.network.pemmdb import aggregate_by_cluster_and_country
-from mods.utils import resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -122,7 +121,10 @@ def apply_proxies(bands: pd.DataFrame, locations: list[str]) -> pd.DataFrame:
 
 
 def to_register(
-    bands: pd.DataFrame, locations: list[str], horizons: list[int]
+    bands: pd.DataFrame,
+    locations: list[str],
+    horizons: list[int],
+    proxies: dict[str, str],
 ) -> pd.DataFrame:
     """
     Turn the bands of the model locations into register rows.
@@ -135,6 +137,9 @@ def to_register(
         The model locations that receive rows (outside the skipped countries).
     horizons
         The planning horizons of the run.
+    proxies
+        Countries sharing a market node with another one, from the zone
+        table (``{"XK": "RS"}``); their location is the joint row.
 
     Returns
     -------
@@ -168,7 +173,7 @@ def to_register(
     explicit = bands.set_index(key).index.isin(list(ZERO_BANDS))
     bands = bands[nonzero.any(axis=1).to_numpy() | explicit]
 
-    proxied = {source: proxy for proxy, source in PROXIES.items()}
+    proxied = {source: proxy for proxy, source in proxies.items()}
     records = []
     for row in bands.itertuples(index=False):
         component, carrier, bus_carrier = TECHNOLOGIES[row.pypsa_eur_carrier]
@@ -229,8 +234,10 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     horizons = [int(year) for year in snakemake.params.planning_horizons]
     skip = tuple(snakemake.params.skip_countries)
     countries = [c for c in snakemake.params.countries if not c.startswith(skip)]
+    zones = read_tyndp_zones(snakemake.input.tyndp_zones)
+    proxies = tyndp_proxies(zones)
     location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering
+        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
     )
     bands = pd.read_csv(snakemake.input.tyndp_trajectories)
     bands = bands_per_location(bands, location_mapping)
@@ -239,11 +246,11 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     locations = sorted(
         location
         for location in bands["location"].unique()
-        if location[:2] in countries and location not in PROXIES
+        if location[:2] in countries and location not in proxies
     )
     locations += [c for c in SOLAR_PROXIES if c in countries and c not in locations]
     bands = apply_proxies(bands, locations)
-    rows = to_register(bands, locations, horizons)
+    rows = to_register(bands, locations, horizons, proxies)
     logger.info(f"PEMMDB corridor rows: {len(rows)} for {len(locations)} locations.")
     return rows
 

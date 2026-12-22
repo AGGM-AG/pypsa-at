@@ -84,6 +84,7 @@ use rule compose_network_de as compose_network_at with:
             then=resources("industrial_demand_overrides.csv"),
         ),
         # former modify_prenetwork_at
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_trajectories=branch(
             config_provider("mods", "PEMMDB_corridors", "enable"),
             then=resources("tyndp_trajectories.csv"),

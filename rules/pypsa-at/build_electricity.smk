@@ -564,6 +564,7 @@ if (OPEN_TYNDP_DATASET := dataset_version("tyndp"))["source"] in [
         input:
             powerplants=resources("powerplants.csv"),
             hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
+            tyndp_zones="data/pypsa-at/tyndp_zones.csv",
             hydro_inflow_targets=branch(
                 config_provider("mods", "update_hydro_capacities_AT", "enable"),
                 resources("hydro_inflow_targets.csv"),
@@ -675,6 +676,7 @@ rule build_klien_ror_corridor_at:
 rule build_hydro_corridors_at:
     input:
         hydro_inflows=f"{OPEN_TYNDP_DATASET['folder']}/Hydro Inflows",
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         powerplants=resources("powerplants.csv"),
         klien_ror_corridor=branch(
             config_provider("mods", "update_hydro_capacities_AT", "enable"),
@@ -715,6 +717,7 @@ rule build_hydro_corridors_at:
 rule build_pemmdb_corridors_at:
     input:
         tyndp_trajectories=resources("tyndp_trajectories.csv"),
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         code_files=at_code(scripts("pypsa-at/build_pemmdb_corridors_at.py")),
     output:
         corridors=resources("corridors/pemmdb.csv"),

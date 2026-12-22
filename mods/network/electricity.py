@@ -32,7 +32,11 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
-from mods.utils import get_relevant_links_and_lines, sanity_check_links_and_lines
+from mods.utils import (
+    get_relevant_links_and_lines,
+    read_tyndp_zones,
+    sanity_check_links_and_lines,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +255,9 @@ def apply_tyndp_transmission_lower_bounds(
         .reset_index()
     )
 
-    relevant_links_curr, relevant_lines_curr = get_relevant_links_and_lines(n)
+    relevant_links_curr, relevant_lines_curr = get_relevant_links_and_lines(
+        n, read_tyndp_zones(snakemake.input.tyndp_zones)
+    )
     sanity_check_links_and_lines(
         relevant_links=relevant_links_curr,
         relevant_lines=relevant_lines_curr,

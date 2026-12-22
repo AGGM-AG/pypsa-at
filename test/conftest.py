@@ -198,6 +198,12 @@ def _get_config(config, keys, default=_ABSENT):
     return value
 
 
+# the TYNDP zone table of F-OT-02-REQ-01, read by unit tests without a run
+TYNDP_ZONES_CSV = (
+    pathlib.Path(__file__).parents[1] / "data" / "pypsa-at" / "tyndp_zones.csv"
+)
+
+
 def run_resource_path(n, root: pathlib.Path, filename: str) -> pathlib.Path:
     """
     Return the path of a resource file of the run that produced a network.

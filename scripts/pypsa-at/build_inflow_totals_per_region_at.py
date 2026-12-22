@@ -24,8 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from mods.constants import PROXIES
-from mods.utils import resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
 from scripts._helpers import (
     configure_logging,
     get_snapshots,
@@ -162,6 +161,7 @@ def normalize_ror(
     inflow_df: pd.DataFrame,
     ppl: pd.DataFrame,
     market_info_df: pd.DataFrame,
+    proxies: dict[str, str],
 ) -> tuple[pd.Series, dict[str, str]]:
     """
     Normalize ror inflow data using available powerplants capacities
@@ -174,6 +174,9 @@ def normalize_ror(
         DataFrame containing capacities for all hydro powerplants
     market_info_df
         DataFrame containing market info data for hydro technologies
+    proxies
+        Countries sharing a market node with another one, from the zone
+        table (``{"XK": "RS"}``)
 
     Returns
     -------
@@ -194,7 +197,7 @@ def normalize_ror(
         for region in powerplants_df["bus"]
         for country in inflow_df.index.get_level_values("country")
         if region.startswith(country)
-    } | PROXIES
+    } | proxies
 
     powerplants_df["country"] = powerplants_df["bus"].map(region_to_country_mapping)
     powerplant_sums = powerplants_df.groupby(["country", "carrier"])["p_nom"].sum()
@@ -353,14 +356,17 @@ if __name__ == "__main__":
         snakemake.input.hydro_inflows, year
     )
 
+    zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering
+        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
     )
     inflow_df, market_info_df = process_inflow_per_region(
         inflow_df, market_info_df, location_mapping
     )
 
-    inflow, region_to_country_mapping = normalize_ror(inflow_df, ppl, market_info_df)
+    inflow, region_to_country_mapping = normalize_ror(
+        inflow_df, ppl, market_info_df, tyndp_proxies(zones)
+    )
     distributed_inflow_df = distribute_inflow_to_powerplants(
         inflow, ppl, region_to_country_mapping
     )

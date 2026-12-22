@@ -7,7 +7,10 @@
 import pandas as pd
 from build_tyndp_transmission_trajectories import build_tyndp_transmission_trajectories
 
-from mods.constants import TYNDP_TO_PYPSA_LOCATION_TRANSMISSION
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
+from test.conftest import TYNDP_ZONES_CSV
+
+LOCATIONS = resolve_tyndp_locations({}, False, read_tyndp_zones(TYNDP_ZONES_CSV))
 
 
 def test_build_tyndp_transmission_trajectories_full_pipeline(tmp_path):
@@ -43,7 +46,7 @@ def test_build_tyndp_transmission_trajectories_full_pipeline(tmp_path):
         invest_df.to_excel(writer, sheet_name="Electricity", index=False)
 
     result = build_tyndp_transmission_trajectories(
-        ref_grid_path, invest_grid_path, TYNDP_TO_PYPSA_LOCATION_TRANSMISSION
+        ref_grid_path, invest_grid_path, LOCATIONS
     )
 
     expected = pd.DataFrame(

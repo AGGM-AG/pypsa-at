@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from mods import TYNDP_TO_PYPSA_LOCATION_TRANSMISSION
-from mods.utils import resolve_tyndp_locations
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -152,7 +151,7 @@ def map_tyndp_nodes(df: pd.DataFrame, mapping: dict) -> pd.DataFrame:
         if not df[col].isin(mapping.keys()).all():
             raise ValueError(
                 f"Unknown TYNDP node code in column '{col}'. "
-                "Update TYNDP_TO_PYPSA_LOCATION_TRANSMISSION in mods/constants.py."
+                "Add it to data/pypsa-at/tyndp_zones.csv."
             )
         df[col.lower().replace(" ", "_")] = df[col].map(mapping)
     return df
@@ -286,7 +285,8 @@ def main(snakemake) -> None:
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
         snakemake.params.custom_clustering,
-        TYNDP_TO_PYPSA_LOCATION_TRANSMISSION,
+        read_tyndp_zones(snakemake.input.tyndp_zones),
+        countries=snakemake.params.countries,
     )
     tyndp_transmission = build_tyndp_transmission_trajectories(
         snakemake.input.elec_reference_grid,

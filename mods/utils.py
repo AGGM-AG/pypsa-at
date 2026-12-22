@@ -17,59 +17,61 @@ import pypsa
 from pypsa import Network
 from snakemake.script import Snakemake
 
-from mods.constants import ISLAND_SPLIT_NODES, TYNDP_TO_PYPSA_LOCATION
-
 logger = logging.getLogger(__name__)
 
 # root of the pypsa-at working tree that holds this code
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-__all__ = ["get_tyndp_location", "get_relevant_links_and_lines"]
+__all__ = [
+    "get_relevant_links_and_lines",
+    "get_tyndp_location",
+    "read_tyndp_zones",
+    "resolve_tyndp_locations",
+    "tyndp_proxies",
+]
 
 
-def get_tyndp_location(n: pypsa.Network) -> dict[str, str]:
+def get_tyndp_location(n: pypsa.Network, zones: pd.DataFrame) -> dict[str, str]:
     """
-    Build a mapping from PyPSA bus names to TYNDP country-level location codes.
+    Map the spatial buses of a network to the TYNDP zones of the zone table.
+
+    A bus belongs to the zone of its own name if that zone is a split node of
+    the zone table (``IT1``, ``DK0``, ...), otherwise to the zone of its
+    country. Austria and Germany, resolved at NUTS level, collapse to ``AT``
+    and ``DE``; a country that shares a market node with another one (Kosovo
+    in the Serbian node) maps to the zone of that node.
 
     Parameters
     ----------
-    n : pypsa.Network
-        The PyPSA network whose buses are to be mapped.
+    n
+        The network whose buses are mapped.
+    zones
+        The zone table, as read by :func:`read_tyndp_zones`.
 
     Returns
     -------
-    dict[str, str]
-        Mapping of bus name to TYNDP location code (e.g. ``"AT31"`` → ``"AT"``,
-        ``"XK"`` → ``"RS"``).
-
-    Notes
-    -----
-    The mapping is built in four steps:
-
-    1. Only *spatial* buses are included — those where
-       ``n.buses.index == n.buses.location`` (excludes sector-coupling buses
-       such as ``"AT31 gas"``).
-    2. The synthetic ``"EU"`` aggregation bus is dropped.
-    3. All buses whose name starts with ``"AT"`` or ``"DE"`` are collapsed to
-       their country code (``"AT"`` or ``"DE"``), because these countries are
-       modelled at NUTS2/3 resolution.
-    4. ``"XK"`` (Kosovo) is mapped to ``"RS"`` (Serbia) because Kosovo is not
-       a standalone ENTSO-E grid zone and shares the RS zone in the TYNDP data.
+    :
+        Mapping of bus name to TYNDP zone, e.g. ``"AT31"`` -> ``"AT"``,
+        ``"XK"`` -> ``"RS"``.
     """
-    buses = n.buses[n.buses.index == n.buses.location].location.drop(
-        index="EU", errors="ignore"
+    buses = n.buses[n.buses.index == n.buses.location].drop(index="EU", errors="ignore")
+    elec = zones.query("carrier == 'electricity' and country != ''")
+    split_zones = set(elec.loc[elec["zone"] != elec["country"], "zone"])
+    country_zone = {c: c for c in elec["country"]} | tyndp_proxies(zones)
+    country = buses["country"].where(buses["country"] != "", buses.index.str[:2])
+    location = pd.Series(
+        [
+            bus if bus in split_zones else country_zone.get(c, c)
+            for bus, c in zip(buses.index, country)
+        ],
+        index=buses.index,
     )
-
-    group_countries = ["AT", "DE"]
-    for country in group_countries:
-        buses.loc[buses.index.str.startswith(country)] = country
-
-    if "XK" in buses.index:
-        buses["XK"] = "RS"
-    return buses.to_dict()
+    return location.to_dict()
 
 
-def get_relevant_links_and_lines(n: pypsa.Network) -> tuple[pd.DataFrame, pd.DataFrame]:
+def get_relevant_links_and_lines(
+    n: pypsa.Network, zones: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
 
 
@@ -107,7 +109,7 @@ def get_relevant_links_and_lines(n: pypsa.Network) -> tuple[pd.DataFrame, pd.Dat
       (lenient) — corridors defined in TYNDP but absent from the network are
       accepted because not all interconnectors may be modelled.
     """
-    tyndp_location_dict = get_tyndp_location(n)
+    tyndp_location_dict = get_tyndp_location(n, zones)
 
     relevant_lines = n.lines[(n.lines.carrier == "AC") & n.lines.active].copy()
     relevant_lines["bus0_tyndp"] = relevant_lines["bus0"].map(tyndp_location_dict)
@@ -420,18 +422,71 @@ def attach_provenance_to_network_meta(n: Network, repo: Path = REPO_ROOT) -> Non
     logger.info(f"Attached code provenance {n.meta['provenance']} to network meta.")
 
 
-def resolve_tyndp_locations(
-    admin_levels: dict, custom_clustering: str | bool, mapping: dict | None = None
-) -> dict:
-    """
-    Resolve a TYNDP location mapping for the clustering configuration.
+TYNDP_ZONE_COLUMNS = ["market_node", "carrier", "country", "zone", "scope", "note"]
 
-    The static mappings target the custom clustering with all island
-    splits applied (e.g. ``IT0``/``IT1``/``IT2``). Island nodes only
-    exist if the custom clustering is active and the country is
-    clustered at administrative level 1; for any other level the island
-    nodes collapse to the plain country code, so locations missing from
-    the network never enter the workflow.
+
+def read_tyndp_zones(path: str | Path) -> pd.DataFrame:
+    """
+    Read the TYNDP zone table (F-OT-02-REQ-01).
+
+    The table maps every market node of the pinned TYNDP edition to the model
+    countries it covers (one row per node and country), the zone the node
+    lands on (the country, or a split node such as ``IT1`` or ``DK0``) and its
+    scope: ``full`` or ``border-only`` (Austria and Germany, whose TYNDP values
+    are used only for data that crosses their borders, F-OT-02-REQ-05). An
+    empty country marks a node that PyPSA-AT does not model.
+
+    Parameters
+    ----------
+    path
+        Path to ``data/pypsa-at/tyndp_zones.csv``.
+
+    Returns
+    -------
+    :
+        The zone table with the columns of ``TYNDP_ZONE_COLUMNS``.
+    """
+    zones = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(zones.columns) != TYNDP_ZONE_COLUMNS:
+        raise ValueError(f"{path}: columns must be {TYNDP_ZONE_COLUMNS}")
+    if zones.duplicated(["market_node", "carrier", "country"]).any():
+        raise ValueError(f"{path}: duplicate market_node/carrier/country rows")
+    return zones
+
+
+def tyndp_proxies(zones: pd.DataFrame) -> dict[str, str]:
+    """
+    Countries that share a market node with another country.
+
+    Returns
+    -------
+    :
+        Mapping of the sharing country to the first country of the node,
+        e.g. ``{"XK": "RS"}``.
+    """
+    rows = zones.query("country != ''")
+    first = rows.groupby(["market_node", "carrier"])["country"].transform("first")
+    shared = rows[rows["country"] != first]
+    return dict(zip(shared["country"], first[shared.index]))
+
+
+def resolve_tyndp_locations(
+    admin_levels: dict,
+    custom_clustering: str | bool,
+    zones: pd.DataFrame,
+    carrier: str = "electricity",
+    countries: list[str] | None = None,
+) -> dict[str, str | None]:
+    """
+    Resolve the market nodes of the zone table to the locations of the run.
+
+    A split node (``IT0``/``IT1``/``IT2``, ``DK0``/``DK1``, ...) only exists
+    if the custom clustering is active and the country is clustered at
+    administrative level 1; for any other level the node collapses to the
+    plain country code, so locations missing from the network never enter
+    the workflow. A node of the first country of a shared market node maps to
+    that country (``RS00`` -> ``RS``). A node outside the countries of the
+    run maps to ``None`` and is logged.
 
     Parameters
     ----------
@@ -441,30 +496,36 @@ def resolve_tyndp_locations(
     custom_clustering
         The custom clustering name from ``config.mods.modify_nuts3_shapes``
         or a falsy value if the custom clustering is disabled.
-    mapping
-        The TYNDP location mapping to resolve. Defaults to
-        ``TYNDP_TO_PYPSA_LOCATION``.
+    zones
+        The zone table, as read by :func:`read_tyndp_zones`.
+    carrier
+        ``electricity`` or ``hydrogen``.
+    countries
+        Countries of the run; ``None`` keeps every modelled country.
 
     Returns
     -------
     :
-        The mapping with disabled island nodes replaced by country codes.
+        Mapping of market node to location, ``None`` for nodes outside the run.
     """
-    if mapping is None:
-        mapping = TYNDP_TO_PYPSA_LOCATION
-    if custom_clustering:
-        reverse_island_split = {
-            node: country
-            for country, nodes in ISLAND_SPLIT_NODES.items()
-            if admin_levels.get(country) != 1
-            for node in nodes
-        }
-        return {
-            region: reverse_island_split.get(node, node)
-            for region, node in mapping.items()
-        }
-    else:
-        return mapping
+    rows = zones[zones["carrier"] == carrier].drop_duplicates(
+        ["market_node", "carrier"], keep="first"
+    )
+    mapping: dict[str, str | None] = {}
+    ignored = []
+    for node, country, zone in rows[["market_node", "country", "zone"]].itertuples(
+        index=False
+    ):
+        if not country or (countries is not None and country not in countries):
+            mapping[node] = None
+            ignored.append(node)
+        elif zone != country and custom_clustering and admin_levels.get(country) != 1:
+            mapping[node] = country
+        else:
+            mapping[node] = zone
+    if ignored:
+        logger.info(f"TYNDP market nodes outside the run, ignored: {sorted(ignored)}")
+    return mapping
 
 
 ELECTRICITY_CARRIERS = ["AC", "low voltage"]
