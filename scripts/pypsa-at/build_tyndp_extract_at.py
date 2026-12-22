@@ -18,8 +18,9 @@ dataset, each in long format with ``edition`` and ``scenario`` columns:
   and planning year.
 - ``hydro_inflows``: annual inflow energy per market node, PECD hydro
   technology, planning year and weather scenario.
-- ``h2_imports``: hydrogen import corridors per planning year.
-- ``h2_import_profiles``: their time-series capacities.
+- ``h2_imports``: hydrogen import corridors per planning year, with a flat
+  capacity ``p_nom_mw`` and its annual energy ``energy_year_mwh`` (a pipeline
+  corridor given as a time series takes the annual mean of its profile).
 
 A dataset without a scenario split carries the scenario ``none``. The tables
 are the default input of a run once archived on Zenodo; this rule rebuilds
@@ -60,7 +61,6 @@ TABLES = [
     "ntc",
     "hydro_inflows",
     "h2_imports",
-    "h2_import_profiles",
 ]
 
 THERMAL_TECHS = [k for k, v in PEMMDB_SHEET_MAPPING.items() if v == "Thermal"]
@@ -320,11 +320,12 @@ def extract_hydro_inflows(hydro_dir: Path, years: list[int]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def extract_h2_imports(
-    imports: Path, profiles: Path
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+def extract_h2_imports(imports: Path, profiles: Path) -> pd.DataFrame:
     """
-    Hydrogen import corridors and their time-series capacities.
+    Hydrogen import corridors with a flat capacity and its annual energy.
+
+    A corridor with the capacity ``TIME-SERIES-DATA`` takes the annual mean of
+    its hourly profile (D11 B of PR #280; F-H2-01 replaces the TYNDP bands).
 
     Parameters
     ----------
@@ -337,8 +338,13 @@ def extract_h2_imports(
     -------
     :
         The corridors as read (one row per year and corridor, columns in
-        snake case, the sheet's ``SCENARIO`` as ``source_scenario``) and the hourly capacity per ``corridor_year`` in long
-        format.
+        snake case, the sheet's ``SCENARIO`` as ``source_scenario``) plus
+        ``p_nom_mw`` and ``energy_year_mwh`` (``p_nom_mw`` × 8760 h).
+
+    Raises
+    ------
+    ValueError
+        If a time-series corridor has no profile.
     """
     corridors = pd.read_excel(imports)
     corridors.columns = [
@@ -358,15 +364,15 @@ def extract_h2_imports(
     for column in corridors.columns:
         if corridors[column].dtype == object:
             corridors[column] = corridors[column].astype(str)
-    wide = pd.read_excel(profiles, index_col="Hour")
-    profile = (
-        wide.rename_axis(index="hour", columns="corridor_year")
-        .stack()
-        .rename("value")
-        .reset_index()
-        .assign(unit="MW")
-    )
-    return corridors, profile
+    profile_mean = pd.read_excel(profiles, index_col="Hour").mean()
+    key = corridors["corridor"] + "-" + corridors["year"].astype(str)
+    time_series = corridors["max_capacity_mw"] == "TIME-SERIES-DATA"
+    missing = sorted(set(key[time_series]) - set(profile_mean.index))
+    if missing:
+        raise ValueError(f"H2 import corridors without a profile: {missing}")
+    static = pd.to_numeric(corridors["max_capacity_mw"], errors="coerce")
+    p_nom = key.map(profile_mean).where(time_series, static).fillna(0.0)
+    return corridors.assign(p_nom_mw=p_nom, energy_year_mwh=p_nom * 8760)
 
 
 def add_identity(df: pd.DataFrame, edition: str, scenario: str) -> pd.DataFrame:
@@ -400,7 +406,7 @@ if __name__ == "__main__":
     years = sorted(int(p.name) for p in pemmdb_dir.iterdir() if p.name.isdigit())
     wscenarios = {year: AVAILABLE_WSCENARIOS[year][0] for year in years}
 
-    corridors, profiles = extract_h2_imports(
+    corridors = extract_h2_imports(
         Path(snakemake.input.h2_imports), Path(snakemake.input.h2_import_profiles)
     )
     tables = {
@@ -424,7 +430,6 @@ if __name__ == "__main__":
         ),
         # the hydrogen tables name their own scenario (``All``: no split)
         "h2_imports": add_identity(corridors, edition, TYNDP_NO_SCENARIO),
-        "h2_import_profiles": add_identity(profiles, edition, TYNDP_NO_SCENARIO),
     }
     for name, table in tables.items():
         path = snakemake.output[name]

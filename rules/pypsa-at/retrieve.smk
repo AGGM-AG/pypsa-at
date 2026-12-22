@@ -350,7 +350,6 @@ TYNDP_EXTRACT_TABLES = [
     "ntc",
     "hydro_inflows",
     "h2_imports",
-    "h2_import_profiles",
 ]
 
 

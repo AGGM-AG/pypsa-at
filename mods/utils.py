@@ -534,7 +534,7 @@ def tyndp_tables_read(mods: dict, sector: dict) -> list[str]:
         and imports["enable"]
         and "H2" in imports["carriers_tyndp"]
     ):
-        tables += ["h2_imports", "h2_import_profiles"]
+        tables += ["h2_imports"]
     return tables
 
 

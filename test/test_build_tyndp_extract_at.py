@@ -104,30 +104,55 @@ def test_extract_thermal_parameters_reads_the_first_block(tmp_path):
     assert set(out["market_node"]) == {"all"}
 
 
-def test_extract_h2_imports_renames_the_sheet_scenario(tmp_path):
+def _h2_files(tmp_path, capacities, profile_columns):
     imports = tmp_path / "imports.xlsx"
     profiles = tmp_path / "profiles.xlsx"
     pd.DataFrame(
         {
-            "YEAR": [2030],
-            "SCENARIO": ["All"],
-            "CORRIDOR": ["TN-ITh2-LOW"],
-            "MAX CAPACITY [MW]": ["TIME-SERIES-DATA"],
-            "Unnamed: 4": [None],
+            "YEAR": [2030] * len(capacities),
+            "SCENARIO": ["All"] * len(capacities),
+            "CORRIDOR": list(capacities),
+            "MAX CAPACITY [MW]": list(capacities.values()),
+            "Unnamed: 4": [None] * len(capacities),
         }
     ).to_excel(imports, index=False)
-    pd.DataFrame({"Hour": [1, 2], "TN-ITh2-LOW-2030": [0.0, 5.0]}).to_excel(
-        profiles, index=False
+    pd.DataFrame({"Hour": [1, 2], **profile_columns}).to_excel(profiles, index=False)
+    return imports, profiles
+
+
+def test_extract_h2_imports_renames_the_sheet_scenario(tmp_path):
+    files = _h2_files(
+        tmp_path, {"TN-ITh2-LOW": "TIME-SERIES-DATA"}, {"TN-ITh2-LOW-2030": [0.0, 5.0]}
     )
-    corridors, profile = extract_h2_imports(imports, profiles)
+    corridors = extract_h2_imports(*files)
     assert list(corridors.columns) == [
         "year",
         "source_scenario",
         "corridor",
         "max_capacity_mw",
+        "p_nom_mw",
+        "energy_year_mwh",
     ]
-    assert profile["value"].tolist() == [0.0, 5.0]
-    assert set(profile["corridor_year"]) == {"TN-ITh2-LOW-2030"}
+
+
+def test_extract_h2_imports_flat_capacity_from_profile_mean_or_static(tmp_path):
+    files = _h2_files(
+        tmp_path,
+        {"TN-ITh2-LOW": "TIME-SERIES-DATA", "NO-NLh2-LOW": 300},
+        {"TN-ITh2-LOW-2030": [0.0, 5.0]},
+    )
+    corridors = extract_h2_imports(*files).set_index("corridor")
+    assert corridors.loc["TN-ITh2-LOW", "p_nom_mw"] == 2.5
+    assert corridors.loc["NO-NLh2-LOW", "p_nom_mw"] == 300
+    assert corridors.loc["NO-NLh2-LOW", "energy_year_mwh"] == 300 * 8760
+
+
+def test_extract_h2_imports_fails_without_a_profile(tmp_path):
+    files = _h2_files(
+        tmp_path, {"TN-ITh2-LOW": "TIME-SERIES-DATA"}, {"DZ-ITh2-LOW-2030": [1.0, 1.0]}
+    )
+    with pytest.raises(ValueError, match="TN-ITh2-LOW-2030"):
+        extract_h2_imports(*files)
 
 
 # --------------------------------------------------------------------------

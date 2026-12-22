@@ -58,7 +58,6 @@ def test_meta_records_edition_and_scenario_per_table():
             "hydro_inflows": TYNDP_NO_SCENARIO,
             "ntc": TYNDP_NO_SCENARIO,
             "h2_imports": TYNDP_NO_SCENARIO,
-            "h2_import_profiles": TYNDP_NO_SCENARIO,
         },
     }
 
