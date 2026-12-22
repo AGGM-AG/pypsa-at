@@ -56,6 +56,7 @@ def config(**sectors) -> dict:
         "enable": True,
         "last_restricted_year": 2040,
         "last_restricted_year_co2": 2035,
+        "nuclear_from_projects": False,
         "sectors": {
             name: default | sectors.get(name, {})
             for name in ("electricity", "methane", "hydrogen", "co2")
@@ -393,3 +394,34 @@ def test_grid_projects_get_no_corridor_rows():
         )
     )
     assert rows_of(reg).empty
+
+
+# --- nuclear (D7) ---------------------------------------------------------
+
+
+def nuclear(**overrides) -> dict:
+    base = {"technology": "nuclear", "component": "Link", "location": "CZ"}
+    return record(**base | overrides)
+
+
+def test_nuclear_follows_its_fid_projects_in_every_horizon():
+    """Criteria 6, 7: one All row with the FID capacity; planned raises nothing."""
+    reg = register(
+        nuclear(project_id="N1", commissioning_year=2033),
+        nuclear(project_id="N2", location="PL", source_status="planned"),
+    )
+    rows = rows_of(reg, config() | {"nuclear_from_projects": True})
+    assert rows["origin"].tolist() == ["mods.projects.nuclear_from_projects"]
+    assert values(rows, "nuclear", "All") == [0, 0, 100, 100, 100]
+
+
+def test_nuclear_without_projects_does_not_expand():
+    """Criterion 6: the row is 0 in every horizon."""
+    rows = rows_of(register(record()), config() | {"nuclear_from_projects": True})
+    assert values(rows, "nuclear", "All") == [0, 0, 0, 0, 0]
+
+
+def test_nuclear_projects_give_no_row_with_the_switch_off():
+    """D7: the PEMMDB band stays the only nuclear bound."""
+    rows = rows_of(register(nuclear()), config() | {"nuclear_from_projects": False})
+    assert rows.empty

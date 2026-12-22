@@ -26,6 +26,7 @@ CONFIG = {
     "enable": True,
     "last_restricted_year": 2040,
     "last_restricted_year_co2": 2035,
+    "nuclear_from_projects": False,
     "sectors": {
         s: {"bounds": True, "under_discussion": False}
         for s in ("electricity", "methane", "hydrogen", "co2")

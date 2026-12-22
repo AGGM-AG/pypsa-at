@@ -796,6 +796,7 @@ rule build_corridors_at:
         corridors=config_provider("mods", "corridors"),
         pemmdb_enable=config_provider("mods", "PEMMDB_corridors", "enable"),
         adjustments=config_provider("adjustments"),
+        projects=config_provider("mods", "projects"),
     message:
         "Joining the sources into the corridor register"
     script:

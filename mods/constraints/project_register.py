@@ -106,6 +106,7 @@ GRID_COMPONENTS = {"Line", "Link"}
 ENERGY_UNITS = {unit for unit in UNITS if unit.endswith("Wh")}
 POWER_UNITS = {unit for unit in UNITS if unit.endswith("W")}
 ORIGIN = "mods.projects"
+NUCLEAR = "nuclear"
 
 
 def empty_register() -> pd.DataFrame:
@@ -429,6 +430,44 @@ def capacity_in_model_units(records: pd.DataFrame) -> pd.Series:
     return records["capacity"].astype(float) * records["unit"].map(UNITS)
 
 
+def _nuclear_row(projects: pd.DataFrame, horizons: list[int]) -> dict:
+    """
+    The one nuclear row: FID capacity of the register in every horizon.
+
+    Nuclear expands only through its FID projects (F-PP-07-REQ-01,
+    F-SC-06-REQ-03 criteria 6, 7). The projects are fixed vintages, so one
+    ``All`` row with their capacity leaves no room for other additions;
+    planned projects raise no bound, and the row applies in every horizon.
+
+    Parameters
+    ----------
+    projects
+        Nuclear register records after the base year, with ``value`` in MW.
+    horizons
+        The planning horizons of the run.
+
+    Returns
+    -------
+    :
+        A corridor register row; 0 in every horizon without FID projects.
+    """
+    fid = projects[projects["status"] == "FID"]
+    row = {
+        "location": "All",
+        "component": "Link",
+        "carrier": NUCLEAR,
+        "bus_carrier": "",
+        "accessor": "capacity",
+        "basis": "additions",
+        "scope": "horizon",
+        "sense": "max",
+        "origin": f"{ORIGIN}.nuclear_from_projects",
+    }
+    for year in horizons:
+        row[str(year)] = fid.loc[fid["commissioning_year"] <= year, "value"].sum()
+    return row
+
+
 def project_corridor_rows(
     register: pd.DataFrame, horizons: Iterable[int], config: dict
 ) -> pd.DataFrame:
@@ -443,7 +482,9 @@ def project_corridor_rows(
     the last restricted year of the sector has no bound, except for the
     corridors of :data:`mods.constants.PROJECT_BOUND_EVERY_HORIZON`
     (criterion 5). Sectors with ``bounds: false`` and the corridors of
-    :data:`mods.constants.PROJECT_UNBOUNDED` get no row.
+    :data:`mods.constants.PROJECT_UNBOUNDED` get no row. Nuclear gets the row
+    of :func:`_nuclear_row` when ``nuclear_from_projects`` is on, and no row
+    otherwise, so the PEMMDB band stays its only bound (owner decision D7).
 
     Parameters
     ----------
@@ -474,8 +515,11 @@ def project_corridor_rows(
         & projects["sector"].map(lambda s: sectors[s]["under_discussion"]).astype(bool)
     )
     bounded = projects["sector"].map(lambda s: sectors[s]["bounds"]).astype(bool)
-    projects = projects[included & bounded]
     rows = []
+    nuclear = projects["technology"] == NUCLEAR
+    if config["nuclear_from_projects"]:
+        rows.append(_nuclear_row(projects[nuclear], horizons))
+    projects = projects[included & bounded & ~nuclear]
     for (technology, component, location), group in projects.groupby(
         ["technology", "component", "location"]
     ):

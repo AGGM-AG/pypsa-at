@@ -34,7 +34,7 @@ def _source(path, location: str) -> str:
     return str(path)
 
 
-def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
+def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None, nuclear=False):
     return SimpleNamespace(
         input=SimpleNamespace(
             hydro=_source(tmp_path / "hydro.csv", "AT"),
@@ -47,6 +47,7 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
             corridors={"enable": enable, "tol": 0.1},
             pemmdb_enable=pemmdb,
             adjustments=adjustments or {"electricity": False, "sector": False},
+            projects={"nuclear_from_projects": nuclear},
         ),
     )
 
@@ -70,3 +71,40 @@ def test_adjustments_next_to_the_register_fail(tmp_path):
 def test_adjustments_without_the_register_pass(tmp_path):
     adjustments = {"electricity": {"Generator": {"onwind": {"p_nom_max": 2}}}}
     main(_snakemake(tmp_path, enable=False, adjustments=adjustments))
+
+
+def _nuclear_source(path, origin: str) -> str:
+    row = {
+        "location": "All",
+        "component": "Link",
+        "carrier": "nuclear",
+        "bus_carrier": "",
+        "accessor": "capacity",
+        "basis": "additions",
+        "scope": "horizon",
+        "sense": "max",
+        "origin": origin,
+        "2025": 0.0,
+        "2030": 0.0,
+    }
+    pd.DataFrame([row]).to_csv(path, index=False)
+    return str(path)
+
+
+def test_nuclear_bound_twice_fails(tmp_path):
+    """F-SC-06-REQ-03 c7: with nuclear from projects, no other row bounds nuclear."""
+    sm = _snakemake(tmp_path, nuclear=True)
+    sm.input.pemmdb = _nuclear_source(tmp_path / "pemmdb.csv", "mods.PEMMDB_corridors")
+    sm.input.projects = _nuclear_source(
+        tmp_path / "projects.csv", "mods.projects.nuclear_from_projects"
+    )
+    with pytest.raises(ValueError, match=r"\['mods.PEMMDB_corridors'\] bound nuclear"):
+        main(sm)
+
+
+def test_nuclear_project_row_alone_passes(tmp_path):
+    sm = _snakemake(tmp_path, nuclear=True)
+    sm.input.projects = _nuclear_source(
+        tmp_path / "projects.csv", "mods.projects.nuclear_from_projects"
+    )
+    assert "nuclear" in set(main(sm)["carrier"])

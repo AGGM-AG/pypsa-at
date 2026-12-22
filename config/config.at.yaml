@@ -497,6 +497,9 @@ mods:
     enable: true
     last_restricted_year: 2040      # electricity, methane, hydrogen
     last_restricted_year_co2: 2035
+    # nuclear expands only through FID projects (F-PP-07); off until F-PP-07
+    # adds the researched projects, so the PEMMDB nuclear band stays the bound
+    nuclear_from_projects: false
     sectors:  # sector of a project = mods.constants.PROJECT_SECTORS
       electricity:
         bounds: true
