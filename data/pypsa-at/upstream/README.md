@@ -33,7 +33,8 @@ Deleted upstream lines are replaced by a block with a reason line.
 `upstream.yaml` and fails on any difference outside a marked block, on a marker in another style
 and on a block without reason line. With `--blocks-from <ref>` it also fails when a file has fewer
 marked blocks than in `<ref>`, for example `main` before a merge. The check runs by hand in every
-upstream update; it is not part of the pull request CI.
+upstream update and weekly (`.github/workflows/upstream-edits.yaml`, Mondays, also startable
+from the Actions tab); it is not part of the pull request CI.
 
 ## Procedure of an upstream update
 

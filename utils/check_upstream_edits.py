@@ -19,8 +19,8 @@ compares the marked blocks with those of a git reference, for example ``main``
 before an upstream merge, so a marked block that the merge dropped is found
 (F-EQ-05-REQ-01 criterion 4).
 
-The check runs by hand in every upstream update, not in
-the pull request CI.
+The check runs by hand in every upstream update and weekly
+(``.github/workflows/upstream-edits.yaml``), not in the pull request CI.
 
 Usage::
 

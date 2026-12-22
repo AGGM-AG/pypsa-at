@@ -803,13 +803,14 @@ converted to one marker style.
 |---|---|---|---|
 | AT | MUST | [T] | [F-EQ-08](../FEATURE-MAP.md#f-eq-08), [F-EQ-05](../FEATURE-MAP.md#f-eq-05) |
 
-**User story.** As a reviewer, I want CI to find any unmarked change to an upstream file, so
-that I do not have to diff upstream files by hand.
+**User story.** As a reviewer, I want an automated check that runs in every upstream update and
+once a week to find any unmarked change to an upstream file, so that I do not have to diff
+upstream files by hand.
 
 **Description.** The check compares every upstream file with the upstream commit recorded for
 it: PyPSA-Eur files with the PyPSA-Eur release of the last merge, the imported PyPSA-DE paths
 with the PyPSA-DE commit of the last import ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). It fails if a difference lies
-outside a marked block.
+outside a marked block. The check is not part of the pull request CI.
 
 **Acceptance criteria.**
 1. The check compares against the upstream commits recorded in the repository. [T]
