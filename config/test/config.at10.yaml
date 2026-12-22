@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 run:
-  prefix: "test-sector-myopic-at10"
+  prefix: "test-sector-myopic-at10-24H"
   name:
   - AT_KN2040
 
@@ -86,6 +86,9 @@ mods:
   rg_generation_hydro:
     enable: false
   rg_generation_biomass:
+    enable: false
+  # reduced test network
+  full_network:
     enable: false
 
 wasserstoff_kernnetz:

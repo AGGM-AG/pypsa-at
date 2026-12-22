@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: upstream-merge-v2026p11p1
+  prefix: upstream-merge-v2026p11p1-365H
   name:
   - AT_KN2040
   scenarios:
@@ -324,6 +324,10 @@ mods:
   bev_dsm_start_year:
     enable: true
     year: 2030
+
+  # false for reduced test networks (config/test/config.at10.yaml)
+  full_network:
+    enable: true
 
   # AT10 or NUTS3 administrative clustering
   modify_nuts3_shapes:
