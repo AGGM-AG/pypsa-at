@@ -12,95 +12,22 @@ from evals.utils import (
     filter_for_carrier_connected_to,
     get_energy_totals_domestic_share,
 )
-from mods.constants import UNITS
+from mods.constraints.corridors import build_expression, select
 from mods.constraints.eag import _compute_electricity_fraction
-from mods.constraints.production import (
-    GENERATOR_CARRIERS,
-    LINK_CARRIERS,
-    _add_eag_entries,
+from mods.utils import (
+    get_relevant_links_and_lines,
     inflow_turbine_weights,
+    network_config,
 )
-from mods.utils import get_relevant_links_and_lines, network_config
 from scripts.prepare_sector_network import determine_emission_sectors
 from test.conftest import require_config, run_resource_path
 
 
-def test_production_targets(nc):
-    eag_enabled = require_config(nc, "mods", "net_zero_electricity", "enable")
-    for year, n in nc.networks.items():
-        constraints = network_config(n)["solving"]["constraints"]
-        year = int(year)
-        maximums = constraints.get("limits_volume_max", {})
-        minimums = constraints.get("limits_volume_min", {})
-
-        _add_eag_entries(eag_enabled)
-
-        for sense, limits, suffix in [
-            ("<=", maximums, "upper"),
-            (">=", minimums, "lower"),
-        ]:
-            for source, region_dict in limits.items():
-                for region, year_dict in region_dict.items():
-                    if source not in (*GENERATOR_CARRIERS, *LINK_CARRIERS):
-                        continue
-                    years = year_dict.keys()
-                    if year not in years:
-                        continue
-                    target = year_dict[year]
-                    target *= UNITS["TWh"]
-
-                    if source in LINK_CARRIERS:
-                        input_carriers, output_carriers = LINK_CARRIERS[source]
-                        supply = n.statistics.supply(
-                            groupby=["bus0"],
-                            components="Link",
-                            bus_carrier=output_carriers,
-                            nice_names=False,
-                        )
-                        bus0 = supply.index.get_level_values("bus0")
-                        production = supply[
-                            bus0.str.startswith(region)
-                            & n.buses.carrier.reindex(bus0)
-                            .isin(input_carriers)
-                            .to_numpy()
-                        ].sum()
-                    else:
-                        supply = n.statistics.supply(
-                            groupby=["bus", "carrier"],
-                            components="Generator",
-                            nice_names=False,
-                        )
-                        bus = supply.index.get_level_values("bus")
-                        selected = supply[
-                            bus.str.startswith(region)
-                            & supply.index.get_level_values("carrier").isin(
-                                GENERATOR_CARRIERS[source]
-                            )
-                        ]
-                        generators = n.generators.index[
-                            n.generators.bus.str.startswith(region)
-                            & n.generators.carrier.isin(GENERATOR_CARRIERS[source])
-                        ]
-                        weights = inflow_turbine_weights(n, generators)
-                        bus_weight = weights.groupby(
-                            n.generators.loc[generators, "bus"].to_numpy()
-                        ).mean()
-                        production = (
-                            selected
-                            * selected.index.get_level_values("bus")
-                            .map(bus_weight)
-                            .to_numpy()
-                        ).sum()
-                    if sense == "<=":
-                        assert production <= target + 1e-3, (
-                            f"{year} {source} {region}: {production / 1e6:.6f} TWh/a above "
-                            f"maximum {target / 1e6}"
-                        )
-                    else:
-                        assert production >= target - 1e-3, (
-                            f"{year} {source} {region}: {production / 1e6:.6f} TWh/a below "
-                            f"minimum {target / 1e6}"
-                        )
+def _single_target(nc, block: str) -> tuple[dict, str, float]:
+    """The configuration, start year and value of a one-target RG block."""
+    cfg = require_config(nc, "mods", block, enable=False)
+    ((start_year, value),) = cfg["targets"].items()
+    return cfg, str(start_year), float(value)
 
 
 class TestInflowTurbineWeights:
@@ -157,9 +84,7 @@ class TestInflowTurbineWeights:
         with pytest.raises(ValueError, match="without a turbine link"):
             inflow_turbine_weights(n, n.generators.index)
 
-    def test_production_expression_has_one_term_per_generator_and_snapshot(self):
-        from mods.constraints.production import _production_expression
-
+    def test_natural_inflow_has_one_term_per_generator_and_snapshot(self):
         n = self._network()
         n.set_snapshots(pd.date_range("2013-01-01", periods=3, freq="h"))
         n.snapshot_weightings.loc[:, :] = 2.0
@@ -167,7 +92,20 @@ class TestInflowTurbineWeights:
         n.generators["marginal_cost"] = 1.0
         n.optimize.create_model()
 
-        expr = _production_expression(n, "hydro", "AT")
+        row = pd.Series(
+            {
+                "location": "AT",
+                "component": "Generator",
+                "carrier": "ror+hydro inflow+PHS inflow",
+                "bus_carrier": "",
+                "accessor": "natural_inflow",
+                "basis": "total",
+                "scope": "horizon",
+                "sense": "min",
+                "origin": "mods.rg_generation_hydro.targets.2030",
+            }
+        )
+        expr = build_expression(n, row, select(n, row), base_year=2025)
 
         # the weights align on the generator dimension: one term per generator
         # and snapshot, not one per generator squared (the linopy broadcast)
@@ -452,8 +390,9 @@ def test_net_zero_electricity_constraint_statistics(nc, cc):
     cc
         The country code.
     """
-    cfg = require_config(nc, "mods", "net_zero_electricity", enable=False)
-    start_year = cfg[cc]
+    _, start_year, share = _single_target(nc, "rg_renewable_balance")
+    fuels_cfg = require_config(nc, "mods", "rg_domestic_fuels")
+    fuels = fuels_cfg["fuels"] if fuels_cfg["enable"] else []
     electricity_bus_carrier = ["AC", "low voltage"]
     groupby = ["country", "carrier", "bus_carrier"]
     common_kwargs = {
@@ -480,7 +419,7 @@ def test_net_zero_electricity_constraint_statistics(nc, cc):
     ).pipe(filter_by, country=cc, carrier=renewables)
 
     # Electricity supply from renewable fuels
-    fuels_buses = nc[start_year].buses.query(f"carrier.isin({cfg['fuels']})").index
+    fuels_buses = nc[start_year].buses.query(f"carrier.isin({fuels})").index
     link_supply = nc.statistics.supply(
         groupby=["country", "carrier", "bus_carrier", "bus0"],
         components="Link",
@@ -546,7 +485,7 @@ def test_net_zero_electricity_constraint_statistics(nc, cc):
     for year in nc.index:
         s = supply.xs(year).sum()
         d = demand.xs(year).sum()
-        assert s >= d * 0.999, (
+        assert s >= share * d * 0.999, (
             f"Year {year}, country {cc}: renewable supply {s:,.0f} "
             f"MWh < electricity demand {d:,.0f} MWh"
         )
@@ -572,8 +511,7 @@ def test_green_gas_constraint_statistics(nc, cc):
     This matches ``_add_green_gas_production_constraint`` exactly,
     including the per-link ``electricity_fraction`` adjustment for CHPs.
     """
-    cfg = require_config(nc, "mods", "net_zero_electricity", enable=False)
-    start_year = cfg[cc]
+    cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
         {k: v for k, v in nc.networks.items() if int(k) >= int(start_year)}
     )
@@ -626,7 +564,9 @@ def test_green_gas_constraint_statistics(nc, cc):
     for year in nc.index:
         supply = green_gas.xs(year)
         demand = gas_for_power.xs(year)
-        assert green_gas.xs(year).sum() >= gas_for_power.xs(year).sum() * 0.999, (
+        assert (
+            green_gas.xs(year).sum() >= share * gas_for_power.xs(year).sum() * 0.999
+        ), (
             f"Year {year}, country {cc}: green gas {supply.sum():.0f} "
             f"MWh < electricity-attributable gas for power {demand.sum():.0f} MWh"
         )
@@ -654,8 +594,7 @@ def test_green_h2_constraint_statistics(nc, cc):
 
     This matches ``_add_hydrogen_production_constraint`` exactly.
     """
-    cfg = require_config(nc, "mods", "net_zero_electricity", enable=False)
-    start_year = cfg[cc]
+    cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
         {k: v for k, v in nc.networks.items() if int(k) >= int(start_year)}
     )
@@ -722,7 +661,9 @@ def test_green_h2_constraint_statistics(nc, cc):
         supply = green_h2.xs(year)
         power_demand = h2_for_power.xs(year)
         fuel_demand = h2_for_fuel.xs(year)
-        assert supply.sum() + 1e-4 >= power_demand.sum() + fuel_demand.sum(), (
+        assert supply.sum() + 1e-4 >= share * (
+            power_demand.sum() + fuel_demand.sum()
+        ), (
             f"Year {year}, country {cc}: green H2 {supply.sum():.0f} MWh < "
             f"H2 for power {power_demand.sum():.0f} MWh + "
             f"H2 for fuel synthesis {fuel_demand.sum():.0f} MWh"
@@ -748,8 +689,7 @@ def test_green_methanol_constraint_statistics(nc, cc):
 
     This matches ``_add_methanol_production_constraint`` exactly.
     """
-    cfg = require_config(nc, "mods", "net_zero_electricity", enable=False)
-    start_year = cfg[cc]
+    cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
         {k: v for k, v in nc.networks.items() if int(k) >= int(start_year)}
     )
@@ -790,7 +730,7 @@ def test_green_methanol_constraint_statistics(nc, cc):
     for year in nc.index:
         supply_sum = filter_by(methanol_supply, network=year).sum()
         demand_sum = filter_by(methanol_for_power, network=year).sum()
-        assert supply_sum + 1e-6 >= demand_sum, (
+        assert supply_sum + 1e-6 >= share * demand_sum, (
             f"Year {year}, country {cc}: green methanol {supply_sum:.0f} "
             f"MWh < electricity-attributable methanol for power "
             f"{demand_sum:.0f} MWh"

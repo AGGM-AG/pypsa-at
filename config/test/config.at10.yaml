@@ -73,21 +73,20 @@ solving:
   solver:
     name: highs
     options: highs-default
-  constraints:
-    limits_volume_min: # in TWh/a
-      solar:
-        AT:
-          2030: 0
-      wind:
-        AT:
-          2030: 0
-      biomass:
-        AT:
-          2030: 0
 
 mods:
   modify_nuts3_shapes:
     clustering: AT10DE5
+  # the reduced test run cannot reach the EAG generation floors and models no
+  # hydro (F-RG-08)
+  rg_generation_solar:
+    enable: false
+  rg_generation_wind:
+    enable: false
+  rg_generation_hydro:
+    enable: false
+  rg_generation_biomass:
+    enable: false
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows

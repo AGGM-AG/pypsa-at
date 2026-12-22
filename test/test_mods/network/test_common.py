@@ -45,7 +45,7 @@ def test_constant_buses_topology(nc):
 
     todo: docstring + explanation why this is needed
     """
-    fuels = require_config(nc, "mods", "net_zero_electricity", "fuels")  # noqa
+    fuels = require_config(nc, "mods", "rg_domestic_fuels", "fuels")  # noqa
     expr = "carrier.isin(@fuels)"
 
     networks = [n for _, n in nc.networks.items()]
