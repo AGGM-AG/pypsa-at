@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 __all__ = [
+    "attach_tyndp_to_network_meta",
     "get_relevant_links_and_lines",
     "get_tyndp_location",
     "read_tyndp_zones",
@@ -33,6 +34,8 @@ __all__ = [
 
 # scenario of the TYNDP extract tables that do not depend on the TYNDP scenario
 TYNDP_NO_SCENARIO = "none"
+# extract tables whose rows depend on the TYNDP scenario
+TYNDP_SCENARIO_TABLES = {"pemmdb_capacities"}
 
 
 def get_tyndp_location(n: pypsa.Network, zones: pd.DataFrame) -> dict[str, str]:
@@ -497,6 +500,74 @@ def select_tyndp(table: pd.DataFrame, tyndp: dict, name: str) -> pd.DataFrame:
             f"scenario {scenario}; it holds {available}."
         )
     return rows.drop(columns=["edition", "scenario"])
+
+
+def tyndp_tables_read(mods: dict, sector: dict) -> list[str]:
+    """
+    The TYNDP extract tables the run reads, from its toggles.
+
+    Parameters
+    ----------
+    mods
+        The ``mods`` configuration.
+    sector
+        The ``sector`` configuration (H2 import switches).
+
+    Returns
+    -------
+    :
+        Table names; empty when ``mods.tyndp.enable`` is false.
+    """
+    if not mods["tyndp"]["enable"]:
+        return []
+    # hydro inflows and hydro corridors read PEMMDB in every run with TYNDP data
+    tables = ["pemmdb_capacities", "hydro_inflows"]
+    if (
+        mods["tyndp_lower_bounds"]["enable"]
+        or mods["tyndp_cross_border_flow_limits"]["enable"]
+    ):
+        tables.append("ntc")
+    imports = sector["imports"]
+    if (
+        mods["tyndp_h2_imports"]["enable"]
+        and sector["h2_topology_tyndp"]
+        and imports["enable"]
+        and "H2" in imports["carriers_tyndp"]
+    ):
+        tables += ["h2_imports", "h2_import_profiles"]
+    return tables
+
+
+def attach_tyndp_to_network_meta(n: Network, mods: dict, sector: dict) -> None:
+    """
+    Record the TYNDP edition and, per extract table read, its scenario.
+
+    Writes ``n.meta["tyndp"]`` (F-OT-02-REQ-02 criterion 2): ``enable``,
+    ``edition`` and ``datasets``, a mapping of each table the run reads to the
+    TYNDP scenario of its rows, ``none`` for scenario-independent tables.
+
+    Parameters
+    ----------
+    n
+        The network, modified in place.
+    mods
+        The ``mods`` configuration.
+    sector
+        The ``sector`` configuration.
+    """
+    tyndp = mods["tyndp"]
+    datasets = {
+        table: str(tyndp["scenario"])
+        if table in TYNDP_SCENARIO_TABLES
+        else TYNDP_NO_SCENARIO
+        for table in tyndp_tables_read(mods, sector)
+    }
+    n.meta["tyndp"] = {
+        "enable": bool(tyndp["enable"]),
+        "edition": str(tyndp["edition"]),
+        "datasets": datasets,
+    }
+    logger.info(f"Attached TYNDP data {n.meta['tyndp']} to network meta.")
 
 
 def tyndp_proxies(zones: pd.DataFrame) -> dict[str, str]:
