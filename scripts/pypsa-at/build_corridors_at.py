@@ -73,7 +73,11 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
             "and costs from the cost files: set adjustments.<block>: false."
         )
     horizons = [int(year) for year in snakemake.params.planning_horizons]
-    paths = [snakemake.input.hydro, snakemake.input.regulatory]
+    paths = [
+        snakemake.input.hydro,
+        snakemake.input.regulatory,
+        snakemake.input.projects,
+    ]
     if snakemake.params.pemmdb_enable:
         paths.append(snakemake.input.pemmdb)
     parts = [pd.read_csv(path) for path in paths]

@@ -53,6 +53,7 @@ from mods.network.potentials import (
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
+from mods.network.projects import add_fid_vintages
 
 logger = getLogger(__name__)
 
@@ -185,6 +186,8 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))
     raise_potentials_to_minimum(n)
+    # after the potentials: the vintage capacity is deducted from its template
+    add_fid_vintages(n, snakemake)
 
     # Apply Load clipping just before the solve step
     clip_negative_loads_for_edge_cases(n, snakemake)

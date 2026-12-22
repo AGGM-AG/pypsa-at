@@ -40,6 +40,7 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
             hydro=_source(tmp_path / "hydro.csv", "AT"),
             pemmdb=_source(tmp_path / "pemmdb.csv", "CZ"),
             regulatory=_source(tmp_path / "regulatory.csv", "AT11"),
+            projects=_source(tmp_path / "projects.csv", "AT12"),
         ),
         params=SimpleNamespace(
             planning_horizons=HORIZONS,
@@ -52,12 +53,12 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None):
 
 def test_sources_are_joined(tmp_path):
     register = main(_snakemake(tmp_path))
-    assert sorted(register["location"]) == ["AT", "AT11", "CZ"]
+    assert sorted(register["location"]) == ["AT", "AT11", "AT12", "CZ"]
 
 
 def test_disabled_pemmdb_rows_are_left_out(tmp_path):
     register = main(_snakemake(tmp_path, pemmdb=False))
-    assert sorted(register["location"]) == ["AT", "AT11"]
+    assert sorted(register["location"]) == ["AT", "AT11", "AT12"]
 
 
 def test_adjustments_next_to_the_register_fail(tmp_path):
