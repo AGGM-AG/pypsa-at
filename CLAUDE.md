@@ -289,7 +289,8 @@ A few top-level files (`test_base_network.py`, `test_build_shapes.py`,
 **Unit tests** — test small isolated logic
 **Integration tests** — validate business logic (`mods/`) or end-to-end results
 
-The `nc` fixture is loaded from a solved run. Pass `--result-path` to point pytest at results:
+The `nc` fixture is loaded from a solved run. Pass `--result-path` to point pytest at results;
+without it, AT tests fall back to the newest result folder and warn:
 
 ```bash
 pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
@@ -305,6 +306,12 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 
 - Code reviews follow the criteria in REVIEW.md
 - Branch naming: feat/, fix/, chore/, docs/
+- Run prefix (team convention, not enforced): a branch `<type>/<topic>` that changes model
+  behaviour sets `run.prefix` to `<type>-<topic>-<resolution>` (e.g. `feat-gas-storage-3H`),
+  a release uses `<version>-<resolution>`; the prefix stays on merge
+- Nothing reads the prefix to decide behaviour; the reduced CI test network sets
+  `mods.full_network.enable: false`. Tests that relax for it request the
+  `reduced_network_relaxed` fixture and are listed in `test/reference_values.py`
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments
 - Keep `CHANGELOG.AT.md` (Keep a Changelog format) slim until the stable 1.0 release (MVP).

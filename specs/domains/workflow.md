@@ -27,8 +27,8 @@
 | [F-WF-09-REQ-01](#f-wf-09-req-01--run-helper-writes-a-separate-overlay) | The run helper writes a separate overlay file and leaves `config.at.yaml` untouched. |
 | [F-WF-10-REQ-01](#f-wf-10-req-01--regular-runs-on-main) | The baseline on `main` runs at `1460seg` and 3H, the other MVP scenarios at `1460seg`; AGGM decides when. |
 | [F-WF-10-REQ-02](#f-wf-10-req-02--resources-sized-for-supported-machines) | AT rules fit existing workstation and production resources; profiles describe those environments. |
-| [F-WF-12-REQ-01](#f-wf-12-req-01--run-prefix-follows-the-branch) | The run prefix is `<type>-<topic>` from the branch, changed on behaviour change, kept on merge; releases use the version; every prefix contains the resolution token. |
-| [F-WF-12-REQ-02](#f-wf-12-req-02--the-prefix-never-changes-behaviour) | Neither the workflow graph nor model code depends on the prefix; CI behaviour is selected by an explicit CLI parameter. |
+| [F-WF-12-REQ-01](#f-wf-12-req-01--run-prefix-follows-the-branch) | By team convention the run prefix is `<type>-<topic>-<resolution>` from the branch, changed on behaviour change, kept on merge; releases use `<version>-<resolution>`. |
+| [F-WF-12-REQ-02](#f-wf-12-req-02--the-prefix-never-changes-behaviour) | Neither the workflow graph nor model code depends on the prefix; the behaviour of the reduced CI test network is selected by the explicit switch `mods.full_network.enable`. |
 | [F-WF-12-REQ-03](#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration) | Results and network metadata keep the effective configuration and resolution. |
 | [F-WF-13-REQ-01](#f-wf-13-req-01--solver-licences-limit-concurrent-solves) | Solves with a licensed solver claim a licence resource whose limit is set in config and on the CLI. |
 | [F-WF-14-REQ-01](#f-wf-14-req-01--ownership-ledger-of-workflow-and-tooling-files) | A ledger classifies every workflow and tooling file and names its merge rule; upstream-only files never enter `main` silently. |
@@ -165,7 +165,7 @@ benchmark record.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT | MUST | [I] [T] | [F-WF-12](../FEATURE-MAP.md#f-wf-12), [F-WF-09](../FEATURE-MAP.md#f-wf-09), [F-SN-07](../FEATURE-MAP.md#f-sn-07) |
+| AT | SHOULD | [I] | [F-WF-12](../FEATURE-MAP.md#f-wf-12), [F-WF-09](../FEATURE-MAP.md#f-wf-09), [F-SN-07](../FEATURE-MAP.md#f-sn-07) |
 
 **User story.** As an AGGM modeller, I want the name of a result folder to tell me which change
 of model behaviour produced it, so that results of different code states never mix.
@@ -175,22 +175,21 @@ changes model behaviour, and it stays when the branch is merged. A branch `<type
 uses the prefix `<type>-<topic>-<resolution>` (type from Conventional Commits), a release run
 `<version>-<resolution>`. The resolution token is the one of the run (for example `3H`, `365H` or
 `1460seg`), so scenario names stay free of it and the same
-scenario can be compared across resolutions ([F-SN-07-REQ-03](scenarios.md#f-sn-07-req-03--shared-settings-of-one-run-fail-early-when-overridden)). The rule is written in
-`CLAUDE.md`.
+scenario can be compared across resolutions ([F-SN-07-REQ-03](scenarios.md#f-sn-07-req-03--shared-settings-of-one-run-fail-early-when-overridden)). The rule is an AGGM
+team convention written in `CLAUDE.md`; no code checks it, so other users may name their
+result folders freely.
 
 **Acceptance criteria.**
 1. A branch that changes model behaviour sets `run.prefix` to `<type>-<topic>-<resolution>` derived from
    its branch name `<type>/<topic>`. [I]
 2. Merging the branch keeps its prefix on `main`. [I]
 3. A release run uses `<version>-<resolution>` as its prefix. [I]
-4. A run whose `run.prefix` does not contain its temporal resolution token fails before any
-   job starts, naming both values. [T]
 
 **Rationale and sources.** Conventional Commits 1.0.0. PyPSA-Eur documentation, `run.prefix`.
 
 **External dependencies and stakeholders.** EQ (branch naming, §11.6).
 
-**Benefit / effort.** Low: traceability of result folders. Low: a convention and one check.
+**Benefit / effort.** Low: traceability of result folders. Low: a convention.
 
 ### F-WF-12-REQ-03 — A result folder keeps its effective configuration
 
@@ -921,27 +920,27 @@ failure reporting and result storage.
 called, so that renaming a folder never changes what runs.
 
 **Description.** Neither the workflow graph nor model or test code depends on the value of
-`run.prefix`. Special behaviour of CI runs (reduced outputs, relaxed checks for the reduced
-test configuration) is selected by an explicit parameter given on the Snakemake command line.
-The special cases that exist today are kept; only their trigger changes. WF owns the CI
+`run.prefix`. Special behaviour of the reduced CI test network (network modifications adapted
+to fewer countries or regions, relaxed checks) is selected by the explicit switch
+`mods.full_network.enable`: `true` by default, `false` in the CI test configuration. The
+special cases that exist today are kept; only their trigger changes. WF owns the CI
 configuration and its relaxations; VC lists which checks may be relaxed in CI
 ([F-VC-03-REQ-02](validation-calibration.md#f-vc-03-req-02--a-check-skips-itself-when-the-run-cannot-carry-it-and-says-why) criterion 4).
 
 **Acceptance criteria.**
-1. No rule, `mods` module, AT script or test reads `run.prefix` to decide behaviour; the
-   token check of [F-WF-12-REQ-01](#f-wf-12-req-01--run-prefix-follows-the-branch) criterion 4 is the only reader. [T]
-2. The CI special behaviour is switched on by an explicit command-line parameter and is off by
-   default. [T]
-3. With that parameter, the CI run produces the reduced outputs and relaxes only the checks that VC
-   lists ([F-VC-03-REQ-02](validation-calibration.md#f-vc-03-req-02--a-check-skips-itself-when-the-run-cannot-carry-it-and-says-why) criterion 4). [T]
-4. AT integration tests use the result path they are given and never pick a result folder by
-   modification time. [T]
+1. No rule, `mods` module, AT script or test reads `run.prefix` to decide behaviour. [T]
+2. The special behaviour is selected by `mods.full_network.enable`; it is `true` by default and
+   `false` only in the CI test configuration. [T]
+3. With `false`, the CI run adapts its special cases to the reduced network. The checks
+   that relax in CI are listed ([F-VC-03-REQ-02](validation-calibration.md#f-vc-03-req-02--a-check-skips-itself-when-the-run-cannot-carry-it-and-says-why) criterion 4); a check that relaxes without being listed warns. [T]
+4. AT integration tests use the result path they are given. Without one, they fall back to
+   the newest result folder and warn which folder they use. [T]
 
 **External dependencies and stakeholders.** EQ (CI, [F-EQ-02](../FEATURE-MAP.md#f-eq-02); tests, [F-EQ-01](../FEATURE-MAP.md#f-eq-01)); VC (checks that may be
 relaxed in CI).
 
 **Benefit / effort.** Medium: renaming a folder can no longer change what runs. Low: one
-command-line parameter replaces the prefix checks.
+configuration switch replaces the prefix checks.
 
 ### F-WF-13-REQ-01 — Solver licences limit concurrent solves
 
