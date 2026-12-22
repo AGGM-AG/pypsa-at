@@ -4,9 +4,14 @@
 # For license information, see the LICENSE.txt file in the project root.
 """Unit tests for scripts/pypsa-at/build_tyndp_extract_at.py (F-OT-02-REQ-03)."""
 
+import re
+import subprocess
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from build_tyndp_extract_at import (
+    TABLES,
     add_identity,
     annual_inflow,
     extract_h2_imports,
@@ -123,3 +128,54 @@ def test_extract_h2_imports_renames_the_sheet_scenario(tmp_path):
     ]
     assert profile["value"].tolist() == [0.0, 5.0]
     assert set(profile["corridor_year"]) == {"TN-ITh2-LOW-2030"}
+
+
+# --------------------------------------------------------------------------
+# Registry, repository and archive (F-OT-02-REQ-02 c5, REQ-03 c1 and c3)
+# --------------------------------------------------------------------------
+
+ROOT = Path(__file__).parents[1]
+TYNDP_DATASETS = {"tyndp_2026", "tyndp-extract-at"}
+
+
+def _tyndp_rows() -> pd.DataFrame:
+    registry = pd.read_csv(
+        ROOT / "data" / "pypsa-at" / "versions.csv", dtype=str, na_filter=False
+    )
+    return registry[registry["dataset"].isin(TYNDP_DATASETS)]
+
+
+def test_registry_names_edition_retrieval_date_and_status():
+    rows = _tyndp_rows()
+    assert set(rows["dataset"]) == TYNDP_DATASETS
+    for row in rows.itertuples():
+        assert re.search(r"TYNDP 20\d\d", row.note), row
+        assert re.search(r"retrieved \d{4}-\d{2}-\d{2}", row.note), row
+        assert re.search(r"\b(draft|final)\b", row.note), row
+
+
+def test_no_tyndp_excel_file_is_tracked():
+    files = subprocess.run(
+        ["git", "ls-files", "*.xlsx", "*.xlsm", "*.xls"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    tyndp = [f for f in files if re.search(r"tyndp|pemmdb", f, re.IGNORECASE)]
+    assert not tyndp, f"TYNDP Excel files in the repository: {tyndp}"
+
+
+@pytest.mark.parametrize("table", TABLES)
+def test_rebuild_equals_the_archive(table: str):
+    """Runs where both the rebuilt and the archived extract of a version exist."""
+    folder = ROOT / "data" / "tyndp-extract-at"
+    pairs = [
+        (build, folder / "archive" / build.parent.name / build.name)
+        for build in sorted((folder / "build").glob(f"*/{table}.parquet"))
+    ]
+    pairs = [(b, a) for b, a in pairs if a.exists()]
+    if not pairs:
+        pytest.skip("no version with both a rebuilt and an archived extract")
+    for build, archive in pairs:
+        pd.testing.assert_frame_equal(pd.read_parquet(build), pd.read_parquet(archive))

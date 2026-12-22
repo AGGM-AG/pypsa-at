@@ -430,19 +430,24 @@ mods:
     klien_residual_plants: true
 
   # TYNDP data of the run (F-OT-02-REQ-02): one edition and one scenario for
-  # every TYNDP dataset. enable: false switches every TYNDP consumer off
-  # (corridors, hydro, NTC, H2 imports) and leaves the upstream behaviour.
+  # every TYNDP dataset, read from the TYNDP extract (data.tyndp-extract-at).
+  # enable: false: no TYNDP rule or download runs; the four TYNDP blocks below
+  # act as switched off, and hydro outside Austria keeps the upstream inflow
+  # and has no PEMMDB hydro corridor (Austria keeps KLIEN and E-Control).
   tyndp:
     enable: true
     edition: 2026
     scenario: NT+
 
   # TYNDP hydrogen import potentials; only used when sector.h2_topology_tyndp
-  # and the H2 imports of sector.imports are enabled
+  # and the H2 imports of sector.imports are enabled.
+  # enable: false: no TYNDP import corridor; hydrogen imports follow sector.imports.
   tyndp_h2_imports:
     enable: true
     scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
+  # PEMMDB capacity bands outside AT/DE (F-OT-01) as rows of the corridor register.
+  # enable: false: no PEMMDB rows; the upstream potentials (p_nom_max) apply.
   PEMMDB_corridors:
     enable: true
     skip_countries: ["AT", "DE"]  # use calibrations from PyPSA-DE/AT
@@ -463,10 +468,13 @@ mods:
     year: 2040               # 2030 | 2040
     ambition: medium         # low | medium | high
 
+  # TYNDP NTC per border and direction bound the cross-border flows at solve.
+  # enable: false: flows are bounded by the line and link ratings only (upstream).
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds
+  # enforce TYNDP NTC capacities as expansion lower bounds.
+  # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true
     years:
