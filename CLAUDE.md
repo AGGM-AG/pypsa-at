@@ -306,15 +306,11 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 
 - Code reviews follow the criteria in REVIEW.md
 - Branch naming: feat/, fix/, chore/, docs/
-- Run prefix (`run.prefix` in `config/config.at.yaml`, the result folder name; F-WF-12).
-  AGGM team convention, not enforced by code:
-  - a branch `<type>/<topic>` that changes model behaviour sets it to
-    `<type>-<topic>-<resolution>` by hand; the prefix stays when the branch is merged
-  - a release run uses `<version>-<resolution>`
-  - `<resolution>` is the token of `clustering.temporal`: `365H`, `3H`, `1H`, `1460seg`
-- Nothing reads the prefix to decide behaviour. Special behaviour of the reduced CI test
-  network follows `mods.full_network.enable` (`true` by default, `false` in
-  `config/test/config.at10.yaml`); tests that relax for it request the
+- Run prefix (team convention, not enforced): a branch `<type>/<topic>` that changes model
+  behaviour sets `run.prefix` to `<type>-<topic>-<resolution>` (e.g. `feat-gas-storage-3H`),
+  a release uses `<version>-<resolution>`; the prefix stays on merge
+- Nothing reads the prefix to decide behaviour; the reduced CI test network sets
+  `mods.full_network.enable: false`. Tests that relax for it request the
   `reduced_network_relaxed` fixture and are listed in `test/reference_values.py`
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments

@@ -325,10 +325,7 @@ mods:
     enable: true
     year: 2030
 
-  # false only for reduced test networks with fewer countries or regions
-  # (config/test/config.at10.yaml): skips the region-count checks of the custom
-  # clustering, adapts load clipping and gas storage to the small network and
-  # relaxes the tests listed in test/reference_values.py (F-WF-12-REQ-02).
+  # false for reduced test networks (config/test/config.at10.yaml)
   full_network:
     enable: true
 

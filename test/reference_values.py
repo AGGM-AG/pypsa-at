@@ -3,15 +3,11 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Shared module of the reference values and check rules of the AT tests.
+Reference values and check rules of the AT tests.
 
-F-VC-05-REQ-01 places the reference values of the validation checks here.
-For now it holds the one list of checks that a reduced test network may relax
-(F-VC-03-REQ-02 criterion 4). A test receives the relaxation through the
-``reduced_network_relaxed`` fixture of ``test/conftest.py``, which is true
-only on a run with ``mods.full_network.enable: false``; an unlisted test
-still relaxes and warns
-(F-WF-12-REQ-02).
+Holds the tests that relax on a reduced test network
+(``mods.full_network.enable: false``); they request the
+``reduced_network_relaxed`` fixture of ``test/conftest.py``.
 """
 
 # test function name -> how the reduced test network relaxes it

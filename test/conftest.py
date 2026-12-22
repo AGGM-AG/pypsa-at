@@ -300,10 +300,7 @@ def require_config(nc, *keys, **condition):
 @pytest.fixture(scope="session")
 def result_path(pytestconfig) -> pathlib.Path:
     """
-    The result folder given with ``--result-path``.
-
-    Without the option, the tests fall back to the newest result folder and
-    warn, because that may not be the run you mean (F-WF-12-REQ-02 criterion 4).
+    The result folder given with ``--result-path``, else the newest one (with a warning).
     """
     import warnings
 
@@ -416,9 +413,7 @@ def reduced_network_relaxed(request, reduced_network) -> bool:
     """
     Whether the requesting test runs relaxed for a reduced test network.
 
-    Tests that relax are listed in ``REDUCED_NETWORK_RELAXATIONS`` of
-    ``test/reference_values.py`` (F-WF-12-REQ-02, F-VC-03-REQ-02 criterion 4).
-    An unlisted test still relaxes, with a warning to add it to the list.
+    Unlisted tests in ``test/reference_values.py`` still relax, with a warning.
     """
     import warnings
 

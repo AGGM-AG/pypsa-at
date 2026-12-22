@@ -87,8 +87,7 @@ mods:
     enable: false
   rg_generation_biomass:
     enable: false
-  # reduced test network: adapt network modifications and relax the checks
-  # listed in test/reference_values.py
+  # reduced test network
   full_network:
     enable: false
 
