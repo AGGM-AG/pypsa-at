@@ -215,19 +215,6 @@ def add_h2_imports(n: pypsa.Network, snakemake: Snakemake) -> None:
             snakemake.input.h2_imports_tyndp, index_col=0
         )
 
-        # change coordinates of import buses with existing H2 buses (e.g. NO)
-        h2_coords = (
-            n.buses.query("carrier.str.contains('H2')")
-            .groupby("country")
-            .first()[["x", "y"]]
-            .rename(columns={"x": "bus0_x", "y": "bus0_y"})
-        )
-        temp_df = import_potentials_h2.set_index("bus0")
-        temp_df.update(h2_coords)
-        import_potentials_h2[["bus0_x", "bus0_y"]] = temp_df[
-            ["bus0_x", "bus0_y"]
-        ].values
-
         # Note: h2_zones_tyndp is experimental and untested
         suffix = "H2 Z2" if options["h2_zones_tyndp"] else "H2"
         n.add(

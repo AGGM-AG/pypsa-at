@@ -89,6 +89,7 @@ FEATURE_RULES: dict[str, set[str]] = {
         "tyndp_cross_border_flow_limits",
     },
     "build_tyndp_trajectories_at": {"PEMMDB_corridors"},
+    "build_tyndp_h2_imports_at": {"tyndp_h2_imports"},
     "build_pemmdb_corridors_at": {"PEMMDB_corridors"},
     "check_corridors_at": {"corridors"},
     "build_hydro_inflow_targets_at": {"update_hydro_capacities_AT"},

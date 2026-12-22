@@ -258,8 +258,7 @@ include: "rules/solve.smk"
 include: "rules/postprocess.smk"
 include: "rules/development.smk"
 # --- START: Block Maintained by PyPSA-AT ---
-include: "rules/open-tyndp/retrieve.smk"  # Open-TYNDP data retrieval (PEMMDB, reference grids)
-include: "rules/open-tyndp/build.smk"  # Open-TYNDP build rules (PEMMDB capacity tables)
+include: "rules/open-tyndp/retrieve.smk"  # raw TYNDP 2026 files for the extract build
 
 
 # --- END: Block Maintained by PyPSA-AT ---

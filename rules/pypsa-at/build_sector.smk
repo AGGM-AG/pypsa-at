@@ -403,3 +403,28 @@ rule patch_transport_demand_at:
         "Patching transport demand using Statistik Austria Nutzenergieanalyse"
     script:
         scripts("pypsa-at/patch_transport_demand_at.py")
+
+
+rule build_tyndp_h2_imports_at:
+    input:
+        h2_imports=tyndp_extract("h2_imports"),
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
+        busmap=resources("busmap_cluster_network.csv"),
+        code_files=at_code(scripts("pypsa-at/build_tyndp_h2_imports_at.py")),
+    output:
+        h2_import_potentials=resources("h2_import_potentials_{horizon}.csv"),
+    log:
+        logs("build_tyndp_h2_imports_at_{horizon}.log"),
+    benchmark:
+        benchmarks("build_tyndp_h2_imports_at/{horizon}")
+    threads: 1
+    resources:
+        mem_mb=1000,
+    params:
+        tyndp=config_provider("mods", "tyndp"),
+        countries=config_provider("countries"),
+        admin_levels=config_provider("clustering", "administrative"),
+    message:
+        "Building TYNDP H2 import corridors for {wildcards.horizon}"
+    script:
+        scripts("pypsa-at/build_tyndp_h2_imports_at.py")

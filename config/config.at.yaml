@@ -444,7 +444,6 @@ mods:
   # enable: false: no TYNDP import corridor; hydrogen imports follow sector.imports.
   tyndp_h2_imports:
     enable: true
-    scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
   # PEMMDB capacity bands outside AT/DE (F-OT-01) as rows of the corridor register.
   # enable: false: no PEMMDB rows; the upstream potentials (p_nom_max) apply.

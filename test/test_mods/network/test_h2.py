@@ -30,8 +30,8 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
             / run_name
             / f"h2_import_potentials_{year}.csv"
         )
-        # index_col=0 mirrors the identical call in prepare_sector_network.py;
-        # the first column is the link name set by clean_tyndp_h2_imports.py
+        # index_col=0 mirrors the call in mods/network/h2.py (add_h2_imports);
+        # the file is written by build_tyndp_h2_imports_at.py
         csv = pd.read_csv(csv_path, index_col=0)
         # This happens for years that are not in the data e.g. 2025
         if csv.empty:
