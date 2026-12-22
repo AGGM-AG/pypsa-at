@@ -8,13 +8,20 @@ SPDX-License-Identifier: MIT
 
 PyPSA-Eur is the primary upstream of PyPSA-AT; every PyPSA-Eur release is merged. The
 PyPSA-DE layer is imported from a named commit (F-EQ-11). This folder holds what an upstream
-update needs (F-EQ-05, F-EQ-08):
+update needs (F-EQ-05, F-EQ-08): `upstream.yaml` records the PyPSA-Eur release and commit of
+the last merge, the PyPSA-DE commit, and the files the upstream-edit check skips.
 
-| File | Content |
-|---|---|
-| `upstream.yaml` | The PyPSA-Eur release and commit of the last merge, the PyPSA-DE commit, and the files the upstream-edit check skips |
-| `contract_ledger.csv` | One row per upstream behaviour PyPSA-AT relies on, with its consuming domain, its status and the test that pins it |
-| `workarounds.csv` | PyPSA-AT workarounds of upstream defects, with upstream reference, location, removal condition and test |
+The upstream behaviour PyPSA-AT relies on and the workarounds of upstream defects live in the
+tests, as pytest markers:
+
+- `@pytest.mark.upstream_contract(domain=..., behaviour=..., at_code=...)` on a test that pins
+  the upstream behaviour (F-EQ-05-REQ-01).
+- `@pytest.mark.upstream_workaround(domain=..., upstream=..., location=..., removal=...)` on a
+  test that fails when the workaround stops having an effect or conflicts with the upstream
+  fix (F-EQ-05-REQ-02).
+
+A missing marker argument fails the test collection. `pixi run pytest -m "upstream_contract or
+upstream_workaround" -v` lists them all; its result is the status of an upstream update.
 
 ## Marked edits
 
@@ -46,10 +53,9 @@ from the Actions tab); it is not part of the pull request CI.
 4. Update `upstream.yaml`: release and commit of PyPSA-Eur; for an import, the PyPSA-DE commit.
 5. Run `pixi run check-upstream-edits --blocks-from origin/main`. It must pass, unless a block
    is removed on purpose because upstream fixed its reason; say so in the pull request.
-6. Walk every row of `contract_ledger.csv` with the consuming domain: run its evidence test
-   and set `status` (`holds`, `changed`, `broken`, `workaround`, `removed`) and `verified_for`
-   to the new release. Fix or report every `changed` or `broken` row in the pull request.
-7. Check every row of `workarounds.csv`: if upstream fixed the defect, remove the workaround,
-   its rows and its block, and keep the test where it still pins the behaviour.
+6. Run `pixi run pytest -m "upstream_contract or upstream_workaround" -v` and report the
+   result in the pull request. Fix every failing contract, or report it to its domain.
+7. For every workaround whose upstream defect is fixed: remove the workaround, its block and its
+   marker, and keep the test as a contract where it still pins the behaviour.
 8. Run the baseline at 365H and at 3H again and reference both pairs of result folders in the
    pull request description.

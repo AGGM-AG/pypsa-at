@@ -391,6 +391,34 @@ def pytest_configure(config):
         "AT: integration test that loads solved networks via --result-path "
         "(auto-applied to any test using the `nc` fixture)",
     )
+    config.addinivalue_line(
+        "markers",
+        "upstream_contract(domain, behaviour, at_code): pins upstream behaviour "
+        "PyPSA-AT relies on (F-EQ-05-REQ-01)",
+    )
+    config.addinivalue_line(
+        "markers",
+        "upstream_workaround(domain, upstream, location, removal): fails when a "
+        "workaround of an upstream defect stops working (F-EQ-05-REQ-02)",
+    )
+
+
+UPSTREAM_MARKER_ARGS = {
+    "upstream_contract": {"domain", "behaviour", "at_code"},
+    "upstream_workaround": {"domain", "upstream", "location", "removal"},
+}
+
+
+def check_upstream_markers(items):
+    """Fail the collection if an upstream marker lacks one of its arguments."""
+    for item in items:
+        for name, required in UPSTREAM_MARKER_ARGS.items():
+            for mark in item.iter_markers(name):
+                given = {k for k, v in mark.kwargs.items() if str(v).strip()}
+                if missing := required - given:
+                    raise pytest.UsageError(
+                        f"{item.nodeid}: {name} lacks {sorted(missing)}"
+                    )
 
 
 def pytest_collection_modifyitems(config, items):
@@ -398,6 +426,7 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "nc" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.AT)
+    check_upstream_markers(items)
 
 
 @pytest.fixture(scope="session")

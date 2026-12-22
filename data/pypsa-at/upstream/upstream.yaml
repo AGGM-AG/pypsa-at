@@ -72,4 +72,4 @@ marker_scan_exclude:
 - utils/check_upstream_edits.py
 - test/test_check_upstream_edits.py
 - data/pypsa-at/upstream/*
-- test/test_upstream_workarounds.py
+- test/test_upstream_contracts.py
