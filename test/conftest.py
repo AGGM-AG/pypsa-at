@@ -21,6 +21,7 @@ from evals.fileio import read_networks
 from evals.utils import get_latest_results_folder
 from mods.utils import network_config
 from scripts._helpers import get_rdir, get_run_path, load_data_versions
+from test.reference_values import REDUCED_NETWORK_RELAXATIONS
 from test.workflow_graph import CONFIGS, graph
 
 # --- END: Block Maintained by PyPSA-AT ---
@@ -344,11 +345,20 @@ def require_config(nc, *keys, **condition):
 @pytest.fixture(scope="session")
 def result_path(pytestconfig) -> pathlib.Path:
     """
-    Retrieve the results path from CLI.
+    The result folder given with ``--result-path``, else the newest one (with a warning).
     """
-    default_path = get_latest_results_folder()
+    import warnings
+
     result_path = pytestconfig.getoption("result_path")
-    return pathlib.Path(result_path) if result_path else default_path
+    if result_path:
+        return pathlib.Path(result_path)
+    latest = get_latest_results_folder()
+    warnings.warn(
+        f"No --result-path given; the AT tests use the newest result folder "
+        f"{latest}. Pass --result-path to test a specific run.",
+        stacklevel=1,
+    )
+    return latest
 
 
 @pytest.fixture(scope="session")
@@ -432,10 +442,35 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(scope="session")
-def is_testrun(nc) -> bool:
+def reduced_network(nc) -> bool:
+    """Whether the networks come from a run with ``mods.full_network.enable: false``."""
     return any(
-        network_config(n)["run"]["prefix"] == "test-sector-myopic-at10" for n in nc
+        not network_config(n)
+        .get("mods", {})
+        .get("full_network", {})
+        .get("enable", True)
+        for n in nc
     )
+
+
+@pytest.fixture
+def reduced_network_relaxed(request, reduced_network) -> bool:
+    """
+    Whether the requesting test runs relaxed for a reduced test network.
+
+    Unlisted tests in ``test/reference_values.py`` still relax, with a warning.
+    """
+    import warnings
+
+    name = request.node.originalname
+    if reduced_network and name not in REDUCED_NETWORK_RELAXATIONS:
+        warnings.warn(
+            f"{name} relaxes for the reduced network but is not listed in "
+            "REDUCED_NETWORK_RELAXATIONS of "
+            "test/reference_values.py; add it with the reason.",
+            stacklevel=1,
+        )
+    return reduced_network
 
 
 @pytest.fixture(scope="session", params=list(CONFIGS))

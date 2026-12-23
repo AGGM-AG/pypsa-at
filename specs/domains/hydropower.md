@@ -984,7 +984,8 @@ is the left-hand side of the EAG § 4 (4) hydro floor and of the hydro row of th
 1. The expression counts run-of-river generation and the efficiency-weighted natural inflow
    of reservoirs and pumped storage, and excludes generation from pumped water; a unit test
    with one plant per class shows each term. [T]
-2. With the floor active, the constraint's left-hand side equals the expression, with
+2. With the floor active, the floor is a `natural_inflow` row of the corridor register
+   ([F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor)); the constraint's left-hand side equals the expression, with
    aligned weights and one term per generator. [T]
 3. The documentation maps every hydro model path (component carriers and attributes) to its
    E-Control, Anlagenregister, KLIEN, ENTSO-E or PEMMDB category with the reference version,

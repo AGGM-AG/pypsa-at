@@ -43,8 +43,6 @@ ignore: # Paths the pattern-based rules engine will not analyse.
 # Generated artefacts
 - envs
 - public
-- docs-at/reference
-- docs-at/site
 - test/test_data
 - '*.ipynb'
 # Upstream PyPSA-Eur / PyPSA-DE / Open-TYNDP code (see CLAUDE.md); AT-owned

@@ -252,8 +252,8 @@ scenario story, so that a climate-neutral scenario does not carry a with-existin
 
 **Description.** The Austrian Heat Map stays the regional source and the source of the path until
 a better path source exists. Which path (WEM or Transition) applies is part of the scenario
-definition, not of the code. Today `AT_KN2040` uses the WEM path, while ÖNIP 2024 has households' final energy fall from 89 to
-61 TWh between 2021 and 2040. This is a discrepancy, not a defect. UBA serves as a plausibility
+definition, not of the code. `AT_KN2040` uses the Transition path; WEM is a sensitivity. ÖNIP 2024 has households' final energy fall from 89 to
+61 TWh between 2021 and 2040. UBA serves as a plausibility
 check, not as a fitting target; ÖNIP is an optional comparison, and where it differs from the
 Heat Map the Heat Map applies.
 

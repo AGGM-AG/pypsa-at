@@ -34,6 +34,7 @@ TARGET = "all_at"
 # Configurations the graph tests check: {name: extra config files}
 CONFIGS = {
     "default": [],
+    # the CI run on the reduced test network
     "ci": ["config/test/config.at10.yaml"],
 }
 
@@ -42,6 +43,7 @@ SUMMARISERS = (
     "test.test_rule_interception",
     "test.test_rerun_triggers",
     "test.test_feature_toggles",
+    "test.test_heat_demand_path",
 )
 
 

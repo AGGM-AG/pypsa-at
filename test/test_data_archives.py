@@ -29,8 +29,6 @@ ARCHIVE_STATUS = {"Zenodo", "repository", "third-party archive", "not archivable
 BASE_STACK = ["config.default.yaml", "config.de.yaml", "config.at.yaml"]
 PRODUCTION = {
     "scenarios.manual.yaml": BASE_STACK,
-    "scenarios.report.2026.yaml": BASE_STACK,
-    "scenarios.sysgf.yaml": [*BASE_STACK, "config.sysgf.yaml"],
 }
 
 

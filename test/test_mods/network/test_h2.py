@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from mods.utils import network_config
-from test.conftest import require_config
+from test.conftest import require_config, run_resource_path
 
 UPSTREAM_IMPORT_CARRIERS = [
     "import H2",
@@ -43,15 +43,9 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
         pytest.xfail("sector.h2_topology_tyndp not enabled.")
 
     for year, n in nc.networks.items():
-        prefix = network_config(n)["run"]["prefix"]
-        run_name = network_config(n)["run"]["name"][0]
         # load the same CSV that prepare_sector_network.py consumed for this horizon
-        csv_path = (
-            project_root
-            / "resources"
-            / prefix
-            / run_name
-            / f"h2_import_potentials_{year}.csv"
+        csv_path = run_resource_path(
+            n, project_root, f"h2_import_potentials_{year}.csv"
         )
         # index_col=0 mirrors the call in mods/network/h2.py (add_h2_imports);
         # the file is written by build_tyndp_h2_imports_at.py

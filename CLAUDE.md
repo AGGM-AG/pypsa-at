@@ -20,7 +20,7 @@ Grid Management AG).
 | `test/`                                   | Tests (see *Writing Tests*)         |
 | `specs/`                                  | Requirements (see *Specs and Code Stay in Sync*) |
 | `.claude/skills/specifications/`          | Skill for writing requirements      |
-| `docs-at/`, `mkdocs.yml`                  | AT documentation                    |
+| `mkdocs.yml`                              | Documentation site (renders `specs/`) |
 | `data/versions.csv`                       | Dataset version registry            |
 | `Snakefile`                               | Root entry point (ok to edit)       |
 | `.readthedocs.yml` and other infra files  | ok to edit                          |
@@ -84,9 +84,6 @@ plotting.at.yaml       (AT tech_colors overlay — last word on plotting)
 ↓
 scenarios.manual.yaml  (stakeholder overrides, via run.scenarios.file)
 ```
-
-`config/config.sysgf.yaml` (+ `config/scenarios.sysgf.yaml`) is a standalone
-variant passed via `--configfile`; it is not part of the default stack.
 
 ### Feature toggles
 
@@ -219,7 +216,6 @@ pixi run pytest -m "AT" --result-path="results/{prefix}/{scenario}"  # PyPSA-AT 
 pixi run snakemake rulegraph --cores 1
 pixi run snakemake filegraph --cores 1
 pixi run update-dags                   # regenerate all_at-{rule,file}graph.png in the repo root
-                                       # (move the rulegraph to docs-at/assets/ for the docs)
 
 # Regenerate config defaults + JSON schema after touching scripts/lib/validation
 pixi run generate-config
@@ -264,23 +260,14 @@ To add new analysis/visualization:
 
 ### Writing Documentation
 
-Docs live in `docs-at/`, built with MkDocs. Structure follows:
+Documentation 1.0 is written after the implementation phase, starting in March 2027
+(F-EQ-10-REQ-01). Until then, MkDocs renders `specs/` as the site on
+`pypsa-at.readthedocs.io` (`docs_dir: specs` in `mkdocs.yml`):
 
-| Directory                | Purpose                                       |
-|--------------------------|-----------------------------------------------|
-| `docs-at/explanations/`  | Conceptual background (why things work)       |
-| `docs-at/how-to-guides/` | Task-oriented recipes (how to do X)           |
-| `docs-at/tutorials/`     | Learning-oriented walkthroughs                |
-| `docs-at/reference/`     | Auto-generated API docs — do not edit by hand |
-
-**Adding narrative docs:**
-
-1. Create a `.md` file in the appropriate `docs-at/` subdirectory.
-2. Add an entry to the `nav:` section of `mkdocs.yml`.
-3. Build locally to verify: `pixi run -e doc mkdocs build --strict`
-
-**Available Markdown extensions:** admonitions (`!!! note`), tabbed content (`=== "Tab"`), code blocks with copy
-buttons, Plotly charts, Marimo notebooks, footnotes, cross-references via `[text][module.Symbol]`.
+- `specs/index.md` is the landing page; `specs/assets/` holds the logo.
+- The navigation is built from the files, so a new domain file needs no `mkdocs.yml` edit.
+- Heading anchors are GitHub-style, so links in `specs/` resolve on GitHub and on the site.
+- Build locally to verify: `pixi run -e doc mkdocs build --strict`
 
 ### Writing Tests
 
@@ -302,7 +289,8 @@ A few top-level files (`test_base_network.py`, `test_build_shapes.py`,
 **Unit tests** — test small isolated logic
 **Integration tests** — validate business logic (`mods/`) or end-to-end results
 
-The `nc` fixture is loaded from a solved run. Pass `--result-path` to point pytest at results:
+The `nc` fixture is loaded from a solved run. Pass `--result-path` to point pytest at results;
+without it, AT tests fall back to the newest result folder and warn:
 
 ```bash
 pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
@@ -318,6 +306,12 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 
 - Code reviews follow the criteria in REVIEW.md
 - Branch naming: feat/, fix/, chore/, docs/
+- Run prefix (team convention, not enforced): a branch `<type>/<topic>` that changes model
+  behaviour sets `run.prefix` to `<type>-<topic>-<resolution>` (e.g. `feat-gas-storage-3H`),
+  a release uses `<version>-<resolution>`; the prefix stays on merge
+- Nothing reads the prefix to decide behaviour; the reduced CI test network sets
+  `mods.full_network.enable: false`. Tests that relax for it request the
+  `reduced_network_relaxed` fixture and are listed in `test/reference_values.py`
 - All changes to main via Pull Request + human review — no direct pushes
 - `gh pr view <nr> --comments` — check review comments
 - Keep `CHANGELOG.AT.md` (Keep a Changelog format) slim until the stable 1.0 release (MVP).

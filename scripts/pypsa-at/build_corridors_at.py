@@ -23,6 +23,7 @@ import pandas as pd
 from snakemake.script import Snakemake
 
 from mods.constraints.corridor_register import concat_registers
+from mods.constraints.project_register import NUCLEAR, ORIGIN
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,36 @@ def enabled_adjustments(adjustments: dict) -> list[str]:
         Names of the blocks whose value is neither ``false`` nor empty.
     """
     return [key for key, value in (adjustments or {}).items() if value]
+
+
+def check_nuclear_bound_once(register: pd.DataFrame) -> None:
+    """
+    Fail when a row other than the project row bounds nuclear.
+
+    With ``mods.projects.nuclear_from_projects`` nuclear follows its projects
+    alone (F-SC-06-REQ-03 criterion 7, F-SC-01-REQ-01 criterion 4).
+
+    Parameters
+    ----------
+    register
+        The joined corridor register.
+
+    Raises
+    ------
+    ValueError
+        Naming the origins of the other nuclear rows.
+    """
+    carriers = register["carrier"].str.split("+")
+    nuclear = carriers.map(lambda names: NUCLEAR in names)
+    others = register[
+        nuclear & (register["origin"] != f"{ORIGIN}.nuclear_from_projects")
+    ]
+    if not others.empty:
+        raise ValueError(
+            "mods.projects.nuclear_from_projects bounds nuclear by its projects, but "
+            f"the rows of {sorted(set(others['origin']))} bound nuclear too. Disable "
+            "their nuclear rows (e.g. the PEMMDB nuclear band) or the switch."
+        )
 
 
 def main(snakemake: Snakemake) -> pd.DataFrame:
@@ -73,11 +104,17 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
             "and costs from the cost files: set adjustments.<block>: false."
         )
     horizons = [int(year) for year in snakemake.params.planning_horizons]
-    paths = [snakemake.input.hydro]
+    paths = [
+        snakemake.input.hydro,
+        snakemake.input.regulatory,
+        snakemake.input.projects,
+    ]
     if snakemake.params.tyndp_enable and snakemake.params.pemmdb_enable:
         paths.append(snakemake.input.pemmdb)
     parts = [pd.read_csv(path) for path in paths]
     register = concat_registers(parts, horizons)
+    if snakemake.params.projects["nuclear_from_projects"]:
+        check_nuclear_bound_once(register)
     logger.info(f"Corridor register: {len(register)} rows from {len(parts)} sources.")
     return register
 

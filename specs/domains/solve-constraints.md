@@ -92,19 +92,24 @@ bespoke constraint code.
 **Description.** The corridor register (`resources/<prefix>/<run>/corridors.csv`, one per scenario, configured under `mods.corridors`) is the single register of bounds. A row names its
 location(s), component class(es), carrier(s), the bus carrier at which a flow is measured, the
 bounded quantity (`accessor`), the basis (`total` or `additions`), the scope (planning horizon or
-snapshot) and the sense of the bound, with one column per planning horizon of the run
+snapshot), the sense of the bound and its `origin`, with one column per planning horizon of the run
 (`planning_horizons`); the quantities and their meaning are the table of [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor). Bounds
 are cumulative: a `total` row states the capacity or energy allowed in a horizon including the
 existing assets, an `additions` row states the capacity added since the base year. No arithmetic
 on existing capacity happens in the register or in the constraint code: the constraint expression
 carries the existing capacity as its constant ([F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor)). The register is built once per
 scenario, from the scenario's effective configuration, from every source that bounds variables today: the PyPSA-DE
-`limits_capacity_*`/`limits_volume_*`/`limits_production_*` configuration ([F-RG-02](../FEATURE-MAP.md#f-rg-02)) as far as EG
-and H2 do not lift it, the PEMMDB bands ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), the
+`limits_capacity_*`/`limits_volume_*`/`limits_production_*` configuration as far as EG
+and H2 do not lift it, the floors of the regulatory constraints on one quantity ([F-RG-02](../FEATURE-MAP.md#f-rg-02),
+[F-RG-03](../FEATURE-MAP.md#f-rg-03), [F-RG-08](../FEATURE-MAP.md#f-rg-08)), the PEMMDB bands ([F-OT-01](../FEATURE-MAP.md#f-ot-01)), the
 TYNDP NTC limits ([F-EG-06](../FEATURE-MAP.md#f-eg-06)), the hydro corridors ([F-HY-03](../FEATURE-MAP.md#f-hy-03), [F-HY-04](../FEATURE-MAP.md#f-hy-04)), the heat production bounds
 ([F-HT-10](../FEATURE-MAP.md#f-ht-10)) and the project register ([F-SC-06](../FEATURE-MAP.md#f-sc-06)). These sources keep their own configuration and
 files; the register unifies how their values reach the model, and the solve step reads no bound
-from any file but the register. The register serves any planning horizon between 2025 and 2050
+from any file but the register. The `origin` of a row is the source table that wrote it, or for a
+regulatory row the configuration key of its target; two rows that bound the same quantity differ in
+their origin, and every message names it. Regulatory rows follow the common rules of
+[F-RG-08](../FEATURE-MAP.md#f-rg-08): they start at the start year of their target, bind in the
+base year as well, and an enabled one never acts on nothing. The register serves any planning horizon between 2025 and 2050
 ([F-SP-11](../FEATURE-MAP.md#f-sp-11)); the planning horizons are shared by all scenarios of a run ([F-SN-07-REQ-03](scenarios.md#f-sn-07-req-03--shared-settings-of-one-run-fail-early-when-overridden)).
 
 Today one configured callback exists, but bounds also reach the model through four separate
@@ -119,7 +124,7 @@ the source.
 
 **Acceptance criteria.**
 1. The register format has the columns `location`, `component`, `carrier`, `bus_carrier`,
-   `accessor`, `basis`, `scope`, `sense` and one column per planning horizon taken from
+   `accessor`, `basis`, `scope`, `sense`, `origin` and one column per planning horizon taken from
    `planning_horizons`. `+` joins several locations, components or carriers in one cell. Every value
    is a positive magnitude; a negative value is an error. One format exists: every source
    writes it and the solve step reads no other. [I] [T]
@@ -129,9 +134,11 @@ the source.
    register follow [F-SP-11-REQ-01](spatial-temporal-resolution.md#f-sp-11-req-01--planning-horizons-in-five-year-steps) and fail on a missing year. Runs on 5-year
    horizons (2025…2050) work; one-year steps are a candidate ([F-SP-11](../FEATURE-MAP.md#f-sp-11)).
    Interpolation applies to source series only; project rows ([F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors)) are step
-   functions. The rule is the same for every row kind, directed and snapshot-scope rows
+   functions, and so are regulatory rows: the target value from the first planning horizon at or
+   after its start year on, no bound before ([F-RG-08-REQ-04](regulatory-constraints.md#f-rg-08-req-04--a-target-applies-from-the-first-horizon-at-or-after-its-legal-year)). The rule is the same for every row kind, directed and snapshot-scope rows
    included. [T]
-3. Rows for the base year build no bound, with three exceptions: the NTC rows
+3. Rows for the base year build no bound, with four exceptions: the regulatory rows
+   ([F-RG-08-REQ-04](regulatory-constraints.md#f-rg-08-req-04--a-target-applies-from-the-first-horizon-at-or-after-its-legal-year)), the NTC rows
    ([F-EG-06-REQ-01](electricitygrid.md#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot)), the PyPSA-DE limits for Germany, and the base-year ceiling outside Austria and
    Germany that [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous) sets and OT supplies ([F-OT-01-REQ-01](opentyndp.md#f-ot-01-req-01--capacity-corridor-per-country-technology-and-horizon)). The deviation between the
    base-year value and the existing capacity is reported as a calibration check against the
@@ -157,6 +164,12 @@ the source.
    varies within the year, such as a storage level by calendar date, is not expressible in the
    register and is rejected. [T]
 9. Two scenarios of one run with different bound settings get different registers. [T]
+10. A regulatory row that matches no component fails the run with an error that names its
+    origin. A regulatory lower bound above the largest value its components can reach (nominal
+    capacity, `p_nom_max` if extendable, × `p_max_pu` × snapshot weightings at the measured port)
+    fails the run before the solve, naming both values and the origin; a target that
+    [F-RG-08-REQ-03](regulatory-constraints.md#f-rg-08-req-03--no-target-is-weakened-silently) lets fall short is reported instead. An enabled regulatory row while
+    `mods.corridors` is disabled fails the run. [T]
 
 **Rationale and sources.** One register replaces four parallel bound mechanisms, which is the
 only way to test criterion 4 of [F-SC-01-REQ-01](#f-sc-01-req-01--single-austrian-constraint-entry-point). Cumulative bounds per horizon column make the
@@ -203,7 +216,7 @@ reported and a violated row to fail the run.
    prescribes; both paths are tested. [T]
 2. Every row applied as a constraint yields one GlobalConstraint named by its row key
    (`location`, `component`, `carrier`, `bus_carrier`, `accessor`, `basis`, `scope`, `sense`,
-   horizon) with the prefix PyPSA needs to assign the dual (`GlobalConstraint-`), with the real
+   `origin`, horizon) with the prefix PyPSA needs to assign the dual (`GlobalConstraint-`), with the real
    limit as `constant` and a readable dual in the solved network. The rows `A->B` and `B->A`
    have different keys and yield two constraints with two duals. No constraint is recorded with
    a constant of 0 unless its bound is 0. [T]
@@ -268,8 +281,9 @@ PyPSA-DE does the same. This requirement replaces both.
 **Acceptance criteria.**
 1. Each supported `accessor` and `scope` builds the expression of this table; any other
    combination is an explicit error (`storage_level` at horizon scope or on `StorageUnit`,
-   `transmission` on a row without `->` or `<->`, `supply`, `withdrawal` or `storage_level` on a
-   directed row, `capacity` on a `->` row). `sum` is the only time aggregation; a peak limit is a
+   `transmission` on a row without `->` or `<->`, `supply`, `withdrawal`, `storage_level` or
+   `natural_inflow` on a directed row, `natural_inflow` on a component other than `Generator` or at
+   snapshot scope, `capacity` on a `->` row). `sum` is the only time aggregation; a peak limit is a
    snapshot-scope row. [T]
 
    | `accessor` | `scope` | Expression | Unit |
@@ -279,6 +293,7 @@ PyPSA-DE does the same. This requirement replaces both.
    | `supply`, `withdrawal` | snapshot | the same per snapshot, no time aggregation | MW |
    | `storage_level` | snapshot | `operation` of `Store`: the energy level `e` per snapshot | MWh |
    | `transmission` | horizon, snapshot | `transmission` at port 1 over the branches of a directed row (criterion 3), summed over the horizon or per snapshot | MWh, MW |
+   | `natural_inflow` | horizon | `supply` of `Generator`s, each weighted by the efficiency of the turbine link of its store (weight 1 on an electricity bus), weighted by the snapshot weightings and summed over the horizon: the natural-inflow generation of [F-HY-10-REQ-01](hydropower.md#f-hy-10-req-01--hydro-energy-accounting-eag-floor-expression-and-validation-categories) | MWh |
 
 2. `basis` selects the components of a `capacity` row: `total` (the default) every matching
    component; `additions` the components whose `build_year` is after the base year of the run
@@ -525,7 +540,7 @@ table and component creation per carrier; discretization exists upstream.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-SC-06](../FEATURE-MAP.md#f-sc-06); [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-07-REQ-01](#f-sc-07-req-01--existing-capacity-carries-no-capital-cost-in-the-objective); [F-PP-07](../FEATURE-MAP.md#f-pp-07); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-SF-07](../FEATURE-MAP.md#f-sf-07); [F-H2-05](../FEATURE-MAP.md#f-h2-05); power-plant year buckets of `config/config.at.yaml` |
+| AT / EU | MUST | [T] | [F-SC-06](../FEATURE-MAP.md#f-sc-06); [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-07-REQ-01](#f-sc-07-req-01--existing-capacity-carries-no-capital-cost-in-the-objective); [F-PP-07](../FEATURE-MAP.md#f-pp-07); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-SF-07](../FEATURE-MAP.md#f-sf-07); [F-H2-05](../FEATURE-MAP.md#f-h2-05) |
 
 **User story.** As an AGGM modeller, I want non-grid projects aggregated into realizable
 build-out corridors per technology and location, so that the optimizer chooses a cost-optimal
@@ -535,8 +550,8 @@ ramp-up inside what is realizable without pretending to pick named projects.
 `additions` rows of the corridor register ([F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 2): the
 rows bound the capacity added since the base year, so an existing asset that reaches its end of
 life never forces a rebuild, and capacity not built stays available later. A project counts
-toward every planning horizon at or after its commissioning year, summed per power-plant year
-bucket of the configuration. FID capacity enters as non-extendable vintages created by one
+toward every planning horizon at or after its commissioning year, summed per planning horizon
+(the power-plant year buckets of the configuration end at the base year). FID capacity enters as non-extendable vintages created by one
 generic SC step and needs no lower-bound row: the vintage is the floor. Planned capacity raises
 only the upper bound and describes the largest realizable ramp-up. After the last restricted year
 of the sector, the upper bound no longer applies. Austrian storage hydro and underground gas storage have no
@@ -548,7 +563,8 @@ cost for non-grid projects. The corridors are consumed by [F-PP-07](../FEATURE-M
 **Acceptance criteria.**
 1. Non-grid project capacity is aggregated by technology and applicable location into
    `additions` upper-bound rows of the register; a project counts toward every horizon at or
-   after its commissioning year; projects are summed per power-plant year bucket. [T]
+   after its commissioning year; projects are summed per planning horizon, which is their year
+   bucket, because the power-plant year buckets of the configuration end at the base year. [T]
 2. FID capacity enters as non-extendable vintages: one generic SC step at compose time creates,
    for every FID non-grid project, a copy of the technology's extendable component at the
    project's location (bus, carrier, efficiency and technical attributes) with the project

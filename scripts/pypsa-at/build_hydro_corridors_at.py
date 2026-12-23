@@ -41,6 +41,9 @@ from scripts.add_electricity import load_and_aggregate_powerplants
 
 logger = logging.getLogger(__name__)
 
+# origin of the rows in the corridor register (F-SC-02-REQ-01)
+ORIGIN = "hydro"
+
 
 def extract_hydro_capacities_tyndp(capacities: pd.DataFrame) -> pd.Series:
     """
@@ -292,6 +295,7 @@ def to_register(
             "accessor": "capacity",
             "basis": "total",
             "scope": "horizon",
+            "origin": ORIGIN,
         },
     )
 

@@ -444,7 +444,7 @@ rule modify_nuts3_shapes_at:
         clustering=config_provider("clustering", "mode"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
-        run_prefix=config_provider("run", "prefix"),
+        full_network=config_provider("mods", "full_network", "enable"),
     script:
         scripts("pypsa-at/modify_nuts3_shapes_at.py")
 
@@ -816,9 +816,52 @@ rule build_pemmdb_corridors_at:
         scripts("pypsa-at/build_pemmdb_corridors_at.py")
 
 
+rule build_regulatory_corridors_at:
+    input:
+        code_files=at_code(scripts("pypsa-at/build_regulatory_corridors_at.py")),
+    output:
+        corridors=resources("corridors/regulatory.csv"),
+    log:
+        logs("build_regulatory_corridors_at.log"),
+    benchmark:
+        benchmarks("build_regulatory_corridors_at")
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        mods=config_provider("mods"),
+        renewable_carriers=config_provider("electricity", "renewable_carriers"),
+        distribution_grid=config_provider("sector", "electricity_distribution_grid"),
+    message:
+        "Building the regulatory rows of the corridor register"
+    script:
+        scripts("pypsa-at/build_regulatory_corridors_at.py")
+
+
+rule build_project_register_at:
+    input:
+        projects=["data/pypsa-at/projects.csv"],
+        overrides="data/pypsa-at/project_overrides.csv",
+        code_files=at_code(scripts("pypsa-at/build_project_register_at.py")),
+    output:
+        projects=resources("projects.csv"),
+        corridors=resources("corridors/projects.csv"),
+    log:
+        logs("build_project_register_at.log"),
+    benchmark:
+        benchmarks("build_project_register_at")
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        projects=config_provider("mods", "projects"),
+    message:
+        "Building the shared infrastructure project register"
+    script:
+        scripts("pypsa-at/build_project_register_at.py")
+
+
 rule build_corridors_at:
     input:
         hydro=resources("corridors/hydro.csv"),
+        regulatory=resources("corridors/regulatory.csv"),
+        projects=resources("corridors/projects.csv"),
         pemmdb=branch(
             tyndp_enabled("PEMMDB_corridors"),
             resources("corridors/pemmdb.csv"),
@@ -836,6 +879,7 @@ rule build_corridors_at:
         pemmdb_enable=config_provider("mods", "PEMMDB_corridors", "enable"),
         tyndp_enable=config_provider("mods", "tyndp", "enable"),
         adjustments=config_provider("adjustments"),
+        projects=config_provider("mods", "projects"),
     message:
         "Joining the sources into the corridor register"
     script:

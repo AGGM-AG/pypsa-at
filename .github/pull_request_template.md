@@ -13,4 +13,4 @@ Before asking for a review for this PR make sure to complete the following check
 **If applicable:**
 - [ ] For significant model changes (new functionality, noticeably different results, or changed inputs), a brief entry has been added to `CHANGELOG.AT.md`. Small fixes, refactoring, performance, tooling, CI and docs need no entry until the 1.0 release.
 - [ ] For new data sources or versions, [these instructions](https://pypsa-eur.readthedocs.io/en/latest/data_sources) have been followed.
-- [ ] New logic is documented in the appropriate `docs-at/` files.
+- [ ] New or changed behaviour is specified in `specs/` (requirements and feature map).

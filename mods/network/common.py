@@ -53,6 +53,7 @@ from mods.network.potentials import (
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
+from mods.network.projects import add_fid_vintages
 from mods.utils import attach_tyndp_to_network_meta
 
 logger = getLogger(__name__)
@@ -186,6 +187,8 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))
     raise_potentials_to_minimum(n)
+    # after the potentials: the vintage capacity is deducted from its template
+    add_fid_vintages(n, snakemake)
 
     # Apply Load clipping just before the solve step
     clip_negative_loads_for_edge_cases(n, snakemake)
@@ -394,7 +397,7 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             )
 
     # In the reduced at10 test network a few "H2 for industry" negative
-    if snakemake.params.run_prefix == "test-sector-myopic-at10":
+    if not snakemake.params.full_network:
         if investment_year < 2030:
             _clip_static("H2 for industry")
         _raise_on_negative_loads()

@@ -94,7 +94,9 @@ sector:
   municipal_solid_waste: true
   cluster_heat_buses: true
   hydrogen_turbines: false  # PyPSA-AT uses the PyPSA-DE implementation in electricity.H2_plants instead
-  heat_demand_scenario: WEM  # WEM or Transition Austrian heat demand heatmaps
+  # Austrian Heat Map path (F-HT-01): Transition (baseline) or WEM (sensitivity).
+  # Run the sensitivity with: snakemake --config 'sector={heat_demand_scenario: WEM}'
+  heat_demand_scenario: Transition
   methanol:
     regional_methanol_demand: true
     methanol_reforming: true
@@ -300,33 +302,6 @@ solving:
         2040: 0.09
         2045: -0.05
         2050: -0.048
-    limits_capacity_min:  # in GW
-      Link:
-        H2 Electrolysis:
-          AT:
-            # EAG Ausbauziel: 1 GW Elektrolyseleistung in MW_el in AT
-            # limit set for p_nom_opt, which already is for MW_el at bus0
-            2030: 1
-            2040: 1
-            2050: 1
-    limits_volume_min:
-      # in TWh/a Quelle EAG + https://energie.gv.at/energiewende/wie-ist-der-stand-zur-erneuerbaren-stromerzeugung-in-den-bundeslaendern
-      solar:
-        AT:
-          2030: 14
-      wind:
-        AT:
-          2030: 17
-      hydro:
-        AT:
-          # EAG §4 (4): hydropower generation is to rise by 5 TWh/a by 2030
-          # on basis of about 42 TWh (Statistik Austria accounting, incl. PHS inflow).
-          # Note, that this constraint cannot be reached for dry weather years and
-          # limited RoR capacity expansion corridors.
-          2030: 47
-      biomass:
-        AT:
-          2030: 5.6
   solver:
     name: highs
     options: highs-default
@@ -364,6 +339,10 @@ mods:
   bev_dsm_start_year:
     enable: true
     year: 2030
+
+  # false for reduced test networks (config/test/config.at10.yaml)
+  full_network:
+    enable: true
 
   # AT10 or NUTS3 administrative clustering
   modify_nuts3_shapes:
@@ -482,12 +461,58 @@ mods:
     - 2030
     - 2040
 
-  # force country level yearly netted electricity autarky
-  net_zero_electricity:
+  # Regulatory constraints (F-RG-08): one block per constraint, each with its
+  # own switch and targets {start year: value}. A target applies from the first
+  # planning horizon at or after its start year and in every later horizon;
+  # several targets of one constraint all apply.
+
+  # EAG § 4 (2): renewable generation covers this share of the Austrian
+  # electricity consumption over the year (F-RG-01-REQ-01)
+  rg_renewable_balance:
     enable: true
-    fuels: ["gas", "H2", "solid biomass", "methanol"]  # green electricity production may be produced from these carriers
+    targets:
+      2030: 1.0
+
+  # gas, H2 and methanol for electricity are covered to this share by Austrian
+  # renewable production (F-RG-01-REQ-02); without it, electricity from fuels
+  # does not count in rg_renewable_balance
+  rg_domestic_fuels:
+    enable: true
+    targets:
+      2030: 1.0
+    fuels: ["gas", "H2", "solid biomass", "methanol"]  # electricity from these fuel buses counts as renewable
     h2_sources: ["AC", "low voltage", "solid biomass"]  # green hydrogen may be produced from these carriers
-    AT: "2030"  # start year: constraints will be added from including this year onwards
+
+  # EAG § 4 (4) generation floors in TWh/a (F-RG-02), rows of the corridor
+  # register. Source: EAG + https://energie.gv.at/energiewende/wie-ist-der-stand-zur-erneuerbaren-stromerzeugung-in-den-bundeslaendern
+  rg_generation_solar:
+    enable: true
+    targets:
+      2030: 14
+  rg_generation_wind:
+    enable: true
+    targets:
+      2030: 17
+  # hydropower generation is to rise by 5 TWh/a by 2030 on basis of about
+  # 42 TWh (Statistik Austria accounting: run-of-river plus the natural inflow
+  # of reservoirs and pumped storage, F-HY-10-REQ-01). In a dry weather year or
+  # with limited run-of-river corridors the target may be out of reach; the gap
+  # is reported before the solve (F-RG-08-REQ-03).
+  rg_generation_hydro:
+    enable: true
+    targets:
+      2030: 47
+  rg_generation_biomass:
+    enable: true
+    targets:
+      2030: 5.6
+
+  # Wasserstoffstrategie: electrolysis input capacity in GW_el (F-RG-03), a row
+  # of the corridor register measured at the electricity port
+  rg_electrolysis:
+    enable: true
+    targets:
+      2030: 1
 
   # corridor register (F-SC-02): every bound per horizon, location and carrier,
   # read from resources/<prefix>/<run>/corridors.csv
@@ -495,9 +520,35 @@ mods:
     enable: true
     tol: 0.1  # allowed violation of a row on the solved network (unit of the row)
 
+  # shared infrastructure project register (F-SC-06): the project records of
+  # every source, read from resources/<prefix>/<run>/projects.csv. FID non-grid
+  # projects become fixed vintages; FID, planned and (if included)
+  # under_discussion capacity bounds the additions of its corridor up to the
+  # last restricted year.
+  projects:
+    enable: true
+    last_restricted_year: 2040      # electricity, methane, hydrogen
+    last_restricted_year_co2: 2035
+    # nuclear expands only through FID projects (F-PP-07); off until F-PP-07
+    # adds the researched projects, so the PEMMDB nuclear band stays the bound
+    nuclear_from_projects: false
+    sectors:  # sector of a project = mods.constants.PROJECT_SECTORS
+      electricity:
+        bounds: true
+        under_discussion: false
+      methane:
+        bounds: true
+        under_discussion: false
+      hydrogen:
+        bounds: true
+        under_discussion: false
+      co2:
+        bounds: true
+        under_discussion: false
+
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to
-  # the model regions and scaled per planning horizon. See docs-at/explanations/data-flows/electricity-base-load.md
+  # the model regions and scaled per planning horizon. See F-ED-02 in specs/FEATURE-MAP.md
   electricity_base_load:
     enable: true
     distribution_key: energiemosaik  # energiemosaik (CC BY-NC-SA download) | population

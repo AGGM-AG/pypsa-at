@@ -337,6 +337,7 @@ def _nuclear_row(location: str, value: float) -> pd.DataFrame:
         "basis": "total",
         "scope": "horizon",
         "sense": "max",
+        "origin": "pemmdb",
         "2025": value,
         "2040": value,
     }
