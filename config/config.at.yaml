@@ -492,6 +492,32 @@ mods:
     enable: true
     tol: 0.1  # allowed violation of a row on the solved network (unit of the row)
 
+  # shared infrastructure project register (F-SC-06): the project records of
+  # every source, read from resources/<prefix>/<run>/projects.csv. FID non-grid
+  # projects become fixed vintages; FID, planned and (if included)
+  # under_discussion capacity bounds the additions of its corridor up to the
+  # last restricted year.
+  projects:
+    enable: true
+    last_restricted_year: 2040      # electricity, methane, hydrogen
+    last_restricted_year_co2: 2035
+    # nuclear expands only through FID projects (F-PP-07); off until F-PP-07
+    # adds the researched projects, so the PEMMDB nuclear band stays the bound
+    nuclear_from_projects: false
+    sectors:  # sector of a project = mods.constants.PROJECT_SECTORS
+      electricity:
+        bounds: true
+        under_discussion: false
+      methane:
+        bounds: true
+        under_discussion: false
+      hydrogen:
+        bounds: true
+        under_discussion: false
+      co2:
+        bounds: true
+        under_discussion: false
+
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to
   # the model regions and scaled per planning horizon. See F-ED-02 in specs/FEATURE-MAP.md

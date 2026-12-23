@@ -540,7 +540,7 @@ table and component creation per carrier; discretization exists upstream.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-SC-06](../FEATURE-MAP.md#f-sc-06); [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-07-REQ-01](#f-sc-07-req-01--existing-capacity-carries-no-capital-cost-in-the-objective); [F-PP-07](../FEATURE-MAP.md#f-pp-07); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-SF-07](../FEATURE-MAP.md#f-sf-07); [F-H2-05](../FEATURE-MAP.md#f-h2-05); power-plant year buckets of `config/config.at.yaml` |
+| AT / EU | MUST | [T] | [F-SC-06](../FEATURE-MAP.md#f-sc-06); [F-SC-02](../FEATURE-MAP.md#f-sc-02); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor); [F-SC-07-REQ-01](#f-sc-07-req-01--existing-capacity-carries-no-capital-cost-in-the-objective); [F-PP-07](../FEATURE-MAP.md#f-pp-07); [F-OT-01](../FEATURE-MAP.md#f-ot-01); [F-HY-04](../FEATURE-MAP.md#f-hy-04); [F-SF-07](../FEATURE-MAP.md#f-sf-07); [F-H2-05](../FEATURE-MAP.md#f-h2-05) |
 
 **User story.** As an AGGM modeller, I want non-grid projects aggregated into realizable
 build-out corridors per technology and location, so that the optimizer chooses a cost-optimal
@@ -550,8 +550,8 @@ ramp-up inside what is realizable without pretending to pick named projects.
 `additions` rows of the corridor register ([F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register); [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 2): the
 rows bound the capacity added since the base year, so an existing asset that reaches its end of
 life never forces a rebuild, and capacity not built stays available later. A project counts
-toward every planning horizon at or after its commissioning year, summed per power-plant year
-bucket of the configuration. FID capacity enters as non-extendable vintages created by one
+toward every planning horizon at or after its commissioning year, summed per planning horizon
+(the power-plant year buckets of the configuration end at the base year). FID capacity enters as non-extendable vintages created by one
 generic SC step and needs no lower-bound row: the vintage is the floor. Planned capacity raises
 only the upper bound and describes the largest realizable ramp-up. After the last restricted year
 of the sector, the upper bound no longer applies. Austrian storage hydro and underground gas storage have no
@@ -563,7 +563,8 @@ cost for non-grid projects. The corridors are consumed by [F-PP-07](../FEATURE-M
 **Acceptance criteria.**
 1. Non-grid project capacity is aggregated by technology and applicable location into
    `additions` upper-bound rows of the register; a project counts toward every horizon at or
-   after its commissioning year; projects are summed per power-plant year bucket. [T]
+   after its commissioning year; projects are summed per planning horizon, which is their year
+   bucket, because the power-plant year buckets of the configuration end at the base year. [T]
 2. FID capacity enters as non-extendable vintages: one generic SC step at compose time creates,
    for every FID non-grid project, a copy of the technology's extendable component at the
    project's location (bus, carrier, efficiency and technical attributes) with the project

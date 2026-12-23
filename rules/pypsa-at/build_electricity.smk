@@ -754,10 +754,32 @@ rule build_regulatory_corridors_at:
         scripts("pypsa-at/build_regulatory_corridors_at.py")
 
 
+rule build_project_register_at:
+    input:
+        projects=["data/pypsa-at/projects.csv"],
+        overrides="data/pypsa-at/project_overrides.csv",
+        code_files=at_code(scripts("pypsa-at/build_project_register_at.py")),
+    output:
+        projects=resources("projects.csv"),
+        corridors=resources("corridors/projects.csv"),
+    log:
+        logs("build_project_register_at.log"),
+    benchmark:
+        benchmarks("build_project_register_at")
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        projects=config_provider("mods", "projects"),
+    message:
+        "Building the shared infrastructure project register"
+    script:
+        scripts("pypsa-at/build_project_register_at.py")
+
+
 rule build_corridors_at:
     input:
         hydro=resources("corridors/hydro.csv"),
         regulatory=resources("corridors/regulatory.csv"),
+        projects=resources("corridors/projects.csv"),
         pemmdb=branch(
             config_provider("mods", "PEMMDB_corridors", "enable"),
             resources("corridors/pemmdb.csv"),
@@ -774,6 +796,7 @@ rule build_corridors_at:
         corridors=config_provider("mods", "corridors"),
         pemmdb_enable=config_provider("mods", "PEMMDB_corridors", "enable"),
         adjustments=config_provider("adjustments"),
+        projects=config_provider("mods", "projects"),
     message:
         "Joining the sources into the corridor register"
     script:
