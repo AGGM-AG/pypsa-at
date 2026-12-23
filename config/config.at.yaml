@@ -214,8 +214,7 @@ data:
     source: archive
     version: 0.3-at
   klien_potentials:
-    # build until the 2026-v4 parquet archive is published on Zenodo (PR #276)
-    source: build
+    source: archive
     version: 2026-v4
   nea-at:
     source: archive
