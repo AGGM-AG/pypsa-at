@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from mods.utils import network_config
-from test.conftest import require_config, run_resource_path
+from test.conftest import require_config
 
 _CARRIER_TO_KLIEN_FILE = {
     "solar rooftop": "nuts3_pv_buildings",
@@ -25,7 +25,7 @@ def _klien_scenario_column(meta) -> str:
     return f"C_{cfg['year']}_{cfg['ambition']}_{cfg['climate_scenario']}"
 
 
-def test_klien_potentials(nc, project_root):
+def test_klien_potentials(nc, run_resource):
     """
     Verify AT extendable generator p_nom_max against KLIEN study input data for all
     planning horizons and carriers.
@@ -42,18 +42,13 @@ def test_klien_potentials(nc, project_root):
     if not technologies:
         pytest.skip("klien_potential_limits.technologies is empty — nothing to verify.")
 
-    # KLIEN column and NUTS3 tables are the same in every planning horizon; the
-    # tables are run resources of build_klien_nuts3_potentials_at
-    meta = network_config(nc["2030"])
-    col = _klien_scenario_column(meta)
+    # KLIEN column and the NUTS3 tables are the same for every planning horizon;
+    # build_klien_nuts3_potentials_at writes the tables per run under resources/.
+    n = nc["2030"]
+    col = _klien_scenario_column(network_config(n))
     klien_by_carrier = {
-        carrier: pd.read_csv(
-            run_resource_path(
-                nc["2030"],
-                project_root,
-                f"klien_potentials/{_CARRIER_TO_KLIEN_FILE[carrier]}.csv",
-            ),
-            index_col=0,
+        carrier: run_resource(
+            n, f"klien_potentials/{_CARRIER_TO_KLIEN_FILE[carrier]}.csv", index_col=0
         )[col]
         for carrier in technologies
     }
