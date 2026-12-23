@@ -23,7 +23,10 @@ Preparation workflow
    (``project_id``, ``commissioning_year``, ``reference``).
 3. :func:`build_register` checks the records, normalizes the status with
    :data:`mods.constants.PROJECT_STATUS_MAP`, drops identical duplicates and
-   marks projects commissioned at or before the base year as brownfield.
+   marks projects commissioned at or before the base year as brownfield. A
+   grid project is brownfield up to the snapshot year of the pinned grid
+   dataset instead, because the OSM grid already holds what was built by then
+   (decision Q13 A on PR #283); :func:`projects_in_grid_snapshot` lists them.
 
 Schema
 ------
@@ -44,7 +47,10 @@ Schema
 ``location``
     Bus location prefix of a non-grid project, e.g. ``AT33``.
 ``location0``, ``location1``
-    End locations of a grid project.
+    End locations of a grid project as NUTS codes (NUTS 3 in Austria, NUTS 1
+    or finer in Germany, the country code elsewhere) or the node label of an
+    island split; :func:`mods.network.grid_projects.resolve_location` maps
+    them to the buses of every supported clustering.
 ``capacity``, ``unit``
     Capacity in a unit of :data:`mods.constants.UNITS` (power for ``p_nom``
     and ``s_nom``, energy for ``e_nom`` of a ``Store``).
@@ -61,8 +67,8 @@ Schema
     Written by :func:`build_register`: ``FID``, ``planned`` or
     ``under_discussion`` (F-SC-06-REQ-01 criterion 2).
 ``brownfield``
-    Written by :func:`build_register`: commissioned at or before the base year
-    (criterion 6).
+    Written by :func:`build_register`: commissioned at or before the base year,
+    for grid projects at or before the grid snapshot year (criterion 6).
 """
 
 import logging
@@ -332,7 +338,10 @@ def _check_one_source(records: pd.DataFrame) -> None:
 
 
 def build_register(
-    parts: Iterable[pd.DataFrame], overrides: pd.DataFrame, base_year: int
+    parts: Iterable[pd.DataFrame],
+    overrides: pd.DataFrame,
+    base_year: int,
+    grid_snapshot_year: int | None = None,
 ) -> pd.DataFrame:
     """
     Join, check and normalize the project records of every source.
@@ -345,6 +354,10 @@ def build_register(
         Sourced override rows for commissioning years.
     base_year
         The first planning horizon of the run.
+    grid_snapshot_year
+        Year of the snapshot of the pinned grid dataset; grid projects
+        commissioned at or before it are brownfield. ``None`` uses the base
+        year.
 
     Returns
     -------
@@ -374,14 +387,47 @@ def build_register(
     records = _drop_duplicates(records)
     _check_one_source(records)
     records["status"] = records["source_status"].map(PROJECT_STATUS_MAP)
-    records["brownfield"] = records["commissioning_year"] <= base_year
-    for _, row in records[records["brownfield"]].iterrows():
+    cutoff = pd.Series(base_year, index=records.index)
+    if grid_snapshot_year is not None:
+        cutoff[records["class"] == "grid"] = max(base_year, grid_snapshot_year)
+    records["brownfield"] = records["commissioning_year"] <= cutoff
+    for idx, row in records[records["brownfield"]].iterrows():
         logger.info(
             f"Project {row['project_id']} ({row['technology']}, "
-            f"{row['commissioning_year']}) is commissioned at or before the base "
-            f"year {base_year}: brownfield of its domain, not a project."
+            f"{row['commissioning_year']}) is commissioned at or before "
+            f"{cutoff[idx]}: brownfield of its domain, not a project."
         )
     return records
+
+
+def projects_in_grid_snapshot(register: pd.DataFrame, base_year: int) -> pd.DataFrame:
+    """
+    Grid projects that the snapshot-year cutoff assigns to the grid dataset.
+
+    These are commissioned after the base year but at or before the snapshot
+    year, so the register expects them in the OSM grid; a human checks them
+    against the map of the archive (decision Q13 A on PR #283).
+
+    Parameters
+    ----------
+    register
+        The register of :func:`build_register`.
+    base_year
+        The first planning horizon of the run.
+
+    Returns
+    -------
+    :
+        The matching register rows.
+    """
+    if register.empty:
+        return register
+    selected = (
+        (register["class"] == "grid")
+        & register["brownfield"].astype(bool)
+        & (register["commissioning_year"] > base_year)
+    )
+    return register[selected]
 
 
 def _matches(technology: str, location: str, rules: Iterable[tuple[str, str]]) -> bool:

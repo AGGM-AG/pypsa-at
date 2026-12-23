@@ -754,6 +754,50 @@ rule build_regulatory_corridors_at:
         scripts("pypsa-at/build_regulatory_corridors_at.py")
 
 
+# build_transmission_projects: redirect its tables to "-raw" files, so that
+# filter_transmission_projects_at removes the projects with an Austrian
+# endpoint before add_transmission_projects_and_dlr adds them (F-EG-05-REQ-01
+# criterion 5, F-SC-06-REQ-02).
+use rule build_transmission_projects as build_transmission_projects_at with:
+    output:
+        new_lines=resources("transmission_projects/new_lines-raw.csv"),
+        new_links=resources("transmission_projects/new_links-raw.csv"),
+        adjust_lines=resources("transmission_projects/adjust_lines-raw.csv"),
+        adjust_links=resources("transmission_projects/adjust_links-raw.csv"),
+        new_buses=resources("transmission_projects/new_buses-raw.csv"),
+
+
+rule filter_transmission_projects_at:
+    input:
+        base_network=resources("networks/base.nc"),
+        new_lines=resources("transmission_projects/new_lines-raw.csv"),
+        new_links=resources("transmission_projects/new_links-raw.csv"),
+        adjust_lines=resources("transmission_projects/adjust_lines-raw.csv"),
+        adjust_links=resources("transmission_projects/adjust_links-raw.csv"),
+        new_buses=resources("transmission_projects/new_buses-raw.csv"),
+        code_files=at_code(scripts("pypsa-at/filter_transmission_projects_at.py")),
+    output:
+        new_lines=resources("transmission_projects/new_lines.csv"),
+        new_links=resources("transmission_projects/new_links.csv"),
+        adjust_lines=resources("transmission_projects/adjust_lines.csv"),
+        adjust_links=resources("transmission_projects/adjust_links.csv"),
+        new_buses=resources("transmission_projects/new_buses.csv"),
+        removed=resources("transmission_projects/removed_at.csv"),
+    log:
+        logs("filter_transmission_projects_at.log"),
+    benchmark:
+        benchmarks("filter_transmission_projects_at")
+    params:
+        projects=config_provider("mods", "projects"),
+    message:
+        "Removing upstream transmission projects with an Austrian endpoint"
+    script:
+        scripts("pypsa-at/filter_transmission_projects_at.py")
+
+
+ruleorder: filter_transmission_projects_at > build_transmission_projects
+
+
 rule build_project_register_at:
     input:
         projects=["data/pypsa-at/projects.csv"],
@@ -762,6 +806,7 @@ rule build_project_register_at:
     output:
         projects=resources("projects.csv"),
         corridors=resources("corridors/projects.csv"),
+        in_grid_snapshot=resources("projects_in_osm.csv"),
     log:
         logs("build_project_register_at.log"),
     benchmark:
@@ -769,6 +814,8 @@ rule build_project_register_at:
     params:
         planning_horizons=config_provider("planning_horizons"),
         projects=config_provider("mods", "projects"),
+        # grid projects up to this year are in the OSM grid (Q13 A on PR #283)
+        grid_snapshot_year=int(str(OSM_DATASET["added"])[:4]),
     message:
         "Building the shared infrastructure project register"
     script:

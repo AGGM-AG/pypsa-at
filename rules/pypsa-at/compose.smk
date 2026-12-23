@@ -139,6 +139,12 @@ use rule compose_network_de as compose_network_at with:
         update_hydro_capacities_AT=config_provider("mods", "update_hydro_capacities_AT"),
         aviation_demand_factor=config_provider("mods", "aviation_demand_factor"),
         bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),
+        grid_projects=lambda w: {
+            "length_factor": config_provider("lines", "length_factor")(w),
+            "h2_retrofit_capacity_per_ch4": config_provider(
+                "sector", "H2_retrofit_capacity_per_CH4"
+            )(w),
+        },
         # former modify_prenetwork_at
         klien_potential_limits_enable=config_provider(
             "mods", "klien_potential_limits", "enable"

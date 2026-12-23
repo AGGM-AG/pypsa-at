@@ -339,7 +339,7 @@ H2 and repurposed H2 pipelines per MW and km. GG owns the corridor lengths.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-TC-01](../FEATURE-MAP.md#f-tc-01), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components), PP |
+| AT / EU | MUST | [T] | [F-TC-01](../FEATURE-MAP.md#f-tc-01), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), PP |
 
 **User story.** As an AGGM stakeholder (ÖNIP), I want fixed energy projects to cost what their
 plans say, so that a project's cost is not replaced by a generic value.
