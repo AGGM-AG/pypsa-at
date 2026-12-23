@@ -232,10 +232,10 @@ data:
     source: primary  # downloaded from geonames.org, no Zenodo mirror for now
     version: latest
   kfz-bestand-at:
-    source: primary
+    source: archive
     version: "2025"
   statistik-at-regions:
-    source: primary
+    source: archive
     version: "2025"
   heat_demand_at:
     source: primary
