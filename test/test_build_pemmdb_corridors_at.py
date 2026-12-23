@@ -16,10 +16,17 @@ from build_pemmdb_corridors_at import (
 )
 from pypsa import NetworkCollection
 
-from mods.utils import network_config, resolve_tyndp_locations
-from test.conftest import require_config, run_resource_path
+from mods.utils import (
+    network_config,
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    tyndp_proxies,
+)
+from test.conftest import TYNDP_ZONES_CSV, require_config, run_resource_path
 
 HORIZONS = [2025, 2030, 2035, 2040]
+ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
+PROXIES = tyndp_proxies(ZONES)
 
 
 def _bands(records: list[tuple]) -> pd.DataFrame:
@@ -30,7 +37,7 @@ def _bands(records: list[tuple]) -> pd.DataFrame:
 
 
 def _rows(records, locations):
-    return to_register(_bands(records), locations, HORIZONS).set_index(
+    return to_register(_bands(records), locations, HORIZONS, PROXIES).set_index(
         ["location", "carrier", "sense"]
     )
 
@@ -138,6 +145,7 @@ def test_pemmdb_rows_equal_the_bands(nc: NetworkCollection, project_root: Path) 
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
         config["mods"]["modify_nuts3_shapes"]["clustering"],
+        ZONES,
     )
     bands = bands_per_location(bands, location_mapping)
     carriers = {carrier: pemmdb for pemmdb, (_, carrier, _) in TECHNOLOGIES.items()}

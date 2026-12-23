@@ -8,8 +8,8 @@ import pandas as pd
 import pypsa
 import pytest
 
-from mods.utils import get_relevant_links_and_lines
-from test.conftest import require_config, run_resource_path
+from mods.utils import get_relevant_links_and_lines, read_tyndp_zones
+from test.conftest import TYNDP_ZONES_CSV, require_config, run_resource_path
 
 
 def _make_energy_totals() -> pd.DataFrame:
@@ -123,7 +123,9 @@ def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
 
         df_year = ntc_df[ntc_df["year"] == year_int]
 
-        relevant_links, relevant_lines = get_relevant_links_and_lines(n)
+        relevant_links, relevant_lines = get_relevant_links_and_lines(
+            n, read_tyndp_zones(TYNDP_ZONES_CSV)
+        )
 
         for row in df_year.itertuples():
             from_node: str = row.from_node

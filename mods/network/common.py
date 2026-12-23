@@ -55,6 +55,7 @@ from mods.network.potentials import (
     raise_potentials_to_minimum,
 )
 from mods.network.projects import add_fid_vintages
+from mods.utils import attach_tyndp_to_network_meta
 
 logger = getLogger(__name__)
 
@@ -194,6 +195,8 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     # Apply Load clipping just before the solve step
     clip_negative_loads_for_edge_cases(n, snakemake)
+
+    attach_tyndp_to_network_meta(n, snakemake.params.mods, snakemake.params.sector)
 
 
 def _skip_pypsa_de_function(*args, **kwargs) -> None:

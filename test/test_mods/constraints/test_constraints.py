@@ -18,9 +18,10 @@ from mods.utils import (
     get_relevant_links_and_lines,
     inflow_turbine_weights,
     network_config,
+    read_tyndp_zones,
 )
 from scripts.prepare_sector_network import determine_emission_sectors
-from test.conftest import require_config, run_resource_path
+from test.conftest import TYNDP_ZONES_CSV, require_config, run_resource_path
 
 
 def _single_target(nc, block: str) -> tuple[dict, str, float]:
@@ -787,7 +788,9 @@ def test_tyndp_ntc_flow_limits_satisfied(nc, pytestconfig):
 
         df_year = ntc_df[ntc_df["year"] == year_int]
 
-        relevant_links, relevant_lines = get_relevant_links_and_lines(n)
+        relevant_links, relevant_lines = get_relevant_links_and_lines(
+            n, read_tyndp_zones(TYNDP_ZONES_CSV)
+        )
 
         for row in df_year.itertuples():
             from_node: str = row.from_node

@@ -109,7 +109,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
         snakemake.input.regulatory,
         snakemake.input.projects,
     ]
-    if snakemake.params.pemmdb_enable:
+    if snakemake.params.tyndp_enable and snakemake.params.pemmdb_enable:
         paths.append(snakemake.input.pemmdb)
     parts = [pd.read_csv(path) for path in paths]
     register = concat_registers(parts, horizons)

@@ -9,9 +9,7 @@ import logging
 import pandas as pd
 import pypsa
 
-from mods.utils import (
-    get_relevant_links_and_lines,
-)
+from mods.utils import get_relevant_links_and_lines, read_tyndp_zones
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +66,10 @@ def constraint_ntc_flow_limits(
     * Constraints are time-varying (one inequality per snapshot) and are
       therefore **not** registered as ``GlobalConstraint`` network objects.
     """
-    if not snakemake.params.mods["tyndp_cross_border_flow_limits"]["enable"]:
+    mods = snakemake.params.mods
+    if not (
+        mods["tyndp"]["enable"] and mods["tyndp_cross_border_flow_limits"]["enable"]
+    ):
         logger.info("TYNDP cross-border flow limits disabled — skipping.")
         return
     years_with_ntcs = snakemake.params.mods["tyndp_lower_bounds"]["years"]
@@ -88,7 +89,9 @@ def constraint_ntc_flow_limits(
 
     logger.info(f"Adding cross-border flow limits for year {investment_year}")
 
-    relevant_links, relevant_lines = get_relevant_links_and_lines(n)
+    relevant_links, relevant_lines = get_relevant_links_and_lines(
+        n, read_tyndp_zones(snakemake.input.tyndp_zones)
+    )
 
     line_s = n.model["Line-s"]
     link_p = n.model["Link-p"]

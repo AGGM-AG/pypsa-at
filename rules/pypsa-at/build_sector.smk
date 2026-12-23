@@ -294,52 +294,90 @@ if ENERGIEBILANZ_AT["source"] == "build":
             scripts("pypsa-at/build_energiebilanz_at.py")
 
 
-if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
+if STATISTIK_AT_REGIONS["source"] in ["primary", "build"]:
 
-    rule build_statistik_at_regions_at:
+    rule extract_statistik_at_regions_at:
         input:
             ods=rules.retrieve_statistik_at_regions_at.output["ods"],
-            nuts3_shapes=resources("nuts3_shapes.geojson"),
+            code_files=at_code(scripts("pypsa-at/extract_statistik_at_regions_at.py")),
         output:
-            regional_data=resources("statistik_at_regions.csv"),
+            regions=f"{STATISTIK_AT_REGIONS['folder']}/regions_at.csv",
         log:
-            logs("build_statistik_at_regions_at.log"),
-        benchmark:
-            benchmarks("build_statistik_at_regions_at")
-        threads: 1
+            logs_shared("extract_statistik_at_regions_at.log"),
         resources:
             mem_mb=2000,
         params:
-            planning_horizons=config_provider("planning_horizons"),
+            version=STATISTIK_AT_REGIONS["version"],
         message:
-            "Building general Statistik Austria regional data CSV"
+            "Extracting the long-format Statistik Austria municipality register"
         script:
-            scripts("pypsa-at/build_statistik_at_regions_at.py")
+            scripts("pypsa-at/extract_statistik_at_regions_at.py")
 
 
-if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
+rule build_statistik_at_regions_at:
+    input:
+        regions=f"{STATISTIK_AT_REGIONS['folder']}/regions_at.csv",
+        nuts3_shapes=resources("nuts3_shapes.geojson"),
+        code_files=at_code(scripts("pypsa-at/build_statistik_at_regions_at.py")),
+    output:
+        regional_data=resources("statistik_at_regions.csv"),
+    log:
+        logs("build_statistik_at_regions_at.log"),
+    benchmark:
+        benchmarks("build_statistik_at_regions_at")
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+    message:
+        "Building general Statistik Austria regional data CSV"
+    script:
+        scripts("pypsa-at/build_statistik_at_regions_at.py")
 
-    rule build_kfz_bestand_at:
+
+if KFZ_BESTAND_AT["source"] in ["primary", "build"]:
+
+    rule extract_kfz_bestand_at:
         input:
             ods=rules.retrieve_kfz_bestand_at.output["ods"],
-            regional_data=rules.build_statistik_at_regions_at.output["regional_data"],
-            transport_data_in=resources("transport_data_raw.csv"),
+            code_files=at_code(scripts("pypsa-at/extract_kfz_bestand_at.py")),
         output:
-            transport_data_out=resources("transport_data_raw_at.csv"),
+            kfz_bestand=f"{KFZ_BESTAND_AT['folder']}/kfz_bestand_at.csv",
         log:
-            logs("build_kfz_bestand.log"),
-        benchmark:
-            benchmarks("build_kfz_bestand")
-        threads: 1
+            logs_shared("extract_kfz_bestand_at.log"),
         resources:
             mem_mb=2000,
         params:
-            clustering=custom_clustering_at,
-            energy_totals_year=config_provider("energy", "energy_totals_year"),
+            version=KFZ_BESTAND_AT["version"],
         message:
-            "Building regional Statistik Austria vehicle stock data"
+            "Extracting the long-format Statistik Austria vehicle stock"
         script:
-            scripts("pypsa-at/build_kfz_bestand_at.py")
+            scripts("pypsa-at/extract_kfz_bestand_at.py")
+
+
+rule build_kfz_bestand_at:
+    input:
+        kfz_bestand=f"{KFZ_BESTAND_AT['folder']}/kfz_bestand_at.csv",
+        regional_data=rules.build_statistik_at_regions_at.output["regional_data"],
+        transport_data_in=resources("transport_data_raw.csv"),
+        code_files=at_code(scripts("pypsa-at/build_kfz_bestand_at.py")),
+    output:
+        transport_data_out=resources("transport_data_raw_at.csv"),
+    log:
+        logs("build_kfz_bestand.log"),
+    benchmark:
+        benchmarks("build_kfz_bestand")
+    threads: 1
+    resources:
+        mem_mb=2000,
+    params:
+        clustering=custom_clustering_at,
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
+    message:
+        "Building regional Statistik Austria vehicle stock data"
+    script:
+        scripts("pypsa-at/build_kfz_bestand_at.py")
 
 
 rule build_transport_pop_layout_at:
@@ -402,3 +440,28 @@ rule patch_transport_demand_at:
         "Patching transport demand using Statistik Austria Nutzenergieanalyse"
     script:
         scripts("pypsa-at/patch_transport_demand_at.py")
+
+
+rule build_tyndp_h2_imports_at:
+    input:
+        h2_imports=tyndp_extract("h2_imports"),
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
+        busmap=resources("busmap_cluster_network.csv"),
+        code_files=at_code(scripts("pypsa-at/build_tyndp_h2_imports_at.py")),
+    output:
+        h2_import_potentials=resources("h2_import_potentials_{horizon}.csv"),
+    log:
+        logs("build_tyndp_h2_imports_at_{horizon}.log"),
+    benchmark:
+        benchmarks("build_tyndp_h2_imports_at/{horizon}")
+    threads: 1
+    resources:
+        mem_mb=1000,
+    params:
+        tyndp=config_provider("mods", "tyndp"),
+        countries=config_provider("countries"),
+        admin_levels=config_provider("clustering", "administrative"),
+    message:
+        "Building TYNDP H2 import corridors for {wildcards.horizon}"
+    script:
+        scripts("pypsa-at/build_tyndp_h2_imports_at.py")

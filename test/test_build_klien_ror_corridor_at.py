@@ -15,6 +15,7 @@ from build_klien_ror_corridor_at import (
     klien_buildout_factors,
     locate_in_regions,
     marginal_full_load_hours,
+    read_klien_pathway,
     resolve_climate_scenario,
 )
 
@@ -237,3 +238,39 @@ def test_corridor_sorts_and_casts_years(klien, catchment_regions):
     )
     assert out["year"].unique().tolist() == [2030, 2040]
     assert out["year"].dtype.kind == "i"
+
+
+def test_read_klien_pathway_keeps_sections_with_a_pathway(tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    path = tmp_path / "catchments_hydro.parquet"
+    gpd.GeoDataFrame(
+        {
+            "id": [1, 2],
+            "C_current": [10.0, 0.0],
+            "C_2040_low_mocc": [12.0, None],
+            "E_2070_high_stcc": [50.0, None],
+        },
+        geometry=[box(0, 0, 1, 1), box(1, 0, 2, 1)],
+        crs="EPSG:4326",
+    ).to_parquet(path)
+
+    klien = read_klien_pathway(str(path))
+
+    assert list(klien.index) == ["1"]
+    assert "geometry" not in klien.columns
+    assert klien.loc["1", "C_2040_low_mocc"] == 12.0
+
+
+def test_read_klien_pathway_rejects_a_layer_without_pathway(tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    path = tmp_path / "catchments_hydro.parquet"
+    gpd.GeoDataFrame(
+        {"id": [1], "C_current": [10.0]}, geometry=[box(0, 0, 1, 1)], crs="EPSG:4326"
+    ).to_parquet(path)
+
+    with pytest.raises(ValueError, match="No KLIEN pathway columns"):
+        read_klien_pathway(str(path))

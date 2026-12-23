@@ -122,6 +122,8 @@ HEAT_DEMAND_DATASETS = {
 }
 WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
+TYNDP_2026 = dataset_version("tyndp_2026")
+TYNDP_EXTRACT_AT = dataset_version("tyndp-extract-at")
 
 from functools import cache
 
@@ -256,8 +258,7 @@ include: "rules/solve.smk"
 include: "rules/postprocess.smk"
 include: "rules/development.smk"
 # --- START: Block Maintained by PyPSA-AT ---
-include: "rules/open-tyndp/retrieve.smk"  # Open-TYNDP data retrieval (PEMMDB, reference grids)
-include: "rules/open-tyndp/build.smk"  # Open-TYNDP build rules (PEMMDB capacity tables)
+include: "rules/open-tyndp/retrieve.smk"  # raw TYNDP 2026 files for the extract build
 
 
 # --- END: Block Maintained by PyPSA-AT ---
