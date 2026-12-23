@@ -41,10 +41,7 @@ def _mods(**enabled: bool) -> dict:
     return mods
 
 
-SECTOR = {
-    "h2_topology_tyndp": True,
-    "imports": {"enable": True, "carriers_tyndp": ["H2"]},
-}
+SECTOR = {"h2_topology_tyndp": True}
 
 
 def test_meta_records_edition_and_scenario_per_table():

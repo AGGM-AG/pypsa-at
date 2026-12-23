@@ -202,12 +202,9 @@ def add_h2_imports(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     """
     options = snakemake.params["sector"]
-    import_config = options["imports"]
     if (
         snakemake.params.mods["tyndp"]["enable"]
         and snakemake.params.mods["tyndp_h2_imports"]["enable"]
-        and import_config["enable"]
-        and "H2" in import_config["carriers_tyndp"]
         and options["h2_topology_tyndp"]
     ):
         logger.info("Adding TYNDP H2 import.")

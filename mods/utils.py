@@ -527,13 +527,7 @@ def tyndp_tables_read(mods: dict, sector: dict) -> list[str]:
         or mods["tyndp_cross_border_flow_limits"]["enable"]
     ):
         tables.append("ntc")
-    imports = sector["imports"]
-    if (
-        mods["tyndp_h2_imports"]["enable"]
-        and sector["h2_topology_tyndp"]
-        and imports["enable"]
-        and "H2" in imports["carriers_tyndp"]
-    ):
+    if mods["tyndp_h2_imports"]["enable"] and sector["h2_topology_tyndp"]:
         tables += ["h2_imports"]
     return tables
 

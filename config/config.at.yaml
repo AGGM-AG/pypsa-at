@@ -123,10 +123,11 @@ sector:
   # CO2 pipelines carry dense-phase CO2: compression costs and electricity are counted
   # (cost entry "CO2 dense phase compression" in data/pypsa-at/custom_costs.csv until technology-data >= v0.15.0)
   co2_network_liquefaction: true
-  imports:  # this is for renewable gas/H2/methanol/oil imports
-    enable: true
-    carriers_tyndp:
-    - H2
+  # Upstream green imports (import H2, NH3, methanol, oil, gas) and the PyPSA-DE
+  # import limit are off (F-H2-01, F-SF-08): hydrogen enters only through the
+  # TYNDP import corridors (mods.tyndp_h2_imports), which do not read this block.
+  imports:
+    enable: false
   transmission_efficiency:
     # all link carriers must be enabled and given an efficiency here
     # this ensures that bidirectional links (p_min_pu=-1) are split into two monodirectional pairs

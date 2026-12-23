@@ -112,8 +112,6 @@ use rule compose_network_de as compose_network_at with:
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)
-            and config_provider("sector", "imports", "enable")(w)
-            and "H2" in config_provider("sector", "imports", "carriers_tyndp")(w)
             and tyndp_enabled("tyndp_h2_imports")(w),
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
