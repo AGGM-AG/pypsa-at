@@ -211,7 +211,7 @@ data:
   - data/versions.csv
   - data/pypsa-at/versions.csv
   powerplants:
-    source: primary
+    source: archive
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
@@ -244,7 +244,7 @@ data:
     source: primary
     version: v1
   ffe_industry_load_profiles:
-    source: primary
+    source: archive
     version: latest
   wind-production-at:
     source: primary
