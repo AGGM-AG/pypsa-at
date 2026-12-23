@@ -59,6 +59,26 @@ def _production_configs() -> list[tuple[str, dict]]:
 
 PRODUCTION_CONFIGS = _production_configs()
 DATASETS = sorted(_registry()["dataset"].unique())
+# Upstream datasets whose entry config.at.yaml sets: PyPSA-AT chose how to read
+# them, so they follow the same rule as the datasets PyPSA-AT adds.
+AT_SET_DATASETS = sorted(
+    set(yaml.safe_load((ROOT / "config" / "config.at.yaml").read_text())["data"])
+    - {"version_files"}
+    - set(DATASETS)
+)
+
+# Downloads in AT rules that bypass the dataset registry, each with its reason.
+# A new data source goes into data/pypsa-at/versions.csv instead.
+LITERAL_URL_EXCEPTIONS = {
+    "https://fnb-gas.de/wp-content/uploads/2024/07/2024_07_22_Anlage2_Leitungsmeldungen_weiterer_potenzieller_Wasserstoffnetzbetreiber.xlsx": "repeats the PyPSA-DE input of build_wasserstoff_kernnetz (rules/pypsa-de/modifications.smk)",
+    "https://fnb-gas.de/wp-content/uploads/2024/07/2024_07_22_Anlage3_FNB_Massnahmenliste_Neubau.xlsx": "repeats the PyPSA-DE input of build_wasserstoff_kernnetz (rules/pypsa-de/modifications.smk)",
+    "https://fnb-gas.de/wp-content/uploads/2024/07/2024_07_22_Anlage4_FNB_Massnahmenliste_Umstellung.xlsx": "repeats the PyPSA-DE input of build_wasserstoff_kernnetz (rules/pypsa-de/modifications.smk)",
+    "https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_DEU_1.json.zip": "repeats the PyPSA-DE input of build_wasserstoff_kernnetz (rules/pypsa-de/modifications.smk)",
+}
+# AT Python modules that download themselves, each with where their URL comes from.
+DOWNLOADING_MODULES = {
+    "scripts/pypsa-at/retrieve_anlagenregister_at.py": "base URL from the anlagenregister build row, passed as rule param",
+}
 
 
 def _status(dataset: str) -> str:
@@ -146,3 +166,56 @@ def test_archive_has_a_build_row(row: pd.Series) -> None:
         "dataset == @row.dataset and version == @row.version and source == 'build'"
     )
     assert not builds.empty, f"{row['dataset']} {row['version']} has no build row"
+
+
+@pytest.mark.parametrize(
+    "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
+)
+@pytest.mark.parametrize("dataset", AT_SET_DATASETS)
+def test_upstream_dataset_set_by_at_reads_the_archive(
+    dataset: str, config: dict
+) -> None:
+    """
+    F-DA-02-REQ-01 criterion 3 for upstream datasets config.at.yaml sets.
+
+    An exception needs a row in data/pypsa-at/versions.csv with
+    ``archive_status`` "not archivable" and the reason in its note.
+    """
+    source = config["data"][dataset]["source"]
+    assert source == "archive", (
+        f"config.at.yaml sets {dataset} to {source}; read the archive or register "
+        "the exception with its reason in data/pypsa-at/versions.csv"
+    )
+
+
+def test_at_rules_download_only_registered_sources() -> None:
+    """New data sources enter through the dataset registry (F-DA-01, F-DA-02)."""
+    urls = {
+        url
+        for rule_file in (ROOT / "rules" / "pypsa-at").glob("*.smk")
+        for url in re.findall(r"[\"'](https?://[^\"']+)[\"']", rule_file.read_text())
+    }
+    assert urls - set(LITERAL_URL_EXCEPTIONS) == set(), (
+        "AT rules download from literal URLs; register the dataset in "
+        "data/pypsa-at/versions.csv and resolve it with dataset_version()"
+    )
+    assert set(LITERAL_URL_EXCEPTIONS) <= urls, (
+        "stale entries in LITERAL_URL_EXCEPTIONS"
+    )
+
+
+def test_at_python_downloads_only_registered_sources() -> None:
+    """AT code that downloads itself takes its URL from the registry."""
+    pattern = re.compile(
+        r"^\s*(import|from)\s+(requests|httpx|urllib\.request|urllib3)\b", re.M
+    )
+    modules = {
+        path.relative_to(ROOT).as_posix()
+        for folder in ["scripts/pypsa-at", "mods", "evals"]
+        for path in (ROOT / folder).rglob("*.py")
+        if pattern.search(path.read_text())
+    }
+    assert modules == set(DOWNLOADING_MODULES), (
+        "AT modules that download must take their URL from the registry; "
+        "list them in DOWNLOADING_MODULES with the source of the URL"
+    )
