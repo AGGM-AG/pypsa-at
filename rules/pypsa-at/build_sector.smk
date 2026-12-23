@@ -46,8 +46,7 @@ rule build_industrial_demand_overrides_at:
 # industry load": builds normalized hourly industry demand profiles (one
 # resource file covering all planning horizons) from FfE load-shape data.
 # Applied to network Loads by mods/demand/industrial_demand.py during
-# compose_network -- see
-# docs-at/explanations/data-flows/industrial-demand.md.
+# compose_network -- see F-IN-02 in specs/FEATURE-MAP.md.
 # Gated behind `industry.demand_profiles.enable` so the rule (and the FfE
 # retrieval it depends on) is only defined when opted in.
 if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):

@@ -36,7 +36,7 @@ Sync*).
 1. **Inputs.** Read the `F-⟨CODE⟩-*` rows of `specs/FEATURE-MAP.md` and the features they link,
    `specs/OPEN-QUESTIONS.md` if it exists, the other files in `specs/domains/` (boundaries), and the code and
    docs the features cite (`mods/`, `rules/pypsa-at/`, `scripts/pypsa-at/`, `evals/`, `test/`,
-   `config/config.at.yaml`, `docs-at/`). Use current primary legal and statistical sources, with
+   `config/config.at.yaml`). Use current primary legal and statistical sources, with
    retrieval date.
 2. **Scope.** List the real Austrian system of the domain from reality sources alone, then map
    each item to a model path or to none. Each item ends as a requirement, a candidate or a

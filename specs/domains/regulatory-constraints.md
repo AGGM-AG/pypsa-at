@@ -236,6 +236,13 @@ A CHP counts with the share of electricity in its output. Imported hydrogen, hyd
 gas and fuel from the EU liquid pools never count as renewable. The rule is stricter than the
 EAG, which does not mention the origin of fuels; it is an AGGM assumption.
 
+Electricity from the listed fuels counts as renewable, toward
+[F-RG-01-REQ-01](#f-rg-01-req-01--renewable-electricity-covers-austrian-consumption-from-2030) and
+the biomass target of
+[F-RG-02-REQ-01](#f-rg-02-req-01--pv-wind-hydro-and-biomass-reach-the-eag-expansion-targets), only
+in a horizon in which this cover applies to the whole use. Before the cover starts, or while it
+covers only a part of the use, that electricity does not count.
+
 **Acceptance criteria.**
 1. In every horizon from 2030 and for every listed fuel, production is at least the use of the
    table. [T]
@@ -243,6 +250,9 @@ EAG, which does not mention the origin of fuels; it is an AGGM assumption.
 3. Hydrogen used for synthetic methane that fuels a power plant is itself covered by Austrian
    renewable hydrogen. [T]
 4. With a fuel removed from the list, its use for electricity needs no cover. [T]
+5. Electricity from the listed fuels counts toward the renewable balance and the biomass target
+   only in horizons in which the cover of the whole use applies; in every other horizon it does
+   not count. [T]
 
 **Depends on.** [F-RG-01-REQ-01](#f-rg-01-req-01--renewable-electricity-covers-austrian-consumption-from-2030).
 

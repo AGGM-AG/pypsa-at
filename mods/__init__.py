@@ -23,13 +23,14 @@ _SUBMODULES = {
     "apply_electricity_base_load": "mods.demand.electricity",
     "apply_industrial_demand_profiles": "mods.demand.industrial_demand",
     "constraint_corridors": "mods.constraints.corridors",
+    "constraint_domestic_fuels": "mods.constraints.eag",
     "constraint_national_co2_budgets": "mods.constraints.co2_budget",
-    "constraint_net_zero_electricity": "mods.constraints.eag",
     "constraint_ntc_flow_limits": "mods.constraints.tyndp",
-    "constraint_production_targets": "mods.constraints.production",
+    "constraint_renewable_balance": "mods.constraints.eag",
     "filter_inter_regional_lines": "mods.network.osm_lines",
     "modify_prenetwork": "mods.network.common",
     "prepare_sector_network": "mods.network.common",
+    "regulatory_rows": "mods.constraints.regulatory",
 }
 
 __all__ = sorted(_SUBMODULES)

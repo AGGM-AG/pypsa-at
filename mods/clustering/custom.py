@@ -35,7 +35,7 @@ def apply_custom_clustering(
     nuts3_regions: gpd.GeoDataFrame,
     custom_clustering: str,
     admin_levels: dict,
-    run_prefix: str | None = None,
+    full_network: bool = True,
 ) -> gpd.GeoDataFrame:
     """
     Apply a PyPSA-AT custom administrative clustering to the NUTS3 shapes.
@@ -64,9 +64,9 @@ def apply_custom_clustering(
         Dictionary mapping country codes to their configured NUTS level, as
         read from ``config["clustering"]["administrative"]``. Used to validate
         that the YAML config is consistent with the requested clustering.
-    run_prefix
-        Current run prefix from ``config["run"]["prefix"]``. Used to suppress
-        the region count assertions in CI test runs.
+    full_network
+        ``config["mods"]["full_network"]["enable"]``. When ``False`` (reduced
+        test network), the region count assertions are suppressed.
 
     Returns
     -------
@@ -127,7 +127,7 @@ def apply_custom_clustering(
             nuts3_regions, nuts1_prefixes, de5_code, level="level3"
         )
     assert_expected_region_count(
-        nuts3_regions, "DE", expected=5, lvl=3, run_prefix=run_prefix
+        nuts3_regions, "DE", expected=5, lvl=3, full_network=full_network
     )
 
     # Separate Islands from main land for IT, DK, GB, and ES
@@ -136,7 +136,7 @@ def apply_custom_clustering(
         nuts3_regions = override_nuts(nuts3_regions, "ITG1", "IT1")  # Sicily
         nuts3_regions = override_nuts(nuts3_regions, "ITG2", "IT2")  # Sardinia
         assert_expected_region_count(
-            nuts3_regions, "IT", expected=3, run_prefix=run_prefix
+            nuts3_regions, "IT", expected=3, full_network=full_network
         )
 
     if admin_levels.get("DK") == 1:
@@ -145,28 +145,28 @@ def apply_custom_clustering(
             nuts3_regions, ("DK01", "DK02"), "DK1"
         )  # Sjaelland
         assert_expected_region_count(
-            nuts3_regions, "DK", expected=2, run_prefix=run_prefix
+            nuts3_regions, "DK", expected=2, full_network=full_network
         )
 
     if admin_levels.get("GB") == 1:
         nuts3_regions = override_nuts(nuts3_regions, "GB", "GB0")
         nuts3_regions = override_nuts(nuts3_regions, "GBN", "GB1")  # Northern Ireland
         assert_expected_region_count(
-            nuts3_regions, "GB", expected=2, run_prefix=run_prefix
+            nuts3_regions, "GB", expected=2, full_network=full_network
         )
 
     if admin_levels.get("ES") == 1:
         nuts3_regions = override_nuts(nuts3_regions, "ES", "ES0")
         nuts3_regions = override_nuts(nuts3_regions, "ES53", "ES1")  # Balearic Islands
         assert_expected_region_count(
-            nuts3_regions, "ES", expected=2, run_prefix=run_prefix
+            nuts3_regions, "ES", expected=2, full_network=full_network
         )
 
     if admin_levels.get("FR") == 1:
         nuts3_regions = override_nuts(nuts3_regions, "FR", "FR0")
         nuts3_regions = override_nuts(nuts3_regions, "FRM0", "FR1")  # Corsica
         assert_expected_region_count(
-            nuts3_regions, "FR", expected=2, run_prefix=run_prefix
+            nuts3_regions, "FR", expected=2, full_network=full_network
         )
 
     return nuts3_regions

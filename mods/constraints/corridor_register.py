@@ -25,13 +25,21 @@ Key columns
     Carrier of the bus at which the quantity is measured; for ``capacity`` it
     selects the port of a branch component. Empty takes the first port.
 ``accessor``
-    ``capacity``, ``supply``, ``withdrawal``, ``storage_level`` or ``transmission``.
+    ``capacity``, ``supply``, ``withdrawal``, ``storage_level``, ``transmission``
+    or ``natural_inflow`` (the supply of generators weighted by the efficiency of
+    the turbine of their store, F-HY-10-REQ-01).
 ``basis``
     ``total`` (existing assets included) or ``additions`` (built after the base year).
 ``scope``
     ``horizon`` (summed over the planning horizon) or ``snapshot`` (every snapshot).
 ``sense``
     ``max`` (upper bound) or ``min`` (lower bound).
+``origin``
+    The configuration key that wrote the row, e.g. ``mods.PEMMDB_corridors`` or
+    ``mods.rg_generation_solar.targets.2030``. Two rows that bound the same
+    quantity differ in their origin, and every message names it. Rows of a
+    regulatory constraint (origin ``mods.rg_…``) follow the common rules of
+    :mod:`mods.constraints.regulatory` (F-RG-08).
 
 An empty horizon cell is no bound in that horizon.
 """
@@ -50,8 +58,16 @@ KEY_COLUMNS = [
     "basis",
     "scope",
     "sense",
+    "origin",
 ]
-ACCESSORS = {"capacity", "supply", "withdrawal", "storage_level", "transmission"}
+ACCESSORS = {
+    "capacity",
+    "supply",
+    "withdrawal",
+    "storage_level",
+    "transmission",
+    "natural_inflow",
+}
 BASES = {"total", "additions"}
 SCOPES = {"horizon", "snapshot"}
 SENSES = {"max", "min"}
@@ -167,6 +183,8 @@ def _check_row(row: pd.Series) -> None:
         fail("empty carrier name")
     if not str(row["location"]).strip():
         fail("empty location")
+    if not str(row["origin"]).strip():
+        fail("empty origin")
 
     accessor, scope = row["accessor"], row["scope"]
     try:
@@ -199,6 +217,10 @@ def _check_row(row: pd.Series) -> None:
 
     if accessor == "storage_level" and (scope != "snapshot" or components != ["Store"]):
         fail("'storage_level' is defined for Store at snapshot scope only")
+    if accessor == "natural_inflow" and (
+        scope != "horizon" or components != ["Generator"]
+    ):
+        fail("'natural_inflow' is defined for Generator at horizon scope only")
     if accessor == "capacity" and scope != "horizon":
         fail("'capacity' is defined at horizon scope only")
     if row["basis"] == "additions" and accessor != "capacity":

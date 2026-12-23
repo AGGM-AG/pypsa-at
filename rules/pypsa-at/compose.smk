@@ -71,6 +71,7 @@ use rule compose_network_de as compose_network_at with:
         inflow=resources("inflow_per_region.nc"),
         hydro_capacities=ancient("data/hydro_capacities.csv"),
         corridors=resources("corridors.csv"),
+        projects=resources("projects.csv"),
         klien_ror_corridor=branch(
             config_provider("mods", "update_hydro_capacities_AT", "enable"),
             then=resources("klien_ror_corridor.csv"),
@@ -164,7 +165,7 @@ use rule compose_network_de as compose_network_at with:
         # read by mods (F-WF-07-REQ-02)
         mods=config_provider("mods"),
         biomass=config_provider("biomass"),
-        run_prefix=config_provider("run", "prefix"),
+        full_network=config_provider("mods", "full_network", "enable"),
         add_biogas_to_power_plants_AT=config_provider(
             "mods", "add_biogas_to_power_plants_AT", "enable"
         ),

@@ -185,3 +185,70 @@ UNITS: frozendict = frozendict(
         "Mt_co2": 1e6,
     }
 )
+
+# Status of a project in the project register (F-SC-06-REQ-01 criterion 2): the
+# status a source publishes -> the normalized status. Upstream PyPSA-Eur
+# transmission-projects lists and TYNDP electricity use the snake_case values,
+# ENTSOG the capitalized ones; already normalized sources map to themselves.
+# "completed" projects are FID; their commissioning year makes them brownfield
+# (criterion 6). "confirmed" is the NEP "bestätigt" status (confirmed by
+# BNetzA, no FID), built as fixed upstream (owner decision D2 on PR #279).
+PROJECT_STATUS_MAP: frozendict = frozendict(
+    {
+        "FID": "FID",
+        "planned": "planned",
+        "under_discussion": "under_discussion",
+        "completed": "FID",
+        "under_construction": "FID",
+        "confirmed": "FID",
+        "in_permitting": "planned",
+        "planned_not_yet_permitting": "planned",
+        "in_planning": "planned",
+        "under_consideration": "under_discussion",
+        "Advanced": "planned",
+        "Less-Advanced": "under_discussion",
+    }
+)
+
+# Sector of a project technology (F-SC-06-REQ-03 criterion 5): the carrier
+# family whose configuration (mods.projects.sectors.<sector>) decides the
+# bounds and the inclusion of under_discussion projects. A register technology
+# missing here fails the build.
+PROJECT_SECTORS: frozendict = frozendict(
+    {
+        # grid carriers (F-SC-06-REQ-02)
+        "AC": "electricity",
+        "DC": "electricity",
+        "gas pipeline": "methane",
+        "H2 pipeline": "hydrogen",
+        "H2 pipeline retrofitted": "hydrogen",
+        "CO2 pipeline": "co2",
+        # non-grid technologies (F-SC-06-REQ-03)
+        "nuclear": "electricity",
+        "ror": "electricity",
+        "hydro discharger": "electricity",
+        "hydro store": "electricity",
+        "PHS charger": "electricity",
+        "PHS discharger": "electricity",
+        "PHS store": "electricity",
+        "gas": "methane",
+        "H2 Electrolysis": "hydrogen",
+        "H2 Store": "hydrogen",
+    }
+)
+
+# Corridors without a last restricted year (F-SC-06-REQ-03 criterion 5): their
+# project bound applies in every horizon. (technology, location prefix); an
+# empty prefix is every location.
+PROJECT_BOUND_EVERY_HORIZON: tuple[tuple[str, str], ...] = (
+    ("hydro discharger", "AT"),
+    ("hydro store", "AT"),
+    ("PHS charger", "AT"),
+    ("PHS discharger", "AT"),
+    ("PHS store", "AT"),
+    ("gas", ""),  # underground gas storage (F-GG-06-REQ-01)
+)
+
+# Corridors the register never bounds (F-SC-06-REQ-03 criterion 5): Austrian
+# electrolysis expands freely above its floor (F-H2-05-REQ-01).
+PROJECT_UNBOUNDED: tuple[tuple[str, str], ...] = (("H2 Electrolysis", "AT"),)

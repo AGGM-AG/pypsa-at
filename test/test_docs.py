@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 # --- START: Block Maintained by PyPSA-AT ---
-# PyPSA-AT does not ship the upstream doc/ folder (AT docs live in docs-at/).
+# PyPSA-AT does not ship the upstream doc/ folder (the AT site is built from specs/).
 pytest.importorskip("doc.rule_docs", reason="upstream doc/ folder not shipped")
 # --- END: Block Maintained by PyPSA-AT ---
 from doc.rule_docs import RULE_PAGES_DIR, documented_rules, parse_rules

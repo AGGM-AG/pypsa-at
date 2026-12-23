@@ -471,7 +471,7 @@ rule filegraph:
 
 
 # --- START: Block Maintained by PyPSA-AT ---
-# PyPSA-AT documentation is built with MkDocs from docs-at/.
+# The PyPSA-AT site is built with MkDocs from specs/ (see mkdocs.yml).
 rule doc:
     output:
         directory("build/html"),
