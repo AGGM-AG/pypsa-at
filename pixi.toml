@@ -3,11 +3,14 @@
 # SPDX-License-Identifier: MIT
 
 [workspace]
+# --- START: Block Maintained by PyPSA-AT ---
+# Project identity of PyPSA-AT, built and tested on Linux only
 authors = ["Contributors to PyPSA-AT"]
 channels = ["conda-forge", "bioconda", "gurobi"]
 name = "pypsa-at"
 platforms = ["linux-64"]
 version = "0.1.0"
+# --- END: Block Maintained by PyPSA-AT ---
 exclude-newer = "7d"
 requires-pixi = ">=0.71.0"
 
@@ -36,7 +39,8 @@ logs, resources, benchmarks, results, and .snakemake directories except \
     esac'
 """
 
-# --- START: Block Maintained by PyPSA-AT ----------
+# --- START: Block Maintained by PyPSA-AT ---
+# AT tasks: DAG images of all_at, evals and workflow; no conda export; zizmor audit
 update-dags = """
 	dot -c && \
 	bash -c 'snakemake all_at --rulegraph --forceall \
@@ -63,9 +67,14 @@ sync-locks = """
 # thresholds of the zizmor CI gate (.github/workflows/zizmor.yaml) and runs
 # offline so no GitHub token is needed.
 zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
-# --- END: Block Maintained by PyPSA-AT ----------
+
+# Unmarked PyPSA-AT edits in upstream files and dropped marked blocks (F-EQ-08)
+check-upstream-edits = "python utils/check_upstream_edits.py"
+# --- END: Block Maintained by PyPSA-AT ---
 
 [dependencies]
+# --- START: Block Maintained by PyPSA-AT ---
+# PyPSA-DE packages; ruamel.yaml moved here with a higher pin
 # Add additional packages only to pypsa-at specific section
 # All other packages should be identical to pypsa-eur and pypsa-de
 # (in best case the same, otherwise maybe different pins)
@@ -73,7 +82,8 @@ zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
 pycountry = ">=24.6.1"
 pyam = ">=2.0"
 "ruamel.yaml" = ">=0.18.10"
-# common packages 
+# common packages
+# --- END: Block Maintained by PyPSA-AT ---
 atlite = ">=0.8"
 bokeh = ">=3.8.0"
 cartopy = ">=0.25.0"
@@ -90,8 +100,11 @@ geopy = ">=2.4.1"
 glpk = ">=5.0"
 graphviz = ">=12.2.1"
 gurobi = ">=12.0.3"
+# --- START: Block Maintained by PyPSA-AT ---
+# highspy pinned in step with highspy-extras
 highspy = ">=1.15.1,<1.16"  # keep in step with highspy-extras; tsam caps highspy at 1.15.1
 highspy-extras = ">=1.15.1,<1.16"  # same minor as highspy, else highspy loses its Python files
+# --- END: Block Maintained by PyPSA-AT ---
 holidays = ">=0.87"
 ipython = ">=9.7.0"
 jpype1 = ">=1.6.0"
@@ -104,14 +117,20 @@ netcdf4 = ">=1.7.2,!=1.7.4"
 networkx = ">=3.5"
 numpy = ">=1.26.4"
 openpyxl = ">=3.1.5"
+# --- START: Block Maintained by PyPSA-AT ---
+# pandas and powerplantmatching pinned for pandas 3
 pandas = ">=3,<3.1"  # 3.1 breaks country_converter (read_csv converters no longer keep "NA" as str, IndEcol/country_converter#180); lift once a fixed country_converter is released
 plotly = ">=6.4.0"
 powerplantmatching = "==0.8.0"  # 0.8.1 caps pandas <3; 0.8.0 is the newest release compatible with pandas 3 and already carries the IRENASTAT download fix
+# --- END: Block Maintained by PyPSA-AT ---
 pydantic = ">=2.12"
 python-dotenv = ">=1.0"
 proj = ">=9.6.2"
 pydeck = ">0.6"  # pypsa fails to import with pydeck <0.6, lower bound was only added from pypsa 1.0.6
+# --- START: Block Maintained by PyPSA-AT ---
+# PyPSA 1.3 needed since the PyPSA-DE merge (pandas 3)
 pypsa = ">=1.3"
+# --- END: Block Maintained by PyPSA-AT ---
 pyscipopt = ">=5.6.0"
 scip = "<10.1"  # pyscipopt 6.2.1 builds on conda-forge link against libscip.so.10.0
 pytables = ">=3.10.2"
@@ -121,7 +140,10 @@ pyxlsb = ">=1.0.10"
 rasterio = ">=1.4.3"
 rasterstats = ">=0.10.3"
 rioxarray = ">=0.20.0"
+# --- START: Block Maintained by PyPSA-AT ---
+# ruff in the default environment; ruamel.yaml moved to the top
 ruff = ">=0.14.3"
+# --- END: Block Maintained by PyPSA-AT ---
 scipy = ">=1.16.3"
 seaborn = ">=0.13.2"
 shapely = ">=2.0"
@@ -151,8 +173,13 @@ typecheck = "pre-commit run mypy --all-files"
 pre-commit = ">=4.3.0"
 pylint = ">=4.0.2"
 ruff = ">=0.14.3"
+# --- START: Block Maintained by PyPSA-AT ---
+# zizmor replaces jupyter; audit of the GitHub Actions workflows
 zizmor = ">=1.31"
+# --- END: Block Maintained by PyPSA-AT ---
 
+# --- START: Block Maintained by PyPSA-AT ---
+# AT docs: MkDocs site built into public/html, without upstream doc/ dependencies
 [feature.doc.tasks.build-docs]
 cmd = "mkdocs build -d public/html"
 
@@ -174,9 +201,12 @@ pymdown-extensions = ">=10.16.1, <11"
 mkdocs-badges = ">=0.5.2"
 mkdocs-plotly-plugin = ">=0.1.3, <0.2"
 mkdocs-table-reader-plugin = ">=3.1.0, <4"
+# --- END: Block Maintained by PyPSA-AT ---
 
 [feature.test.tasks]
 
+# --- START: Block Maintained by PyPSA-AT ---
+# AT tests: the at10 test configuration replaces the upstream test configurations
 integration-tests = """
 	echo "Run PyPSA-AT config..." &&
 	snakemake -c4 all_at --configfile=config/test/config.at10.yaml &&
@@ -187,6 +217,7 @@ clean-tests = """
 	echo "All test outputs have been cleaned up."
 """
 unit-tests = "pytest test -m 'not AT'"
+# --- END: Block Maintained by PyPSA-AT ---
 
 all-tests = {depends-on = ["integration-tests", "clean-tests", "unit-tests"]}
 
@@ -195,8 +226,13 @@ validate-config = "pytest test/test_config_schema.py::test_config_file_is_valid 
 
 [feature.test.dependencies]
 pytest = ">=8.4.2"
+# --- START: Block Maintained by PyPSA-AT ---
+# HTML report of validate_pypsa_at
 pytest-html = ">=4.2.0"
+# --- END: Block Maintained by PyPSA-AT ---
 
+# --- START: Block Maintained by PyPSA-AT ---
+# AT packages and environments; every environment except doc gets the pypsa-at feature
 [feature.pypsa-at.dependencies]
 anthropic = ">=0.85.0"
 pixi-pycharm = ">=0.0.11,<0.0.12"
@@ -218,3 +254,4 @@ default = {features = ["pypsa-at", "test", "dev"]}
 [pypi-dependencies]
 mkdocs-badges = ">=0.5.2"
 snakemake-logger-plugin-pypsa = ">=0.1.0"
+# --- END: Block Maintained by PyPSA-AT ---

@@ -383,6 +383,12 @@ def test_ruleorders_are_registered(graph: dict[str, Any]) -> None:
         assert tuple(chain) in registered
 
 
+@pytest.mark.upstream_contract(
+    domain="WF",
+    behaviour="upstream rules that PyPSA-AT overrides keep their names, outputs and "
+    "inputs",
+    at_code="use rule ... as ..._at and ruleorder in rules/pypsa-at/*.smk",
+)
 def test_overrides_keep_upstream_inputs(graph: dict[str, Any]) -> None:
     """Inputs of an ``_at`` override contain every upstream input it keeps."""
     for rule in sorted(r for r in _at_rules() if r in _parents()):

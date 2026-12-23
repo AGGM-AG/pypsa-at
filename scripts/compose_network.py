@@ -25,6 +25,7 @@ import logging
 import pypsa
 
 # --- START: Block Maintained by PyPSA-AT ---
+# AT orchestrators called below, inside the compose step
 from mods import (
     modify_prenetwork as apply_pypsa_at_modifications,
 )

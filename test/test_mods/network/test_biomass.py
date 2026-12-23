@@ -117,6 +117,12 @@ def build_network(ch_unsustainable: float = 0.0, ch: bool = True) -> pypsa.Netwo
     return n
 
 
+@pytest.mark.upstream_workaround(
+    domain="BM",
+    upstream="none filed",
+    location="mods/network/biomass.py:assert_upstream_ch_exemption",
+    removal="upstream provides an unsustainable solid biomass potential for CH",
+)
 class TestAssertUpstreamChExemption:
     """Guard against an upstream change that would double count the potential."""
 

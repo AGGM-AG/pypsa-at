@@ -45,6 +45,7 @@ def test_versions_csv(pytestconfig, file):
 
 
 # --- START: Block Maintained by PyPSA-AT ---
+# Upstream doc/ is not shipped (F-WF-14)
 @pytest.mark.xfail(
     reason="PyPSA-AT does not ship the upstream doc/ folder, so "
     "doc/data_inventory.csv is missing.",
