@@ -94,15 +94,15 @@ use rule compose_network_de as compose_network_at with:
         ),
         nuts3_buildings=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=klien_potentials_file("nuts3_pv_buildings.csv"),
+            then=resources("klien_potentials/nuts3_pv_buildings.csv"),
         ),
         nuts3_ground=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=klien_potentials_file("nuts3_pv_ground.csv"),
+            then=resources("klien_potentials/nuts3_pv_ground.csv"),
         ),
         nuts3_wind=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=klien_potentials_file("nuts3_wind.csv"),
+            then=resources("klien_potentials/nuts3_wind.csv"),
         ),
         onwind_brownfield=resources("onwind_brownfield_at.csv"),
         biogas_plants_at=resources("biogas_plants_at.csv"),

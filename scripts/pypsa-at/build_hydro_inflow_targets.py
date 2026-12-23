@@ -6,7 +6,7 @@
 Allocate KLIEN river-section inflow energy to plants and model regions.
 
 Given watershed polygons per river section (KLIEN ``hydro_EEPOT_W23.geojson``,
-stored as ``catchments_hydro.geojson``) carrying an annual energy value
+stored as ``catchments_hydro.parquet``) carrying an annual energy value
 (``E_current`` — the Regelarbeitsvermögen of Lauf- und Speicherkraftwerke,
 *excluding* Pumpspeicherkraftwerke, see KLIEN Langfassung §4.3.2), the hydro
 plant fleet and the model region shapes, it distributes each section's energy
@@ -1118,7 +1118,7 @@ def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:
     grenzkraftwerke = pd.read_csv(snakemake.input.grenzkraftwerke)
     plants = select_hydro_plants(ppl, grenzkraftwerke)
 
-    sections = gpd.read_file(snakemake.input.klien_catchments)
+    sections = gpd.read_parquet(snakemake.input.klien_catchments)
     sections.columns = sections.columns.str.strip()
     sections = sections[sections["E_current"].notna()].set_index("id").to_crs(KLIEN_CRS)
     sections = apply_catchment_corrections(

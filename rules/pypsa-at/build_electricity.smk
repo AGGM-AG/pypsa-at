@@ -154,28 +154,51 @@ if KLIEN_POTENTIALS["source"] == "build":
         input:
             **{
                 key: rules.retrieve_klien_potentials_at.output[key]
-                for key in [
-                    "pv_buildings",
-                    "pv_ground_sealed",
-                    "pv_ground_unsealed",
-                    "wind",
-                ]
+                for key in KLIEN_RAW_FILES
             },
-            nuts3_shapes=resources("nuts3_shapes.geojson"),
             code_files=at_code(scripts("pypsa-at/build_klien_potentials_at.py")),
         output:
-            nuts3_buildings=resources("klien_potentials/nuts3_pv_buildings.csv"),
-            nuts3_ground=resources("klien_potentials/nuts3_pv_ground.csv"),
-            nuts3_wind=resources("klien_potentials/nuts3_wind.csv"),
+            **{
+                key: f"{KLIEN_POTENTIALS['folder']}/{name}"
+                for key, name in KLIEN_FILES.items()
+            },
         log:
-            logs("build_klien_potentials_at.log"),
+            logs_shared("build_klien_potentials_at.log"),
         threads: 1
         resources:
-            mem_mb=2000,
+            mem_mb=4000,
         message:
-            "Building aggregated KLIEN potentials (PV + wind) from KLIEN GeoJSON sources"
+            "Converting the raw KLIEN potentials to parquet"
         script:
             scripts("pypsa-at/build_klien_potentials_at.py")
+
+
+rule build_klien_nuts3_potentials_at:
+    input:
+        **{
+            key: f"{KLIEN_POTENTIALS['folder']}/{KLIEN_FILES[key]}"
+            for key in [
+                "pv_buildings",
+                "pv_ground_sealed",
+                "pv_ground_unsealed",
+                "wind",
+            ]
+        },
+        nuts3_shapes=resources("nuts3_shapes.geojson"),
+        code_files=at_code(scripts("pypsa-at/build_klien_nuts3_potentials_at.py")),
+    output:
+        nuts3_buildings=resources("klien_potentials/nuts3_pv_buildings.csv"),
+        nuts3_ground=resources("klien_potentials/nuts3_pv_ground.csv"),
+        nuts3_wind=resources("klien_potentials/nuts3_wind.csv"),
+    log:
+        logs("build_klien_nuts3_potentials_at.log"),
+    threads: 1
+    resources:
+        mem_mb=2000,
+    message:
+        "Aggregating the KLIEN potentials (PV + wind) to NUTS3 regions"
+    script:
+        scripts("pypsa-at/build_klien_nuts3_potentials_at.py")
 
 
 rule build_renewable_profiles_onwind_klien_at:
@@ -184,7 +207,9 @@ rule build_renewable_profiles_onwind_klien_at:
         profile_nuts3=branch(
             use_klien_onwind, resources("nuts3/profile_{technology}.nc"), []
         ),
-        klien_wind=branch(use_klien_onwind, klien_potentials_file("nuts3_wind.csv"), []),
+        klien_wind=branch(
+            use_klien_onwind, resources("klien_potentials/nuts3_wind.csv"), []
+        ),
         code_files=at_code(
             scripts("pypsa-at/build_renewable_profiles_onwind_klien_at.py")
         ),
@@ -442,7 +467,7 @@ rule overwrite_powerplants_at:
         grenzkraftwerke="data/pypsa-at/grenzkraftwerke_AT.csv",
         missing_hydro_plants="data/pypsa-at/missing_hydro_plants_AT.csv",
         bestandsstatistik_typ=f"{ECONTROL['folder']}/BeStGes-{ECONTROL['version']}_KW2EPLTyp.xlsx",
-        klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
+        klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.parquet",
         catchment_corrections="data/pypsa-at/hydro_catchment_corrections_AT.csv",
         diversion_overrides="data/pypsa-at/hydro_diversion_overrides_AT.csv",
         regions_onshore=resources("onshore_regions.geojson"),
@@ -650,7 +675,7 @@ rule build_hydro_inflow_targets_at:
     input:
         powerplants=resources("powerplants.csv"),
         regions_onshore=resources("onshore_regions.geojson"),
-        klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
+        klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.parquet",
         diversion_overrides="data/pypsa-at/hydro_diversion_overrides_AT.csv",
         catchment_corrections="data/pypsa-at/hydro_catchment_corrections_AT.csv",
         grenzkraftwerke="data/pypsa-at/grenzkraftwerke_AT.csv",
@@ -830,7 +855,7 @@ rule build_gas_calibration_targets_at:
 rule build_onwind_brownfield_at:
     input:
         wind_production=f"{WIND_POWER_AT['folder']}/wind_prodction_at.xlsx",
-        nuts3_wind=klien_potentials_file("nuts3_wind.csv"),
+        nuts3_wind=resources("klien_potentials/nuts3_wind.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('planning_horizons',0)(w)}_processed.csv"
         ),
