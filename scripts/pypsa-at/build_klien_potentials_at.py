@@ -6,15 +6,14 @@
 Build the archived form of the KLIEN potentials from the raw GTIF Austria files.
 
 Converts the municipality layers of PV on buildings, ground-mounted PV (sealed and
-unsealed), wind and the hydropower river sections from GeoJSON to parquet, and
-copies the hydropower pathway table unchanged. Every feature and column is kept;
+unsealed), wind and the hydropower river sections, which carry the hydropower pathway,
+from GeoJSON to parquet. Every feature and column is kept;
 the column names lose the stray ``" ,"`` of the source. The parquet files are the
 archive of the dataset ``klien_potentials`` (F-DA-02, F-DA-07); the NUTS3
 aggregation per scenario reads them (``build_klien_nuts3_potentials_at``).
 """
 
 import logging
-from shutil import copy2
 
 import geopandas as gpd
 from snakemake.script import Snakemake
@@ -53,7 +52,7 @@ def convert_layer(source: str, target: str) -> gpd.GeoDataFrame:
 
 def main(snakemake: Snakemake) -> None:
     """
-    Write the parquet layers and the hydropower pathway table.
+    Write the parquet layers.
 
     Parameters
     ----------
@@ -67,7 +66,6 @@ def main(snakemake: Snakemake) -> None:
     """
     for name in [*LAYERS, "hydro_catchments"]:
         convert_layer(snakemake.input[name], snakemake.output[name])
-    copy2(snakemake.input.hydro_pathway, snakemake.output.hydro_pathway)
 
 
 if __name__ == "__main__":

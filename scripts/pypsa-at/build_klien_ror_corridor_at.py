@@ -50,6 +50,7 @@ Outputs
 
 import logging
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 from snakemake.script import Snakemake
@@ -73,6 +74,36 @@ COLUMNS = [
     "marginal_flh",
     "yield_factor",
 ]
+
+
+def read_klien_pathway(path: str) -> pd.DataFrame:
+    """
+    Read the KLIEN hydropower pathway from the river-section layer.
+
+    Keeps the sections that carry a pathway: the layer also holds sections
+    without one, whose scenario columns are empty.
+
+    Parameters
+    ----------
+    path
+        Path of ``catchments_hydro.parquet``.
+
+    Returns
+    -------
+    :
+        One row per section with a pathway, indexed by the section id as string.
+    """
+    sections = pd.DataFrame(gpd.read_parquet(path).drop(columns="geometry"))
+    scenario_cols = [
+        c
+        for c in sections.columns
+        if c[:7] in ("E_2040_", "C_2040_", "E_2070_", "C_2070_")
+    ]
+    if not scenario_cols:
+        raise ValueError(f"No KLIEN pathway columns in {path!r}.")
+    klien = sections.dropna(subset=scenario_cols, how="all")
+    logger.info(f"{len(klien)} of {len(sections)} KLIEN river sections carry a pathway")
+    return klien.set_index(klien["id"].astype(str))
 
 
 def resolve_climate_scenario(climate_scenario: str) -> str:
@@ -383,9 +414,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
             f"horizons before {KLIEN_BASE_YEAR} get no increment."
         )
 
-    klien = pd.read_csv(snakemake.input.klien_hydro_potentials, sep=";", decimal=",")
-    klien.columns = klien.columns.str.strip()
-    klien = klien.set_index(klien["id"].astype(str))
+    klien = read_klien_pathway(snakemake.input.klien_catchments)
 
     ppl = pd.read_csv(snakemake.input.powerplants, index_col=0, low_memory=False)
     ror = ppl.query(
