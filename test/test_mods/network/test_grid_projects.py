@@ -26,6 +26,7 @@ from mods.network.grid_projects import (
     due_grid_projects,
     freeze_grid,
     resolve_location,
+    round_grid_projects,
 )
 from mods.network.upstream_projects import (
     check_base_grid_not_under_construction,
@@ -585,3 +586,44 @@ def test_planned_link_project_on_an_existing_corridor_keeps_its_plan_cost():
     assert candidate["length"] == 300.0
     assert candidate["capital_cost"] == pytest.approx(1.0e9 / 1000.0 * 0.1)
     assert state["asset"].tolist() == ["DC AT111 <-> DE2 projects"]
+
+
+ROUNDING = config("electricity", grid_freeze=True) | {
+    "rounding": {"enable": True, "threshold": 0.3}
+}
+
+
+def solved_corridor(load: float, cfg: dict = ROUNDING) -> pypsa.Network:
+    """Solve AT111 -> AT112 with a planned 1000 MW project on the frozen line."""
+    n = network()
+    n.add("Generator", "cheap", bus="AT111", p_nom=5000.0, marginal_cost=1.0)
+    n.add("Generator", "dear", bus="AT112", p_nom=5000.0, marginal_cost=1000.0)
+    n.add("Load", "load", bus="AT112", p_set=load)
+    n.snapshot_weightings.loc[:, :] = 4380.0
+    state = merge(n, register(record(source_status="in_permitting")), cfg=cfg)
+    freeze_grid(n, 2030, cfg, state)
+    n.meta[STATE_KEY] = state.to_dict(orient="tight")
+    n.optimize(solver_name="highs", solver_options={"output_flag": False})
+    return n
+
+
+@pytest.mark.parametrize(
+    ("load", "rounded"), [(2200.0, 2000.0), (2500.0, 3000.0)], ids=["20 %", "50 %"]
+)
+def test_rounding_builds_a_project_in_full_or_not_at_all(load, rounded):
+    """Criterion 3: zero or full capacity per project, then one more solve."""
+    n = solved_corridor(load)
+    assert round_grid_projects(n, ROUNDING)
+    assert not n.lines.at["L1", "s_nom_extendable"]
+    assert n.lines.at["L1", "s_nom"] == pytest.approx(rounded)
+    status, _ = n.optimize(solver_name="highs", solver_options={"output_flag": False})
+    assert status == "ok"
+    assert allocate_grid_projects(n).to_dict() == {
+        "G1": pytest.approx(rounded - 2000.0)
+    }
+
+
+def test_rounding_off_changes_nothing():
+    n = solved_corridor(2500.0, config("electricity", grid_freeze=True))
+    assert not round_grid_projects(n, CONFIG)
+    assert n.lines.at["L1", "s_nom_extendable"]

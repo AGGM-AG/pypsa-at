@@ -592,6 +592,64 @@ def allocate_grid_projects(n: pypsa.Network) -> pd.Series:
     return built.rename("built")
 
 
+def round_grid_projects(n: pypsa.Network, config: dict) -> bool:
+    """
+    Round the planned grid projects of a solved network to zero or full capacity.
+
+    The expansion of each corridor asset is allocated to its offered projects in
+    the order of the state table. A project whose share reaches ``threshold``
+    times its offered capacity is built in full, otherwise not at all
+    (F-SC-06-REQ-02 criterion 3). The asset is then fixed at its optimized
+    capacity with the shares replaced by the rounded values, and the state
+    credits the rounded capacity. The caller solves the network once more.
+
+    Parameters
+    ----------
+    n
+        A solved network, modified in place.
+    config
+        ``mods.projects``; reads ``enable`` and ``rounding``.
+
+    Returns
+    -------
+    :
+        ``True`` if an asset was fixed and the network has to be solved again.
+    """
+    rounding = config.get("rounding", {})
+    if not (config["enable"] and rounding.get("enable", False)):
+        return False
+    state = state_table(n)
+    if state.empty or not (state["offered"] > 0).any():
+        return False
+    threshold = float(rounding["threshold"])
+    for (c, asset), group in state[state["offered"] > 0].groupby(
+        ["component", "asset"], sort=False
+    ):
+        nominal = nominal_attrs[c]
+        static = n.components[c].static
+        optimal = static.at[asset, f"{nominal}_opt"]
+        expansion = max(optimal - static.at[asset, nominal], 0.0)
+        shares, rounded = 0.0, 0.0
+        for idx, row in group.iterrows():
+            share = min(expansion, row["offered"])
+            expansion -= share
+            full = row["offered"] if share >= threshold * row["offered"] else 0.0
+            shares += share
+            rounded += full
+            state.at[idx, "credited"] += full
+            state.at[idx, "offered"] = 0.0
+            logger.info(
+                f"Grid project {row['project_id']}: {share:.0f} of "
+                f"{row['offered']:.0f} MW optimal, rounded to {full:.0f} MW."
+            )
+        fixed = optimal - shares + rounded
+        for attr in (nominal, f"{nominal}_min", f"{nominal}_max"):
+            static.at[asset, attr] = fixed
+        static.at[asset, f"{nominal}_extendable"] = False
+    n.meta[STATE_KEY] = state.to_dict(orient="tight")
+    return True
+
+
 def state_table(n: pypsa.Network) -> pd.DataFrame:
     """
     The grid project state written at compose.

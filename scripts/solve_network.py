@@ -35,6 +35,7 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
+from mods import round_grid_projects
 from mods.utils import (
     attach_provenance_to_network_meta,
     attach_resources_to_network_meta,
@@ -1594,6 +1595,36 @@ if __name__ == "__main__":
             )
 
     logger.info(f"Maximum memory usage: {mem.mem_usage}")
+
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Grid projects are merged into corridor assets (F-SC-06-REQ-02). Upstream
+    # post_discretization rounds whole assets to one unit size per carrier, so
+    # the per-project zero-or-full rounding (criterion 3) needs its own step:
+    # round, fix the assets and solve once more (decision Q23 A on PR #283).
+    if (
+        not rolling_horizon
+        and status == SolverStatus.ok
+        and round_grid_projects(n, snakemake.params.mods["projects"])
+    ):
+        logger.info("Solving again with the rounded grid projects...")
+        model_kwargs, solve_kwargs = collect_kwargs(
+            snakemake.config,
+            snakemake.params.solving,
+            planning_horizons,
+            log_fn=snakemake.log.solver,
+            mode="single",
+        )
+        create_optimization_model(
+            n,
+            config=snakemake.config,
+            params=snakemake.params,
+            model_kwargs=model_kwargs,
+            solve_kwargs=solve_kwargs,
+            planning_horizons=planning_horizons,
+            snakemake=snakemake,
+        )
+        status, condition = n.optimize.solve_model(**solve_kwargs)
+    # --- END: Block Maintained by PyPSA-AT ---
 
     # Check results
     if not rolling_horizon:
