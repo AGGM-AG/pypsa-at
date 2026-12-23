@@ -243,10 +243,9 @@ data:
     source: primary
     version: v1
   # Upstream datasets that config.default.yaml reads from primary although an archive
-  # exists (F-DA-06-REQ-01): PyPSA-AT reads the archive.
-  bfs_gdp_and_population:
-    source: archive
-    version: latest
+  # exists (F-DA-06-REQ-01): PyPSA-AT reads the archive. swiss_energy_balances and
+  # bfs_gdp_and_population keep the upstream primary: their archives are Wayback
+  # Machine snapshots, which refused connections in CI (PR #276).
   bfs_road_vehicle_stock:
     source: archive
     version: latest
@@ -257,9 +256,6 @@ data:
     source: archive
     version: latest
   scigrid_gas:
-    source: archive
-    version: latest
-  swiss_energy_balances:
     source: archive
     version: latest
   synthetic_electricity_demand:

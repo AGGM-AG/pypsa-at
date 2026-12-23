@@ -130,8 +130,10 @@ committed as production.
    `unknown`. [T]
 5. The test fails when the composed production configuration reads a dataset from `primary` while
    the registry has a supported `archive` row for it, unless the AT registry marks the dataset
-   `not archivable` with the reason in its note, or the dataset is listed as a pinned exception
-   with its reason (`costs`: PyPSA-DE pins a version without an archive). [T]
+   `not archivable` with the reason in its note, or the dataset is listed as an exception with
+   its reason (`costs`: PyPSA-DE pins a version without an archive; `swiss_energy_balances`,
+   `bfs_gdp_and_population`: the archive is a Wayback Machine snapshot that is not reliably
+   reachable, so the upstream `primary` setting stays). [T]
 6. The test fails when an entry of `config.at.yaml` `data:` equals the value composed from the
    upstream configuration files. [T]
 
