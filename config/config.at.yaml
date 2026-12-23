@@ -217,8 +217,7 @@ data:
     source: archive
     version: 0.3-at
   klien_potentials:
-    # build until the 2026-v4 parquet archive is published on Zenodo (PR #276)
-    source: build
+    source: archive
     version: 2026-v4
   nea-at:
     source: archive
@@ -233,13 +232,13 @@ data:
     source: archive
     version: latest
   geonames-postal-codes-at:
-    source: primary  # downloaded from geonames.org, no Zenodo mirror for now
+    source: archive
     version: latest
   kfz-bestand-at:
-    source: primary
+    source: archive
     version: "2025"
   statistik-at-regions:
-    source: primary
+    source: archive
     version: "2025"
   heat_demand_at:
     source: primary
@@ -251,7 +250,7 @@ data:
     source: primary
     version: latest
   energiemosaik-at:
-    source: primary
+    source: archive
     version: 2022-03
   # raw TYNDP 2026 bundle, read only by the build path of tyndp-extract-at
   tyndp_2026:

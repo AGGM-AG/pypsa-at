@@ -728,7 +728,7 @@ rule build_hydro_inflow_targets_at:
 rule build_klien_ror_corridor_at:
     input:
         powerplants=resources("powerplants.csv"),
-        klien_hydro_potentials=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.csv",
+        klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.parquet",
         catchment_regions=resources("hydro_catchment_regions.csv"),
         hydro_inflow_targets=resources("hydro_inflow_targets.csv"),
     output:

@@ -24,12 +24,10 @@ ROOT = Path(__file__).parent.parent
 AT_REGISTRY = ROOT / "data" / "pypsa-at" / "versions.csv"
 ARCHIVE_STATUS = {"Zenodo", "repository", "third-party archive", "not archivable"}
 
-# Default stack of Snakefile (plotting files carry no data entries) and the
-# committed scenario files read on top of it.
+# Default stack of Snakefile (plotting files carry no data entries) and every
+# committed scenario file in config/, each read on top of it.
 BASE_STACK = ["config.default.yaml", "config.de.yaml", "config.at.yaml"]
-PRODUCTION = {
-    "scenarios.manual.yaml": BASE_STACK,
-}
+SCENARIO_FILES = sorted(p.name for p in (ROOT / "config").glob("scenarios*.yaml"))
 
 
 def _registry() -> pd.DataFrame:
@@ -48,10 +46,9 @@ def _stack(files: list[str]) -> dict:
 
 
 def _production_configs() -> list[tuple[str, dict]]:
-    configs = []
-    for scenario_file, stack in PRODUCTION.items():
-        base = _stack(stack)
-        configs.append((" + ".join(stack), base))
+    base = _stack(BASE_STACK)
+    configs = [(" + ".join(BASE_STACK), base)]
+    for scenario_file in SCENARIO_FILES:
         scenarios = yaml.safe_load((ROOT / "config" / scenario_file).read_text())
         for name, overrides in (scenarios or {}).items():
             config = copy.deepcopy(base)

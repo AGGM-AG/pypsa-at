@@ -24,7 +24,7 @@ BUNDESLAENDER = list(NUTS2_CODES.keys())
 
 # KLIEN potentials (F-DA-02, F-DA-07): `build` downloads the raw KLIEN files from
 # GTIF Austria into the data folder, and build_klien_potentials_at converts them to
-# the archived form (parquet layers, pathway CSV) in the same folder; `archive`
+# parquet in the same folder; `archive`
 # downloads that form from Zenodo. build_klien_nuts3_potentials_at aggregates the
 # PV and wind layers per scenario to resources/klien_potentials/.
 KLIEN_RAW_FILES = {
@@ -32,7 +32,6 @@ KLIEN_RAW_FILES = {
     "pv_ground_sealed": "pv/pv_ground_mounted_sealed/pv_ground_mounted_sealed_EEPOT_W23.geojson",
     "pv_ground_unsealed": "pv/pv_ground_mounted_unsealed/pv_ground_mounted_unsealed_EEPOT_W23.geojson",
     "wind": "wind/wind_EEPOT_W23.geojson",
-    "hydro_pathway": "hydro/Hydro_EEPOT.csv",
     "hydro_catchments": "hydro/hydro_EEPOT_W23.geojson",
 }
 # Archived form: one file per raw file, read by every consumer for both sources
@@ -41,7 +40,6 @@ KLIEN_FILES = {
     "pv_ground_sealed": "pv_ground_sealed.parquet",
     "pv_ground_unsealed": "pv_ground_unsealed.parquet",
     "wind": "wind.parquet",
-    "hydro_pathway": "catchments_hydro.csv",
     "hydro_catchments": "catchments_hydro.parquet",
 }
 
