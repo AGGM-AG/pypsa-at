@@ -229,7 +229,7 @@ data:
     source: archive
     version: latest
   geonames-postal-codes-at:
-    source: primary  # downloaded from geonames.org, no Zenodo mirror for now
+    source: archive
     version: latest
   kfz-bestand-at:
     source: archive
