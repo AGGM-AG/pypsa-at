@@ -68,6 +68,9 @@ disappears; the source stays a candidate for replacement.
    configuration. [T]
 5. A dataset committed to `data/pypsa-at/` instead of Zenodo is small and immutable, as judged by
    the reviewer. [I]
+6. The test fails when an AT rule downloads from a URL that does not come from the dataset
+   registry, or AT Python code downloads without taking its URL from the registry; exceptions are
+   listed with their reason. [T]
 
 **Rationale and sources.** The archive duty applies only where the licence permits it.
 Committed datasets have no fixed size limit, such as the 500 kB default of the pre-commit hook
@@ -109,9 +112,11 @@ resolves to a registry row whose version is `latest`. Third, a data source PyPSA
 from a `primary` row whose version is not `unknown`. The version value `latest` does not appear
 in `data/pypsa-at/versions.csv`; `unknown` appears there only in `primary` rows. An
 upstream dataset may keep `version: latest` in the configuration while it resolves to a row with
-another version. The AT configuration overrides an upstream entry only when that entry resolves
-to a row whose version is `latest`. Upstream datasets that upstream reads live from their primary
-source stay allowed (Known shortcomings). `latest` stays available for configurations that are not
+another version. The production configuration reads every dataset from its `archive` row when the
+registry has a supported one, upstream datasets included; the AT configuration overrides an
+upstream entry that reads `primary` although an archive exists. An entry of `config.at.yaml` that
+repeats the composed upstream value is removed. Datasets without an archive row are read from
+`primary`. `latest` stays available for configurations that are not
 committed as production.
 
 **Acceptance criteria.**
@@ -123,6 +128,12 @@ committed as production.
    other than a `primary` row has the version `unknown`. [T]
 4. The test fails when a `primary` row of `data/pypsa-at/versions.csv` has a version other than
    `unknown`. [T]
+5. The test fails when the composed production configuration reads a dataset from `primary` while
+   the registry has a supported `archive` row for it, unless the AT registry marks the dataset
+   `not archivable` with the reason in its note, or the dataset is listed as a pinned exception
+   with its reason (`costs`: PyPSA-DE pins a version without an archive). [T]
+6. The test fails when an entry of `config.at.yaml` `data:` equals the value composed from the
+   upstream configuration files. [T]
 
 **Rationale and sources.** Production configurations do not use `latest`; a CI test over the
 composed configuration and the registry enforces this. `primary`
@@ -536,9 +547,8 @@ check.
 
 ## Known shortcomings
 
-- **A change of a live source goes unnoticed.** Sources without an archive, such as Energiemosaik,
-  the vehicle stock of Switzerland and other upstream datasets read from their primary source, can
-  change their content without a commit. Two runs of the same commit can then read different data,
+- **A change of a live source goes unnoticed.** Sources without an archive, such as the Austrian
+  Heat Map and the upstream datasets without an archive row, can change their content without a commit. Two runs of the same commit can then read different data,
   and the results do not show it. A Zenodo mirror of every source whose licence is cleared
   ([F-DA-02-REQ-01](#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)) and, for the rest, the checksum of the candidates remove it.
 

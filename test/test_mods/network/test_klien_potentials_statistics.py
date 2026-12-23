@@ -25,7 +25,7 @@ def _klien_scenario_column(meta) -> str:
     return f"C_{cfg['year']}_{cfg['ambition']}_{cfg['climate_scenario']}"
 
 
-def test_klien_potentials(nc, project_root):
+def test_klien_potentials(nc, run_resource):
     """
     Verify AT extendable generator p_nom_max against KLIEN study input data for all
     planning horizons and carriers.
@@ -42,19 +42,13 @@ def test_klien_potentials(nc, project_root):
     if not technologies:
         pytest.skip("klien_potential_limits.technologies is empty — nothing to verify.")
 
-    # KLIEN column and file paths are global config — identical across planning horizons
-    meta = network_config(nc["2030"])
-    meta_data = meta["data"]["klien_potentials"]
-    col = _klien_scenario_column(meta)
+    # KLIEN column and the NUTS3 tables are the same for every planning horizon;
+    # build_klien_nuts3_potentials_at writes the tables per run under resources/.
+    n = nc["2030"]
+    col = _klien_scenario_column(network_config(n))
     klien_by_carrier = {
-        carrier: pd.read_csv(
-            project_root
-            / "data"
-            / "klien_potentials"
-            / meta_data["source"]
-            / meta_data["version"]
-            / f"{_CARRIER_TO_KLIEN_FILE[carrier]}.csv",
-            index_col=0,
+        carrier: run_resource(
+            n, f"klien_potentials/{_CARRIER_TO_KLIEN_FILE[carrier]}.csv", index_col=0
         )[col]
         for carrier in technologies
     }

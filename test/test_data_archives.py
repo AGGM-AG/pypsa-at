@@ -4,8 +4,9 @@
 """
 Archives and build paths of the data sources PyPSA-AT adds.
 
-F-DA-02-REQ-01 criteria 1-4 and F-DA-07-REQ-01 criterion 1 on the AT
-registry ``data/pypsa-at/versions.csv`` and the production configurations.
+F-DA-02-REQ-01 criteria 1-4 and 6, F-DA-06-REQ-01 criteria 5 and 6 and
+F-DA-07-REQ-01 criterion 1 on the AT registry ``data/pypsa-at/versions.csv``
+and the production configurations.
 """
 
 import copy
@@ -59,13 +60,12 @@ def _production_configs() -> list[tuple[str, dict]]:
 
 PRODUCTION_CONFIGS = _production_configs()
 DATASETS = sorted(_registry()["dataset"].unique())
-# Upstream datasets whose entry config.at.yaml sets: PyPSA-AT chose how to read
-# them, so they follow the same rule as the datasets PyPSA-AT adds.
-AT_SET_DATASETS = sorted(
-    set(yaml.safe_load((ROOT / "config" / "config.at.yaml").read_text())["data"])
-    - {"version_files"}
-    - set(DATASETS)
-)
+UPSTREAM_REGISTRY = ROOT / "data" / "versions.csv"
+UPSTREAM_STACK = ["config.default.yaml", "config.de.yaml"]
+# Datasets read from primary although the registry has an archive row, each with its reason.
+PRIMARY_EXCEPTIONS = {
+    "costs": "PyPSA-DE pins v0.14.0-2020-v2 for its cost calibration; that version has no archive row",
+}
 
 # Downloads in AT rules that bypass the dataset registry, each with its reason.
 # A new data source goes into data/pypsa-at/versions.csv instead.
@@ -168,28 +168,48 @@ def test_archive_has_a_build_row(row: pd.Series) -> None:
     assert not builds.empty, f"{row['dataset']} {row['version']} has no build row"
 
 
+def _archived_datasets() -> set[str]:
+    upstream = pd.read_csv(UPSTREAM_REGISTRY, dtype=str, na_filter=False)
+    rows = _supported(pd.concat([upstream, _registry()]))
+    return set(rows.query("source == 'archive'")["dataset"])
+
+
 @pytest.mark.parametrize(
     "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
 )
-@pytest.mark.parametrize("dataset", AT_SET_DATASETS)
-def test_upstream_dataset_set_by_at_reads_the_archive(
-    dataset: str, config: dict
-) -> None:
-    """
-    F-DA-02-REQ-01 criterion 3 for upstream datasets config.at.yaml sets.
-
-    An exception needs a row in data/pypsa-at/versions.csv with
-    ``archive_status`` "not archivable" and the reason in its note.
-    """
-    source = config["data"][dataset]["source"]
-    assert source == "archive", (
-        f"config.at.yaml sets {dataset} to {source}; read the archive or register "
-        "the exception with its reason in data/pypsa-at/versions.csv"
+def test_production_reads_every_available_archive(config: dict) -> None:
+    """F-DA-06-REQ-01 criterion 5, upstream datasets included."""
+    archived = _archived_datasets()
+    not_archivable = set(
+        _registry().query("archive_status == 'not archivable'")["dataset"]
     )
+    primary = {
+        name
+        for name, entry in config["data"].items()
+        if isinstance(entry, dict) and entry.get("source") == "primary"
+    }
+    offending = (primary & archived) - not_archivable - set(PRIMARY_EXCEPTIONS)
+    assert not offending, (
+        f"{sorted(offending)} read primary although an archive exists; set "
+        "source: archive in config.at.yaml or list the exception with its reason"
+    )
+    assert set(PRIMARY_EXCEPTIONS) <= primary & archived, "stale PRIMARY_EXCEPTIONS"
+
+
+def test_at_config_repeats_no_upstream_value() -> None:
+    """F-DA-06-REQ-01 criterion 6."""
+    upstream = _stack(UPSTREAM_STACK)["data"]
+    at = yaml.safe_load((ROOT / "config" / "config.at.yaml").read_text())["data"]
+    repeated = sorted(
+        name
+        for name, entry in at.items()
+        if name != "version_files" and upstream.get(name) == entry
+    )
+    assert not repeated, f"config.at.yaml repeats the upstream value of {repeated}"
 
 
 def test_at_rules_download_only_registered_sources() -> None:
-    """New data sources enter through the dataset registry (F-DA-01, F-DA-02)."""
+    """F-DA-02-REQ-01 criterion 6: AT rules download through the registry."""
     urls = {
         url
         for rule_file in (ROOT / "rules" / "pypsa-at").glob("*.smk")
@@ -205,7 +225,7 @@ def test_at_rules_download_only_registered_sources() -> None:
 
 
 def test_at_python_downloads_only_registered_sources() -> None:
-    """AT code that downloads itself takes its URL from the registry."""
+    """F-DA-02-REQ-01 criterion 6: AT code that downloads takes its URL from the registry."""
     pattern = re.compile(
         r"^\s*(import|from)\s+(requests|httpx|urllib\.request|urllib3)\b", re.M
     )
