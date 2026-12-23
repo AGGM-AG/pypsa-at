@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
+
+# Workstation with 4 CPUs and 31 GB of memory, for runs at 365H with HiGHS.
+# It describes the machine and does not select or set up one. Use:
+#
+#   pixi run snakemake all_at --profile profiles/workstation
+#
+# Runs at 3H and 1460seg need the production machine, not this profile.
+
+cores: 4
+
+# Jobs run in parallel only while their requests fit. 4 GB stay free for the
+# system. A rule that requests more than this limit runs alone.
+resources:
+  mem_mb: 28000
+
+# Measured peaks of a 365H run of the default configuration (AT35DE5,
+# December 2026, Snakemake benchmark files): solve 2.4 GB and 11 min per
+# horizon, compose 0.9 GB and 1 min. The requests are about twice the peak
+# memory, because Snakemake samples memory only every 30 s.
+set-resources:
+  solve_network_at:
+    mem_mb: 5000
+    runtime: 60
+  compose_network_at:
+    mem_mb: 2000
+    runtime: 15
+
+set-threads:
+  solve_network_at: 4
