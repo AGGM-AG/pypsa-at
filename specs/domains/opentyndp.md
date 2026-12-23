@@ -267,7 +267,7 @@ code follow the toggle together ([F-WF-02-REQ-02](workflow.md#f-wf-02-req-02--a-
 [F-OT-04](../FEATURE-MAP.md#f-ot-04), the operating data, the NTC flow limits, the TYNDP projects and the TYNDP H2 imports.
 With a block switched off, the model falls back to the upstream PyPSA-Eur / PyPSA-DE behaviour
 of that quantity, for example no corridors for the European fleet, no NTC flow limit on the
-borders, or the upstream `import H2` generator. The documentation states the
+borders, or no hydrogen import, because the upstream import options are off ([F-H2-01](../FEATURE-MAP.md#f-h2-01)). The documentation states the
 fallback per block.
 
 **Acceptance criteria.**

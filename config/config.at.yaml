@@ -442,7 +442,7 @@ mods:
 
   # TYNDP hydrogen import potentials; only used when sector.h2_topology_tyndp
   # and the H2 imports of sector.imports are enabled.
-  # enable: false: no TYNDP import corridor; hydrogen imports follow sector.imports.
+  # enable: false: no TYNDP import corridor and so no hydrogen import (sector.imports is off).
   tyndp_h2_imports:
     enable: true
 
