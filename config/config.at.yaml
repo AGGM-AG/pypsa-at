@@ -53,6 +53,8 @@ clustering:
     # mods/, evals/ and the TYNDP node mappings rely on.
     allow_ac_dc_mixing_in_bus_clusters: true
   temporal:
+    # Only one method may be active. An override with segments has to switch
+    # averaging off as well: {averaging: false, segmentation: 1460}
     averaging: 365h
 
 pypsa-de:

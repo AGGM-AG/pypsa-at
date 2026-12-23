@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 from plotly import graph_objects as go
 
 from evals.constants import DataModel
+from evals.fileio import Exporter
 from evals.plots.components import (
     BarTraceStyler,
     FileExporter,
@@ -25,6 +27,7 @@ from evals.utils import (
     rename_aggregate,
     scale,
     split_location_carrier,
+    temporal_resolution_label,
     to_duration_curve,
     trade_mask,
 )
@@ -1234,3 +1237,38 @@ def test_time_series_styler_style_axes_and_layout(minimal_ts_cfg):
     assert fig.layout.yaxis.title.text == "MWh"
     assert fig.layout.yaxis.gridcolor == "gainsboro"
     assert fig.layout.xaxis.ticklabelmode == "period"
+
+
+@pytest.mark.parametrize(
+    ("temporal", "expected"),
+    [
+        ({"averaging": "365h", "segmentation": False}, "365H"),
+        ({"averaging": "3h"}, "3H"),
+        ({"averaging": "1d"}, "24H"),
+        ({"averaging": False, "segmentation": 1460}, "1460seg"),
+        ({"averaging": False, "segmentation": False}, "1H"),
+    ],
+)
+def test_temporal_resolution_label(temporal, expected):
+    assert temporal_resolution_label(temporal) == expected
+
+
+@pytest.mark.parametrize(
+    "temporal",
+    [{"averaging": "365h", "segmentation": 1460}, {"representative": 3}],
+)
+def test_temporal_resolution_label_rejects_unsupported_settings(temporal):
+    with pytest.raises(ValueError, match="No resolution label"):
+        temporal_resolution_label(temporal)
+
+
+def test_run_json_names_the_segmented_resolution(tmp_path):
+    folder = tmp_path / "scenario" / "evaluation"
+    (folder / "JSON").mkdir(parents=True)
+    config = {
+        "clustering": {"temporal": {"averaging": False, "segmentation": 1460}},
+        "mods": {"modify_nuts3_shapes": {"clustering": "AT35DE5"}},
+    }
+    Exporter.write_run_json(folder, config)
+    run = json.loads((folder / "JSON" / "run.json").read_text())
+    assert run["scenario"] == "scenario - AT35DE5 1460seg"
