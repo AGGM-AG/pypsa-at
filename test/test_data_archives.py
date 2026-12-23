@@ -159,11 +159,16 @@ def test_production_reads_the_archive(dataset: str, config: dict) -> None:
 
 @pytest.mark.parametrize(
     "row",
-    [r for _, r in _supported(_registry().query("source == 'archive'")).iterrows()],
+    [
+        r
+        for _, r in _supported(_registry().query("source == 'archive'")).iterrows()
+        # a third-party archive is no AGGM archive: nothing to rebuild
+        if r["archive_status"] != "third-party archive"
+    ],
     ids=lambda r: f"{r['dataset']}-{r['version']}",
 )
 def test_archive_has_a_build_row(row: pd.Series) -> None:
-    """F-DA-07-REQ-01 criterion 1."""
+    """F-DA-07-REQ-01 criterion 1 (AGGM archives)."""
     builds = _registry().query(
         "dataset == @row.dataset and version == @row.version and source == 'build'"
     )

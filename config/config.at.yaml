@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: upstream-merge-v2026p11p1-365H
+  prefix: feat-f-ot-02-tyndp-extract-365H
   name:
   - AT_KN2040
   scenarios:
@@ -125,10 +125,11 @@ sector:
   # CO2 pipelines carry dense-phase CO2: compression costs and electricity are counted
   # (cost entry "CO2 dense phase compression" in data/pypsa-at/custom_costs.csv until technology-data >= v0.15.0)
   co2_network_liquefaction: true
-  imports:  # this is for renewable gas/H2/methanol/oil imports
-    enable: true
-    carriers_tyndp:
-    - H2
+  # Upstream green imports (import H2, NH3, methanol, oil, gas) and the PyPSA-DE
+  # import limit are off (F-H2-01, F-SF-08): hydrogen enters only through the
+  # TYNDP import corridors (mods.tyndp_h2_imports), which do not read this block.
+  imports:
+    enable: false
   transmission_efficiency:
     # all link carriers must be enabled and given an efficiency here
     # this ensures that bidirectional links (p_min_pu=-1) are split into two monodirectional pairs
@@ -267,6 +268,14 @@ data:
   energiemosaik-at:
     source: archive
     version: 2022-03
+  # raw TYNDP 2026 bundle, read only by the build path of tyndp-extract-at
+  tyndp_2026:
+    source: archive
+    version: "2026-11-11"
+  # the TYNDP extract every TYNDP consumer reads (F-OT-02-REQ-03)
+  tyndp-extract-at:
+    source: archive
+    version: 2026-11-11-v1
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
@@ -416,16 +425,26 @@ mods:
     # long-term energy in every catchment. Listed in hydro_residual_plants.csv.
     klien_residual_plants: true
 
+  # TYNDP data of the run (F-OT-02-REQ-02): one edition and one scenario for
+  # every TYNDP dataset, read from the TYNDP extract (data.tyndp-extract-at).
+  # enable: false: no TYNDP rule or download runs; the four TYNDP blocks below
+  # act as switched off, and hydro outside Austria keeps the upstream inflow
+  # and has no PEMMDB hydro corridor (Austria keeps KLIEN and E-Control).
+  tyndp:
+    enable: true
+    edition: 2026
+    scenario: NT+
+
   # TYNDP hydrogen import potentials; only used when sector.h2_topology_tyndp
-  # and the H2 imports of sector.imports are enabled
+  # and the H2 imports of sector.imports are enabled.
+  # enable: false: no TYNDP import corridor and so no hydrogen import (sector.imports is off).
   tyndp_h2_imports:
     enable: true
-    scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
+  # PEMMDB capacity bands outside AT/DE (F-OT-01) as rows of the corridor register.
+  # enable: false: no PEMMDB rows; the upstream potentials (p_nom_max) apply.
   PEMMDB_corridors:
     enable: true
-    tyndp_scenario: All  # All — default TYNDP 2024 scenario with complete list of techs.
-                         # Other options fail during runtime due to missing techs.
     skip_countries: ["AT", "DE"]  # use calibrations from PyPSA-DE/AT
 
   override_gas_storage_capacities:
@@ -444,10 +463,13 @@ mods:
     year: 2040               # 2030 | 2040
     ambition: medium         # low | medium | high
 
+  # TYNDP NTC per border and direction bound the cross-border flows at solve.
+  # enable: false: flows are bounded by the line and link ratings only (upstream).
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds
+  # enforce TYNDP NTC capacities as expansion lower bounds.
+  # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true
     years:

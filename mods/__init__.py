@@ -17,7 +17,6 @@ from typing import Any
 
 # public name -> submodule that defines it
 _SUBMODULES = {
-    "TYNDP_TO_PYPSA_LOCATION_TRANSMISSION": "mods.constants",
     "apply_annual_demand_overrides": "mods.demand.annual",
     "apply_custom_clustering": "mods.clustering.custom",
     "apply_electricity_base_load": "mods.demand.electricity",

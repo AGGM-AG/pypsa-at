@@ -16,17 +16,21 @@ from build_klien_nuts3_potentials_at import (
 )
 from shapely.geometry import box
 
-from mods.constants import TYNDP_TO_PYPSA_LOCATION
 from mods.constraints.corridor_register import validate_register
 from mods.constraints.corridors import prepare_corridors
 from mods.network.pemmdb import (
     aggregate_by_cluster_and_country,
     register_extendable_nuclear,
 )
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
+from test.conftest import TYNDP_ZONES_CSV
 
 # ---------------------------------------------------------------------------
 # PEMMDB band aggregation
 # ---------------------------------------------------------------------------
+
+
+TYNDP_LOCATIONS = resolve_tyndp_locations({}, False, read_tyndp_zones(TYNDP_ZONES_CSV))
 
 
 def _make_bands(rows: list[dict]) -> pd.DataFrame:
@@ -46,18 +50,18 @@ def test_basic_aggregation():
             },
         ]
     )
-    result = aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+    result = aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
     assert ("BE", "onwind") in result.index
     assert result.loc[("BE", "onwind"), "p_nom_min"] == 10.0
     assert result.loc[("BE", "onwind"), "p_nom_max"] == 50.0
 
 
 def test_multiple_tyndp_buses_sum_to_location():
-    # NO has three TYNDP nodes: NOS0, NOM1, NON1 → all map to "NO"
+    # NO has three TYNDP nodes: NOS1, NOM1, NON1 → all map to "NO"
     df = _make_bands(
         [
             {
-                "bus": "NOS0",
+                "bus": "NOS1",
                 "pypsa_eur_carrier": "onwind",
                 "p_nom_min": 100.0,
                 "p_nom_max": 200.0,
@@ -76,7 +80,7 @@ def test_multiple_tyndp_buses_sum_to_location():
             },
         ]
     )
-    result = aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+    result = aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
     assert result.loc[("NO", "onwind"), "p_nom_min"] == 180.0
     assert result.loc[("NO", "onwind"), "p_nom_max"] == 360.0
 
@@ -100,7 +104,7 @@ def test_sub_national_locations_kept_separate():
             },
         ]
     )
-    result = aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+    result = aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
     assert ("DK0", "onwind") in result.index
     assert ("DK1", "onwind") in result.index
     assert ("DK", "onwind") not in result.index
@@ -126,7 +130,7 @@ def test_skip_countries_filters_locations():
         ]
     )
     result = aggregate_by_cluster_and_country(
-        df, TYNDP_TO_PYPSA_LOCATION, skip_countries=["FR"]
+        df, TYNDP_LOCATIONS, skip_countries=["FR"]
     )
     assert ("BE", "onwind") in result.index
     assert ("FR", "onwind") not in result.index
@@ -144,7 +148,7 @@ def test_unmapped_bus_raises():
         ]
     )
     with pytest.raises(ValueError, match="TYNDP bus codes not in"):
-        aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+        aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
 
 
 def test_multiple_carriers():
@@ -164,7 +168,7 @@ def test_multiple_carriers():
             },
         ]
     )
-    result = aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+    result = aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
     assert ("PL", "onwind") in result.index
     assert ("PL", "solar rooftop") in result.index
 
@@ -180,7 +184,7 @@ def test_result_index_names():
             },
         ]
     )
-    result = aggregate_by_cluster_and_country(df, TYNDP_TO_PYPSA_LOCATION)
+    result = aggregate_by_cluster_and_country(df, TYNDP_LOCATIONS)
     assert result.index.names == ["location", "pypsa_eur_carrier"]
 
 
@@ -757,7 +761,8 @@ def _potential_snakemake(tmp_path, enable=True):
         input=SimpleNamespace(corridors=str(path)),
         params=SimpleNamespace(
             mods={
-                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]}
+                "tyndp": {"enable": True},
+                "PEMMDB_corridors": {"enable": enable, "skip_countries": ["AT", "DE"]},
             }
         ),
         wildcards=SimpleNamespace(horizon="2040"),

@@ -85,12 +85,13 @@ use rule compose_network_de as compose_network_at with:
             then=resources("industrial_demand_overrides.csv"),
         ),
         # former modify_prenetwork_at
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_trajectories=branch(
-            config_provider("mods", "PEMMDB_corridors", "enable"),
+            tyndp_enabled("PEMMDB_corridors"),
             then=resources("tyndp_trajectories.csv"),
         ),
         tyndp_transmission_trajectories=branch(
-            config_provider("mods", "tyndp_lower_bounds", "enable"),
+            tyndp_enabled("tyndp_lower_bounds"),
             then=resources("tyndp_transmission_trajectories.csv"),
         ),
         nuts3_buildings=branch(
@@ -112,9 +113,7 @@ use rule compose_network_de as compose_network_at with:
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)
-            and config_provider("sector", "imports", "enable")(w)
-            and "H2" in config_provider("sector", "imports", "carriers_tyndp")(w)
-            and config_provider("mods", "tyndp_h2_imports", "enable")(w),
+            and tyndp_enabled("tyndp_h2_imports")(w),
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
         heat_demand_nea_at=branch(

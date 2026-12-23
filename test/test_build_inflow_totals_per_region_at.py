@@ -1,49 +1,87 @@
 import build_inflow_totals_per_region_at as build
 import pandas as pd
 
-from mods.constants import TYNDP_TO_PYPSA_LOCATION
+from mods.utils import read_tyndp_zones, resolve_tyndp_locations
+from test.conftest import TYNDP_ZONES_CSV
+
+ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
+TYNDP_LOCATIONS = resolve_tyndp_locations({}, False, ZONES)
 
 
-def test_process_inflow_per_region_groups_regions_and_technologies():
-    inflow_df = pd.DataFrame(
-        {
-            "Run of River - Year Dependent": [1.0, 2.0, 10.0],
-            "Pondage - Year Dependent": [3.0, 4.0, 20.0],
-            "Reservoir - Year Dependent": [5.0, 6.0, 30.0],
-            "PS Open - Year Dependent": [7.0, 8.0, 40.0],
-            "PS Closed - Year Dependent": [9.0, 10.0, 50.0],
-        },
-        index=["DE00", "DEKF", "FR00"],
+def _inflow(node, technology, year, wscenario, value):
+    return {
+        "market_node": node,
+        "technology": technology,
+        "year": year,
+        "wscenario": wscenario,
+        "value": value,
+        "unit": "MWh/a",
+    }
+
+
+def _capacity(node, type_, year, value):
+    return {
+        "market_node": node,
+        "pemmdb_carrier": "Hydro",
+        "pemmdb_type": type_,
+        "quantity": "p_nom",
+        "unit": "MW",
+        "value": value,
+        "year": year,
+    }
+
+
+def test_extract_inflow_totals_tyndp_takes_the_weather_mean_of_the_first_year():
+    inflows = pd.DataFrame(
+        [
+            _inflow("FR00", "HRR", 2030, 1, 10.0),
+            _inflow("FR00", "HRR", 2030, 2, 30.0),
+            _inflow("FR00", "HPI", 2030, 1, 4.0),
+            _inflow("FR00", "HPI", 2030, 2, 6.0),
+            _inflow("FR00", "HRI", 2030, 1, 100.0),
+            _inflow("FR00", "HOL", 2030, 1, 7.0),
+            # a later TYNDP year is not read
+            _inflow("FR00", "HRR", 2040, 1, 999.0),
+        ]
     )
+    capacities = pd.DataFrame(
+        [
+            _capacity("FR00", "Run of River - Turbine", 2030, 50.0),
+            _capacity("FR00", "Pondage - Turbine", 2030, 5.0),
+            _capacity("FR00", "Reservoir - Turbine", 2030, 500.0),
+            _capacity("FR00", "Run of River - Turbine", 2040, 999.0),
+        ]
+    )
+    inflow_df, market_info_df = build.extract_inflow_totals_tyndp(inflows, capacities)
+    assert inflow_df.loc["FR00"].to_dict() == {"PHS": 7.0, "hydro": 100.0, "ror": 25.0}
+    assert market_info_df.loc["FR00"].to_dict() == {
+        "Run of River - MW": 50.0,
+        "Pondage - MW": 5.0,
+    }
 
+
+def test_process_inflow_per_region_groups_nodes_by_location():
+    inflow_df = pd.DataFrame(
+        {"ror": [1.0, 2.0, 10.0], "hydro": [5.0, 6.0, 30.0], "PHS": [7.0, 8.0, 40.0]},
+        index=["DE00", "DEKF_OFF", "FR00"],
+    )
     market_info_df = pd.DataFrame(
-        {
-            "market_node_a": [100, 200, 300],
-            "market_node_b": [1, 2, 3],
-        },
-        index=["DE00", "DEKF", "FR00"],
+        {"Run of River - MW": [100, 200, 300], "Pondage - MW": [1, 2, 3]},
+        index=["DE00", "DEKF_OFF", "FR00"],
     )
 
     result_inflow_df, result_market_info_df = build.process_inflow_per_region(
         inflow_df,
         market_info_df,
-        TYNDP_TO_PYPSA_LOCATION,
+        TYNDP_LOCATIONS,
     )
 
     expected_inflow_df = pd.DataFrame(
-        {
-            "ror": [10_000.0, 30_000.0],
-            "hydro": [11_000.0, 30_000.0],
-            "PHS": [34_000.0, 90_000.0],
-        },
+        {"ror": [3.0, 10.0], "hydro": [11.0, 30.0], "PHS": [15.0, 40.0]},
         index=["DE", "FR"],
     )
-
     expected_market_info_df = pd.DataFrame(
-        {
-            "market_node_a": [300, 300],
-            "market_node_b": [3, 3],
-        },
+        {"Run of River - MW": [300, 300], "Pondage - MW": [3, 3]},
         index=["DE", "FR"],
     )
 
@@ -51,7 +89,6 @@ def test_process_inflow_per_region_groups_regions_and_technologies():
         result_inflow_df.sort_index().sort_index(axis=1),
         expected_inflow_df.sort_index().sort_index(axis=1),
     )
-
     pd.testing.assert_frame_equal(
         result_market_info_df.sort_index(),
         expected_market_info_df.sort_index(),
@@ -88,6 +125,7 @@ def test_normalize_ror_normalizes_country_ror_inflow_using_powerplant_capacity()
         inflow_df,
         ppl,
         market_info_df,
+        {"XK": "RS"},
     )
 
     expected_inflow = pd.Series(
@@ -111,6 +149,20 @@ def test_normalize_ror_normalizes_country_ror_inflow_using_powerplant_capacity()
     assert region_to_country_mapping["AT01"] == "AT"
     assert region_to_country_mapping["AT02"] == "AT"
     assert region_to_country_mapping["AT03"] == "AT"
+
+
+def test_normalize_ror_drops_the_energy_without_pemmdb_capacity():
+    """FI in TYNDP 2026: run-of-river inflow, but no PEMMDB run-of-river capacity."""
+    inflow_df = pd.DataFrame({"ror": [13.0e6], "hydro": [5.0e6]}, index=["FI"])
+    ppl = pd.DataFrame(
+        {"bus": ["FI0", "FI0"], "carrier": ["ror", "hydro"], "p_nom": [1200.0, 3000.0]}
+    )
+    market_info_df = pd.DataFrame(
+        {"Run of River - MW": [0.0], "Pondage - MW": [0.0]}, index=["FI"]
+    )
+    result, _ = build.normalize_ror(inflow_df, ppl, market_info_df, {})
+    assert result.loc[("FI", "ror")] == 0.0
+    assert result.loc[("FI", "hydro")] == 5.0e6
 
 
 def test_distribute_inflow_to_powerplants_distributes_by_capacity_share():

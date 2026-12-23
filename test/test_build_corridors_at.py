@@ -46,6 +46,7 @@ def _snakemake(tmp_path, *, enable=True, pemmdb=True, adjustments=None, nuclear=
             planning_horizons=HORIZONS,
             corridors={"enable": enable, "tol": 0.1},
             pemmdb_enable=pemmdb,
+            tyndp_enable=True,
             adjustments=adjustments or {"electricity": False, "sector": False},
             projects={"nuclear_from_projects": nuclear},
         ),
