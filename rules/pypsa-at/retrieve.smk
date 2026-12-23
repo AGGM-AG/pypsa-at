@@ -209,15 +209,14 @@ def mirror_url(dataset, filename):
     return dataset["url"]
 
 
-if KFZ_BESTAND_AT["source"] in ["primary", "build", "archive"]:
+# Statistik Austria vehicle stock and municipality register: `primary` and
+# `build` download the published ODS file, which extract_*_at turns into the long
+# table; `archive` downloads that long table from Zenodo (F-DA-02, F-DA-07).
+if KFZ_BESTAND_AT["source"] in ["primary", "build"]:
 
     rule retrieve_kfz_bestand_at:
         input:
-            ods=storage(
-                mirror_url(
-                    KFZ_BESTAND_AT, f"kfz-bestand_{KFZ_BESTAND_AT['version']}.ods"
-                )
-            ),
+            ods=storage(KFZ_BESTAND_AT["url"]),
         output:
             ods=f"{KFZ_BESTAND_AT['folder']}/kfz-bestand_{KFZ_BESTAND_AT['version']}.ods",
         message:
@@ -225,23 +224,44 @@ if KFZ_BESTAND_AT["source"] in ["primary", "build", "archive"]:
         run:
             copy2(input["ods"], output["ods"])
 
+elif KFZ_BESTAND_AT["source"] == "archive":
 
-if STATISTIK_AT_REGIONS["source"] in ["primary", "build", "archive"]:
+    rule retrieve_kfz_bestand_at:
+        input:
+            csv=storage(f"{KFZ_BESTAND_AT['url']}/statistik-austria_kfz-bestand.csv"),
+        output:
+            csv=f"{KFZ_BESTAND_AT['folder']}/kfz_bestand_at.csv",
+        message:
+            "Retrieving the long-format Statistik Austria vehicle stock from Zenodo"
+        run:
+            copy2(input["csv"], output["csv"])
+
+
+if STATISTIK_AT_REGIONS["source"] in ["primary", "build"]:
 
     rule retrieve_statistik_at_regions_at:
         input:
-            ods=storage(
-                mirror_url(
-                    STATISTIK_AT_REGIONS,
-                    f"RegGemVz{STATISTIK_AT_REGIONS['version']}.ods",
-                )
-            ),
+            ods=storage(STATISTIK_AT_REGIONS["url"]),
         output:
             ods=f"{STATISTIK_AT_REGIONS['folder']}/RegGemVz{STATISTIK_AT_REGIONS['version']}.ods",
         message:
             "Retrieving Statistik Austria municipality register"
         run:
             copy2(input["ods"], output["ods"])
+
+elif STATISTIK_AT_REGIONS["source"] == "archive":
+
+    rule retrieve_statistik_at_regions_at:
+        input:
+            csv=storage(
+                f"{STATISTIK_AT_REGIONS['url']}/statistik-austria_gemeindeverzeichnis.csv"
+            ),
+        output:
+            csv=f"{STATISTIK_AT_REGIONS['folder']}/regions_at.csv",
+        message:
+            "Retrieving the long-format Statistik Austria municipality register from Zenodo"
+        run:
+            copy2(input["csv"], output["csv"])
 
 
 if ECONTROL["source"] in ["primary", "build", "archive"]:
