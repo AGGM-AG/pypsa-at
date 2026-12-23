@@ -10,7 +10,7 @@ import geopandas as gpd
 import pandas as pd
 import pypsa
 import pytest
-from build_klien_potentials_at import (
+from build_klien_nuts3_potentials_at import (
     map_to_nuts3_weighted,
     process_potential_file,
 )
@@ -367,7 +367,7 @@ def test_nuclear_corridor_below_the_fleet_keeps_the_fleet():
 
 
 # ---------------------------------------------------------------------------
-# KLIEN regional potential mapping (scripts/pypsa-at/build_klien_potentials_at.py)
+# KLIEN regional potential mapping (scripts/pypsa-at/build_klien_nuts3_potentials_at.py)
 # ---------------------------------------------------------------------------
 
 
@@ -529,8 +529,8 @@ def test_process_potential_file_aggregates_multiple_municipalities_into_nuts3(
         },
         crs="EPSG:4326",
     )
-    potential_path = tmp_path / "muni.geojson"
-    muni_gdf.to_file(potential_path, driver="GeoJSON")
+    potential_path = tmp_path / "muni.parquet"
+    muni_gdf.to_parquet(potential_path)
 
     nuts3_df = process_potential_file(str(potential_path), nuts3_shapes)
 
@@ -617,8 +617,8 @@ def test_process_potential_file_raises_when_no_c_prefix_columns(tmp_path):
         },
         crs="EPSG:4326",
     )
-    potential_path = tmp_path / "no_c_cols.geojson"
-    muni_gdf.to_file(potential_path, driver="GeoJSON")
+    potential_path = tmp_path / "no_c_cols.parquet"
+    muni_gdf.to_parquet(potential_path)
 
     with pytest.raises(ValueError, match=re.escape(str(potential_path))):
         process_potential_file(str(potential_path), nuts3_shapes)
