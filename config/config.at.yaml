@@ -247,7 +247,7 @@ data:
     source: primary
     version: latest
   energiemosaik-at:
-    source: primary
+    source: archive
     version: 2022-03
 
 wasserstoff_kernnetz:
