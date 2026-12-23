@@ -68,6 +68,9 @@ GRID_COST = {
 }
 STATE_KEY = "grid_project_state"
 STATE_COLUMNS = ["project_id", "component", "asset", "credited", "added", "offered"]
+# line type of new AC lines: the 380 kV type of lines.types in
+# config.default.yaml, which the base network gives every 380 kV line
+NEW_LINE_TYPE = "Al/St 240/40 4-bundle 380.0"
 NUTS1_TO_DE5 = {nuts1: de5 for de5, codes in DE5_GROUPS.items() for nuts1 in codes}
 
 
@@ -187,12 +190,7 @@ def corridor_asset(
     :
         The line of the bus pair (the largest one if there are parallel lines),
         or the extendable link of the carrier (else the largest link), or
-        ``None`` for a link corridor without an asset.
-
-    Raises
-    ------
-    ValueError
-        For an AC project between buses without a line (decision Q20).
+        ``None`` for a corridor without an asset.
     """
     c = "Line" if project["technology"] == "AC" else "Link"
     static = n.components[c].static
@@ -203,11 +201,6 @@ def corridor_asset(
         pair &= static["carrier"] == project["technology"]
     assets = static[pair]
     if assets.empty:
-        if c == "Line":
-            raise ValueError(
-                f"Grid project {project['project_id']}: no AC line between "
-                f"{bus0} and {bus1}; new AC lines are not supported."
-            )
         return None
     nominal = nominal_attrs[c]
     extendable = assets[assets[f"{nominal}_extendable"]]
@@ -379,7 +372,17 @@ def add_grid_projects(
         # links: the remaining capacity goes into a candidate link with the plan
         # cost (criterion 8); retrofits stay in the upstream asset, whose
         # constraint pairs methane and hydrogen links by position
-        if c == "Link" and (
+        if c == "Line" and asset is None:
+            # no candidate AC lines: an unbuilt line would still force equal
+            # voltage angles at its buses (Q20); FID lines are known (Q25)
+            planned = [pid for pid, rest in offered.items() if rest > 0]
+            if planned:
+                raise ValueError(
+                    f"Grid projects {planned}: no AC line between {bus0} and "
+                    f"{bus1}; a planned AC project needs an existing line."
+                )
+            asset_of = _add_project_line(n, bus0, bus1, added_total, length_factor)
+        elif c == "Link" and (
             asset is None
             or (offered_total > 0 and technology != "H2 pipeline retrofitted")
         ):
@@ -404,6 +407,76 @@ def add_grid_projects(
         f"{state['offered'].sum():.0f} MW offered."
     )
     return state
+
+
+def _add_project_line(
+    n: pypsa.Network, bus0: str, bus1: str, s_nom: float, length_factor: float
+) -> str:
+    """
+    Add a fixed AC line for FID projects between buses without a line.
+
+    The line has the 380 kV type, as many circuits as its capacity needs and
+    the reactance of that type and its length; it keeps the technology cost of
+    the AC corridors, as a merged line does.
+    """
+    name = f"AC {bus0} <-> {bus1} projects"
+    line_type = n.line_types.loc[NEW_LINE_TYPE]
+    v_nom = 380.0
+    num_parallel = s_nom / (np.sqrt(3) * v_nom * line_type["i_nom"])
+    length = _length(n, bus0, bus1, length_factor)
+    n.add(
+        "Line",
+        name,
+        bus0=bus0,
+        bus1=bus1,
+        carrier="AC",
+        type=NEW_LINE_TYPE,
+        v_nom=v_nom,
+        num_parallel=num_parallel,
+        length=length,
+        x=line_type["x_per_length"] * length / num_parallel,
+        r=line_type["r_per_length"] * length / num_parallel,
+        s_nom=s_nom,
+        s_nom_min=s_nom,
+        s_nom_max=s_nom,
+        s_nom_extendable=False,
+        lifetime=np.inf,
+    )
+    logger.info(f"Grid projects: new AC line {name} with {s_nom:.0f} MW.")
+    return name
+
+
+def check_project_rounding(projects: dict, solving_options: dict) -> None:
+    """
+    Fail if the project rounding and the upstream unit rounding are both on.
+
+    Parameters
+    ----------
+    projects
+        ``mods.projects``.
+    solving_options
+        ``solving.options``.
+
+    Raises
+    ------
+    ValueError
+        If ``mods.projects.rounding.enable`` is set while iterations run with
+        ``post_discretization.enable``.
+    """
+    rounding = projects.get("rounding", {}).get("enable", False)
+    upstream = not solving_options.get("skip_iterations", False) and (
+        solving_options.get("post_discretization", {}).get("enable", False)
+    )
+    if projects["enable"] and rounding and upstream:
+        raise ValueError(
+            "mods.projects.rounding.enable and solving.options.post_discretization."
+            "enable are both on with skip_iterations: false. The upstream step "
+            "rounds every extendable line and DC link to multiples of one unit "
+            "size per carrier and fixes it in the last iteration, so the "
+            "project rounding finds no expansion left to round, and merged "
+            "corridor assets are rounded as a whole instead of per project "
+            "(F-SC-06-REQ-02). Switch one of them off."
+        )
 
 
 def _add_candidate_link(

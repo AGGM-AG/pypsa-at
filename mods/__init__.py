@@ -32,6 +32,7 @@ _SUBMODULES = {
     "modify_prenetwork": "mods.network.common",
     "prepare_sector_network": "mods.network.common",
     "regulatory_rows": "mods.constraints.regulatory",
+    "check_project_rounding": "mods.network.grid_projects",
     "round_grid_projects": "mods.network.grid_projects",
 }
 

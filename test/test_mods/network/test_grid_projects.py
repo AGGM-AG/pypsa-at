@@ -23,6 +23,7 @@ from mods.network.grid_projects import (
     add_grid_projects,
     add_register_grid_projects,
     allocate_grid_projects,
+    check_project_rounding,
     due_grid_projects,
     freeze_grid,
     resolve_location,
@@ -262,10 +263,48 @@ def test_under_discussion_project_only_when_the_sector_includes_it(included, cou
     assert len(due_grid_projects(reg, 2030, cfg)) == count
 
 
-def test_ac_project_without_a_line_fails_naming_it():
-    """Decision Q20: no new AC lines."""
-    with pytest.raises(ValueError, match="Grid project G1: no AC line between"):
-        merge(network(), register(record(location1="DE212")))
+def test_planned_ac_project_without_a_line_fails_naming_it():
+    """Criterion 9: no candidate AC lines."""
+    reg = register(record(location1="DE212", source_status="in_permitting"))
+    with pytest.raises(ValueError, match=r"\['G1'\]: no AC line between AT111 and DE2"):
+        merge(network(), reg)
+
+
+def test_fid_ac_project_without_a_line_is_a_new_fixed_line():
+    """Criterion 9: a known line with its capacity and reactance."""
+    n = network()
+    state = merge(n, register(record(location1="DE212", capacity=1698.0)))
+    line = n.lines.loc["AC AT111 <-> DE2 projects"]
+    assert not line["s_nom_extendable"]
+    assert line["s_nom"] == line["s_nom_min"] == line["s_nom_max"] == 1698.0
+    assert line["num_parallel"] == pytest.approx(1.0, rel=1e-3)
+    assert line["x"] == pytest.approx(0.246 * line["length"], rel=1e-3)
+    assert state["asset"].tolist() == ["AC AT111 <-> DE2 projects"]
+
+
+@pytest.mark.parametrize(
+    ("skip_iterations", "upstream", "rounding", "fails"),
+    [
+        (False, True, True, True),
+        (True, True, True, False),
+        (False, False, True, False),
+        (False, True, False, False),
+    ],
+)
+def test_project_rounding_excludes_upstream_rounding(
+    skip_iterations, upstream, rounding, fails
+):
+    """Decision Q24 B: one setting per purpose, both at once fail."""
+    projects = {"enable": True, "rounding": {"enable": rounding, "threshold": 0.3}}
+    options = {
+        "skip_iterations": skip_iterations,
+        "post_discretization": {"enable": upstream},
+    }
+    if fails:
+        with pytest.raises(ValueError, match="Switch one of them off"):
+            check_project_rounding(projects, options)
+    else:
+        check_project_rounding(projects, options)
 
 
 def test_project_inside_one_bus_adds_nothing():

@@ -35,7 +35,7 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
-from mods import round_grid_projects
+from mods import check_project_rounding, round_grid_projects
 from mods.utils import (
     attach_provenance_to_network_meta,
     attach_resources_to_network_meta,
@@ -1512,6 +1512,9 @@ if __name__ == "__main__":
     # (F-SC-08-REQ-01).
     attach_provenance_to_network_meta(n)
     attach_resources_to_network_meta(n=n, snakemake=snakemake)
+    # project rounding and upstream post_discretization exclude each other
+    # (F-SC-06-REQ-02, decision Q24 B on PR #283)
+    check_project_rounding(snakemake.params.mods["projects"], cf_solving)
     # --- END: Block Maintained by PyPSA-AT ---
 
     # Determine solve mode
