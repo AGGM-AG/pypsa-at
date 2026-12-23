@@ -173,7 +173,8 @@ checks and is published as a GitHub release. A failed validation check does not 
 ([F-VC-05-REQ-04](validation-calibration.md#f-vc-05-req-04--a-failed-check-is-a-finding-never-a-reason-to-retune)). It consists of the tag, a change-log section, matching version
 information in the citation file and `README.md`, a documentation version for the tag, and a
 full-year 3H run of the baseline on the tagged commit, checked by a person before the release
-is announced.
+is announced. `RELEASE.md` lists the steps of a release in working order, each with a link to the
+requirement it comes from. A feature that adds a release step adds it there.
 
 **Acceptance criteria.**
 1. `CHANGELOG.AT.md` has a section headed with the release version and date. [I]
@@ -186,6 +187,8 @@ is announced.
    in the release notes. [I]
 6. Every check that [F-EQ-01-REQ-01](#f-eq-01-req-01--which-tests-run-when) lists for pull requests has passed on the tagged commit. [I]
 7. The release is published as a GitHub release of the repository. [I]
+8. `RELEASE.md` lists every release step the specification requires, and the steps were ticked off
+   for the release. [I]
 
 **Rationale and sources.** Keep a Changelog 1.1.0; Read the Docs *Versions*.
 
@@ -1587,7 +1590,8 @@ log check in CI.
 - **AGGM corporate-design styling of the documentation.** Reason: no design reference is part
   of the specification; the logo is enough for recognition ([F-EQ-10-REQ-04](#f-eq-10-req-04--the-documentation-carries-the-pypsa-at-logo)).
 - **The AGGM-internal regular-run pipelines.** Reason: operations outside the public
-  specification; [F-WF-10-REQ-01](workflow.md#f-wf-10-req-01--regular-runs-on-main) states only which runs exist.
+  specification; [F-WF-10-REQ-01](workflow.md#f-wf-10-req-01--regular-runs-on-main) states only which runs exist
+  and that failures are reported and results stored.
 
 ## Known shortcomings
 
