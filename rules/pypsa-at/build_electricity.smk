@@ -148,15 +148,43 @@ use rule build_renewable_profiles as build_renewable_profiles_onwind_raw_at with
 ruleorder: build_renewable_profiles_onwind_raw_at > build_renewable_profiles
 
 
+if KLIEN_POTENTIALS["source"] == "build":
+
+    rule build_klien_potentials_at:
+        input:
+            **{
+                key: rules.retrieve_klien_potentials_at.output[key]
+                for key in [
+                    "pv_buildings",
+                    "pv_ground_sealed",
+                    "pv_ground_unsealed",
+                    "wind",
+                ]
+            },
+            nuts3_shapes=resources("nuts3_shapes.geojson"),
+            code_files=at_code(scripts("pypsa-at/build_klien_potentials_at.py")),
+        output:
+            nuts3_buildings=resources("klien_potentials/nuts3_pv_buildings.csv"),
+            nuts3_ground=resources("klien_potentials/nuts3_pv_ground.csv"),
+            nuts3_wind=resources("klien_potentials/nuts3_wind.csv"),
+        log:
+            logs("build_klien_potentials_at.log"),
+        threads: 1
+        resources:
+            mem_mb=2000,
+        message:
+            "Building aggregated KLIEN potentials (PV + wind) from KLIEN GeoJSON sources"
+        script:
+            scripts("pypsa-at/build_klien_potentials_at.py")
+
+
 rule build_renewable_profiles_onwind_klien_at:
     input:
         profile_raw=resources("profile_{technology}-raw.nc"),
         profile_nuts3=branch(
             use_klien_onwind, resources("nuts3/profile_{technology}.nc"), []
         ),
-        klien_wind=branch(
-            use_klien_onwind, f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv", []
-        ),
+        klien_wind=branch(use_klien_onwind, klien_potentials_file("nuts3_wind.csv"), []),
         code_files=at_code(
             scripts("pypsa-at/build_renewable_profiles_onwind_klien_at.py")
         ),
@@ -802,7 +830,7 @@ rule build_gas_calibration_targets_at:
 rule build_onwind_brownfield_at:
     input:
         wind_production=f"{WIND_POWER_AT['folder']}/wind_prodction_at.xlsx",
-        nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
+        nuts3_wind=klien_potentials_file("nuts3_wind.csv"),
         costs=lambda w: resources(
             f"costs_{config_provider('planning_horizons',0)(w)}_processed.csv"
         ),

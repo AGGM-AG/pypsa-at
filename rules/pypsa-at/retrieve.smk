@@ -22,44 +22,56 @@ from mods.constants import NUTS2_CODES
 BUNDESLAENDER = list(NUTS2_CODES.keys())
 
 
+# KLIEN potentials (F-DA-02, F-DA-07): `build` downloads the raw KLIEN files from
+# GTIF Austria into the data folder, and build_klien_potentials_at aggregates the
+# PV and wind potentials to the model's NUTS3 regions under resources/; `archive`
+# downloads the aggregated tables from Zenodo. The hydro catchments are used as
+# published and land in the data folder for both sources.
+KLIEN_RAW_FILES = {
+    "pv_buildings": "pv/pv_buildings/pv_buildings_EEPOT_W23.geojson",
+    "pv_ground_sealed": "pv/pv_ground_mounted_sealed/pv_ground_mounted_sealed_EEPOT_W23.geojson",
+    "pv_ground_unsealed": "pv/pv_ground_mounted_unsealed/pv_ground_mounted_unsealed_EEPOT_W23.geojson",
+    "wind": "wind/wind_EEPOT_W23.geojson",
+    "hydro_pathway": "hydro/Hydro_EEPOT.csv",
+    "hydro_catchments": "hydro/hydro_EEPOT_W23.geojson",
+}
+# file names of the hydro catchments in the data folder, as in the archive
+KLIEN_HYDRO_FILES = {
+    "hydro_pathway": "catchments_hydro.csv",
+    "hydro_catchments": "catchments_hydro.geojson",
+}
+
+
+def klien_potentials_file(name):
+    """Path of one KLIEN table for either data source.
+
+    ``build`` reads the NUTS3 tables built under ``resources/klien_potentials/``,
+    ``archive`` the retrieved ``data/klien_potentials/archive/{version}/`` files.
+    The hydro catchments are always read from the data folder.
+    """
+    if KLIEN_POTENTIALS["source"] == "build" and name.startswith("nuts3_"):
+        return resources(f"klien_potentials/{name}")
+    return f"{KLIEN_POTENTIALS['folder']}/{name}"
+
+
 if KLIEN_POTENTIALS["source"] == "build":
 
-    rule build_klien_potentials_at:
+    rule retrieve_klien_potentials_at:
         input:
-            nuts3_shapes=resources("nuts3_shapes.geojson"),
-            pv_buildings=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_buildings/pv_buildings_EEPOT_W23.geojson"
-            ),
-            pv_ground_sealed=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_ground_mounted_sealed/pv_ground_mounted_sealed_EEPOT_W23.geojson"
-            ),
-            pv_ground_unsealed=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_ground_mounted_unsealed/pv_ground_mounted_unsealed_EEPOT_W23.geojson"
-            ),
-            wind=storage(f"{KLIEN_POTENTIALS['url']}/wind/wind_EEPOT_W23.geojson"),
+            **{
+                key: storage(f"{KLIEN_POTENTIALS['url']}/{path}")
+                for key, path in KLIEN_RAW_FILES.items()
+            },
         output:
-            nuts3_buildings=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
-            nuts3_ground=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
-            nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
+            **{
+                key: f"{KLIEN_POTENTIALS['folder']}/"
+                + KLIEN_HYDRO_FILES.get(key, Path(path).name)
+                for key, path in KLIEN_RAW_FILES.items()
+            },
         log:
-            logs_shared("build_klien_potentials_at.log"),
-        threads: 1
-        resources:
-            mem_mb=2000,
+            logs_shared("retrieve_klien_potentials_at.log"),
         message:
-            "Building aggregated KLIEN potentials (PV + wind) from KLIEN GeoJSON sources"
-        script:
-            scripts("pypsa-at/build_klien_potentials_at.py")
-
-    rule retrieve_klien_hydro_pathway_at:
-        input:
-            csv=storage(f"{KLIEN_POTENTIALS['url']}/hydro/Hydro_EEPOT.csv"),
-            geojson=storage(f"{KLIEN_POTENTIALS['url']}/hydro/hydro_EEPOT_W23.geojson"),
-        output:
-            csv=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.csv",
-            geojson=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
-        message:
-            "Retrieving the KLIEN hydropower catchments and pathway (GTIF Austria)"
+            "Retrieving the raw KLIEN potentials (PV, wind, hydro) from GTIF Austria"
         run:
             for key in input.keys():
                 copy2(input[key], output[key])
