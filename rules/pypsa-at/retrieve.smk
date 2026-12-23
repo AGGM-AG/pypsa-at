@@ -22,44 +22,45 @@ from mods.constants import NUTS2_CODES
 BUNDESLAENDER = list(NUTS2_CODES.keys())
 
 
+# KLIEN potentials (F-DA-02, F-DA-07): `build` downloads the raw KLIEN files from
+# GTIF Austria into the data folder, and build_klien_potentials_at converts them to
+# parquet in the same folder; `archive`
+# downloads that form from Zenodo. build_klien_nuts3_potentials_at aggregates the
+# PV and wind layers per scenario to resources/klien_potentials/.
+KLIEN_RAW_FILES = {
+    "pv_buildings": "pv/pv_buildings/pv_buildings_EEPOT_W23.geojson",
+    "pv_ground_sealed": "pv/pv_ground_mounted_sealed/pv_ground_mounted_sealed_EEPOT_W23.geojson",
+    "pv_ground_unsealed": "pv/pv_ground_mounted_unsealed/pv_ground_mounted_unsealed_EEPOT_W23.geojson",
+    "wind": "wind/wind_EEPOT_W23.geojson",
+    "hydro_catchments": "hydro/hydro_EEPOT_W23.geojson",
+}
+# Archived form: one file per raw file, read by every consumer for both sources
+KLIEN_FILES = {
+    "pv_buildings": "pv_buildings.parquet",
+    "pv_ground_sealed": "pv_ground_sealed.parquet",
+    "pv_ground_unsealed": "pv_ground_unsealed.parquet",
+    "wind": "wind.parquet",
+    "hydro_catchments": "catchments_hydro.parquet",
+}
+
+
 if KLIEN_POTENTIALS["source"] == "build":
 
-    rule build_klien_potentials_at:
+    rule retrieve_klien_potentials_at:
         input:
-            nuts3_shapes=resources("nuts3_shapes.geojson"),
-            pv_buildings=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_buildings/pv_buildings_EEPOT_W23.geojson"
-            ),
-            pv_ground_sealed=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_ground_mounted_sealed/pv_ground_mounted_sealed_EEPOT_W23.geojson"
-            ),
-            pv_ground_unsealed=storage(
-                f"{KLIEN_POTENTIALS['url']}/pv/pv_ground_mounted_unsealed/pv_ground_mounted_unsealed_EEPOT_W23.geojson"
-            ),
-            wind=storage(f"{KLIEN_POTENTIALS['url']}/wind/wind_EEPOT_W23.geojson"),
+            **{
+                key: storage(f"{KLIEN_POTENTIALS['url']}/{path}")
+                for key, path in KLIEN_RAW_FILES.items()
+            },
         output:
-            nuts3_buildings=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
-            nuts3_ground=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
-            nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
+            **{
+                key: f"{KLIEN_POTENTIALS['folder']}/raw/{Path(path).name}"
+                for key, path in KLIEN_RAW_FILES.items()
+            },
         log:
-            logs_shared("build_klien_potentials_at.log"),
-        threads: 1
-        resources:
-            mem_mb=2000,
+            logs_shared("retrieve_klien_potentials_at.log"),
         message:
-            "Building aggregated KLIEN potentials (PV + wind) from KLIEN GeoJSON sources"
-        script:
-            scripts("pypsa-at/build_klien_potentials_at.py")
-
-    rule retrieve_klien_hydro_pathway_at:
-        input:
-            csv=storage(f"{KLIEN_POTENTIALS['url']}/hydro/Hydro_EEPOT.csv"),
-            geojson=storage(f"{KLIEN_POTENTIALS['url']}/hydro/hydro_EEPOT_W23.geojson"),
-        output:
-            csv=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.csv",
-            geojson=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
-        message:
-            "Retrieving the KLIEN hydropower catchments and pathway (GTIF Austria)"
+            "Retrieving the raw KLIEN potentials (PV, wind, hydro) from GTIF Austria"
         run:
             for key in input.keys():
                 copy2(input[key], output[key])
@@ -68,23 +69,19 @@ elif KLIEN_POTENTIALS["source"] == "archive":
 
     rule retrieve_klien_potentials_at:
         input:
-            nuts3_buildings=storage(f"{KLIEN_POTENTIALS['url']}/nuts3_pv_buildings.csv"),
-            nuts3_ground=storage(f"{KLIEN_POTENTIALS['url']}/nuts3_pv_ground.csv"),
-            nuts3_wind=storage(f"{KLIEN_POTENTIALS['url']}/nuts3_wind.csv"),
-            hydro_pathway=storage(f"{KLIEN_POTENTIALS['url']}/catchments_hydro.csv"),
-            hydro_catchments=storage(
-                f"{KLIEN_POTENTIALS['url']}/catchments_hydro.geojson"
-            ),
+            **{
+                key: storage(f"{KLIEN_POTENTIALS['url']}/{name}")
+                for key, name in KLIEN_FILES.items()
+            },
         output:
-            nuts3_buildings=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
-            nuts3_ground=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
-            nuts3_wind=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
-            hydro_pathway=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.csv",
-            hydro_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.geojson",
+            **{
+                key: f"{KLIEN_POTENTIALS['folder']}/{name}"
+                for key, name in KLIEN_FILES.items()
+            },
         log:
             logs_shared("retrieve_klien_potentials_at.log"),
         message:
-            "Retrieving pre-aggregated KLIEN potentials (PV, wind, hydro) from archive"
+            "Retrieving the KLIEN potentials (PV, wind, hydro) from Zenodo"
         run:
             for key in input.keys():
                 copy2(input[key], output[key])
@@ -201,7 +198,18 @@ elif ANLAGENREGISTER["source"] == "archive":
             copy2(input.plants, output.plants)
 
 
-if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
+# Unmodified mirrors (F-DA-02, F-DA-07): the `primary` and `build` rows give the
+# URL of the raw file, the `archive` row the base URL of the Zenodo record.
+def mirror_url(dataset, filename):
+    if dataset["source"] == "archive":
+        return f"{dataset['url']}/{filename}"
+    return dataset["url"]
+
+
+# Statistik Austria vehicle stock and municipality register: `primary` and
+# `build` download the published ODS file, which extract_*_at turns into the long
+# table; `archive` downloads that long table from Zenodo (F-DA-02, F-DA-07).
+if KFZ_BESTAND_AT["source"] in ["primary", "build"]:
 
     rule retrieve_kfz_bestand_at:
         input:
@@ -213,8 +221,20 @@ if KFZ_BESTAND_AT["source"] in ["primary", "archive"]:
         run:
             copy2(input["ods"], output["ods"])
 
+elif KFZ_BESTAND_AT["source"] == "archive":
 
-if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
+    rule retrieve_kfz_bestand_at:
+        input:
+            csv=storage(f"{KFZ_BESTAND_AT['url']}/statistik-austria_kfz-bestand.csv"),
+        output:
+            csv=f"{KFZ_BESTAND_AT['folder']}/kfz_bestand_at.csv",
+        message:
+            "Retrieving the long-format Statistik Austria vehicle stock from Zenodo"
+        run:
+            copy2(input["csv"], output["csv"])
+
+
+if STATISTIK_AT_REGIONS["source"] in ["primary", "build"]:
 
     rule retrieve_statistik_at_regions_at:
         input:
@@ -226,8 +246,22 @@ if STATISTIK_AT_REGIONS["source"] in ["primary", "archive"]:
         run:
             copy2(input["ods"], output["ods"])
 
+elif STATISTIK_AT_REGIONS["source"] == "archive":
 
-if ECONTROL["source"] in ["primary", "archive"]:
+    rule retrieve_statistik_at_regions_at:
+        input:
+            csv=storage(
+                f"{STATISTIK_AT_REGIONS['url']}/statistik-austria_gemeindeverzeichnis.csv"
+            ),
+        output:
+            csv=f"{STATISTIK_AT_REGIONS['folder']}/regions_at.csv",
+        message:
+            "Retrieving the long-format Statistik Austria municipality register from Zenodo"
+        run:
+            copy2(input["csv"], output["csv"])
+
+
+if ECONTROL["source"] in ["primary", "build", "archive"]:
     # e-control.at spreads the files over two document folders, the Zenodo mirror is flat
     ECONTROL_FILES = {
         "typ": f"1811756/BeStGes-{ECONTROL['version']}_KW2EPLTyp.xlsx",
@@ -240,7 +274,7 @@ if ECONTROL["source"] in ["primary", "archive"]:
             **{
                 key: storage(
                     f"{ECONTROL['url']}/"
-                    + (path if ECONTROL["source"] == "primary" else Path(path).name)
+                    + (path if ECONTROL["source"] != "archive" else Path(path).name)
                 )
                 for key, path in ECONTROL_FILES.items()
             },
@@ -256,11 +290,11 @@ if ECONTROL["source"] in ["primary", "archive"]:
                 copy2(input[key], output[key])
 
 
-if GEONAMES_POSTAL_CODES_AT["source"] == "primary":
+if GEONAMES_POSTAL_CODES_AT["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_geonames_postal_codes_at:
         input:
-            zip_file=storage(GEONAMES_POSTAL_CODES_AT["url"]),
+            zip_file=storage(mirror_url(GEONAMES_POSTAL_CODES_AT, "AT.zip")),
         output:
             postal_codes=f"{GEONAMES_POSTAL_CODES_AT['folder']}/AT.txt",
         message:
@@ -303,13 +337,15 @@ if WIND_POWER_AT["source"] == "primary":
 
 
 # Energiemosaik Austria (BOKU) municipality data package. Licence CC BY-NC-SA
-# 3.0 AT (non-commercial, share-alike): the archive is downloaded at build
-# time only and is never committed to the repository or mirrored elsewhere.
-if ENERGIEMOSAIK_AT["source"] == "primary":
+# 3.0 AT (non-commercial, share-alike): the Zenodo mirror keeps that licence,
+# and results that read it carry it (F-DA-09-REQ-03).
+if ENERGIEMOSAIK_AT["source"] in ["primary", "build", "archive"]:
 
     rule retrieve_energiemosaik_at:
         input:
-            archive=storage(ENERGIEMOSAIK_AT["url"]),
+            archive=storage(
+                mirror_url(ENERGIEMOSAIK_AT, "Energiemosaik_Datenpaket_AT.zip")
+            ),
         output:
             archive=f"{ENERGIEMOSAIK_AT['folder']}/Energiemosaik_Datenpaket_AT.zip",
         log:

@@ -204,15 +204,20 @@ demand:
     apply_at_demand: true
 
 data:
+  # The AT registry (F-DA-01) follows the upstream file, so its rows win.
+  # YAML lists replace the upstream list, so the upstream file is repeated here.
+  version_files:
+  - data/versions.csv
+  - data/pypsa-at/versions.csv
   powerplants:
-    source: primary
+    source: archive
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
     version: 0.3-at
   klien_potentials:
     source: archive
-    version: 2026-v3
+    version: 2026-v4
   nea-at:
     source: archive
     version: 2025-v1
@@ -226,25 +231,41 @@ data:
     source: archive
     version: latest
   geonames-postal-codes-at:
-    source: primary  # downloaded from geonames.org, no Zenodo mirror for now
+    source: archive
     version: latest
   kfz-bestand-at:
-    source: primary
+    source: archive
     version: "2025"
   statistik-at-regions:
-    source: primary
+    source: archive
     version: "2025"
   heat_demand_at:
     source: primary
     version: v1
-  ffe_industry_load_profiles:
-    source: primary
+  # Upstream datasets that config.default.yaml reads from primary although an archive
+  # exists (F-DA-06-REQ-01): PyPSA-AT reads the archive. swiss_energy_balances and
+  # bfs_gdp_and_population keep the upstream primary: their archives are Wayback
+  # Machine snapshots, which refused connections in CI (PR #276).
+  bfs_road_vehicle_stock:
+    source: archive
+    version: latest
+  co2_removal_data:
+    source: archive
+    version: latest
+  copernicus_land_cover:
+    source: archive
+    version: latest
+  scigrid_gas:
+    source: archive
+    version: latest
+  synthetic_electricity_demand:
+    source: archive
     version: latest
   wind-production-at:
     source: primary
     version: latest
   energiemosaik-at:
-    source: primary
+    source: archive
     version: 2022-03
 
 wasserstoff_kernnetz:

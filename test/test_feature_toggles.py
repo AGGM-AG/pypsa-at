@@ -87,6 +87,7 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_industrial_demand_profiles_at": {"demand_profiles"},
     "build_kfz_bestand_at": {"use_nea_demand"},
     "retrieve_kfz_bestand_at": {"use_nea_demand"},
+    "extract_kfz_bestand_at": {"use_nea_demand"},
     "build_transport_demand_at": {"use_nea_demand"},
     "build_transport_pop_layout_at": {"use_nea_demand"},
     "patch_transport_demand_at": {"use_nea_demand"},

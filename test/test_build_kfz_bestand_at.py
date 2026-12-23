@@ -66,17 +66,26 @@ def source_input():
 
 @pytest.fixture
 def source_file(tmp_path, source_input):
-    path = tmp_path / "vehicle_stock.ods"
-
-    # read_source uses header=1, so the table starts on the second row.
-    with pd.ExcelWriter(path, engine="odf") as writer:
-        source_input.to_excel(
-            writer,
-            sheet_name="tab_7",
-            index=False,
-            startrow=1,
-        )
-
+    """Long vehicle-stock table as written by extract_kfz_bestand_at."""
+    path = tmp_path / "kfz_bestand_at.csv"
+    rows = source_input.rename(
+        columns={"Bundesland und Zulassungsbezirk": "district"}
+    ).set_index("district")
+    rows.index = rows.index.str.strip()
+    rows = rows.loc[
+        ["Wien", "Graz", "Post", "Bahn", "Polizei, Justizwache, Finanzverwaltung"]
+    ]
+    long = (
+        rows.replace({"-": 0})
+        .rename_axis(columns="vehicle_type")
+        .stack()
+        .rename("vehicles")
+        .reset_index()
+        .assign(federal_state="Wien", date="2025-12-31")
+    )
+    long[["federal_state", "district", "vehicle_type", "date", "vehicles"]].to_csv(
+        path, index=False
+    )
     return path
 
 
@@ -381,7 +390,7 @@ def test_main(tmp_path, source_file):
 
     snakemake = SimpleNamespace(
         input=SimpleNamespace(
-            ods=source_file,
+            kfz_bestand=source_file,
             regional_data=regional_file,
             transport_data_in=transport_input_file,
         ),

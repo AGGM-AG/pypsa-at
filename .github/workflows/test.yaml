@@ -106,7 +106,7 @@ jobs:
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: |
         echo "WEEK=$(date +'%Y%U')" >> $GITHUB_ENV # data
-        echo "VERSIONS_HASH=${{ hashFiles('data/versions.csv') }}" >> $GITHUB_ENV
+        echo "VERSIONS_HASH=${{ hashFiles('data/versions.csv', 'data/pypsa-at/versions.csv') }}" >> $GITHUB_ENV
 
     # Restore on every run (PR branches can read caches created on main),
     # but save only on main — see "Save data cache" below
