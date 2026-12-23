@@ -333,6 +333,15 @@ solving:
     gurobi-default:
       Seed: 123
 
+# upstream project lists (PyPSA-Eur transmission_projects). tyndp2020 is
+# replaced by the pinned TYNDP edition (F-OT-05); nep and manual stay for
+# Germany and the rest of Europe. Projects with an Austrian endpoint are
+# removed by filter_transmission_projects_at: Austrian corridors take their
+# projects from the register only (F-EG-05-REQ-01 criterion 5).
+transmission_projects:
+  include:
+    tyndp2020: false
+
 mods:
 
   # Year-dependent aviation demand factor (PyPSA-DE KN2045_Mix scenario
@@ -547,19 +556,33 @@ mods:
     # nuclear expands only through FID projects (F-PP-07); off until F-PP-07
     # adds the researched projects, so the PEMMDB nuclear band stays the bound
     nuclear_from_projects: false
+    # zero-or-full rounding of planned grid projects after the solve, with one
+    # more solve (F-SC-06-REQ-02 criterion 3); a project is built in full when
+    # the optimizer chose at least threshold times its capacity
+    rounding:
+      enable: false
+      threshold: 0.3
+    # grid_freeze: up to the last restricted year, grid capacity of the sector
+    # grows only through grid projects (F-SC-06-REQ-02 criterion 5); off until
+    # the domain features add their grid projects (decision D6 A on PR #279).
+    # The methane grid has its own freeze (modify_brownfield_gas_network_AT).
     sectors:  # sector of a project = mods.constants.PROJECT_SECTORS
       electricity:
         bounds: true
         under_discussion: false
+        grid_freeze: false
       methane:
         bounds: true
         under_discussion: false
+        grid_freeze: false
       hydrogen:
         bounds: true
         under_discussion: false
+        grid_freeze: false
       co2:
         bounds: true
         under_discussion: false
+        grid_freeze: false
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to

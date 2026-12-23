@@ -9,7 +9,7 @@ Solve rule extensions for AT-specific datasets.
 # Inputs of the solve whose tables reports (statistics store, evaluations,
 # IAMC export) read from the solved network; tables only tests read stay
 # out of n.meta (F-SC-08-REQ-01).
-REPORT_TABLES = ["energy_totals"]
+REPORT_TABLES = ["energy_totals", "grid_projects"]
 
 
 def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
@@ -30,6 +30,8 @@ use rule solve_network_de as solve_network_at with:
             config_provider("mods", "corridors", "enable"),
             resources("corridors.csv"),
         ),
+        # grid rows: identity of the projects merged into corridor assets
+        grid_projects=resources("projects.csv"),
         code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,

@@ -310,9 +310,35 @@ def _read_energy_totals(path: Path, snakemake: Snakemake) -> dict:
     )
 
 
+def _read_grid_projects(path: Path, snakemake: Snakemake) -> dict:
+    """
+    Read the grid projects of the project register (F-SC-06-REQ-02).
+
+    Parameters
+    ----------
+    path
+        The ``projects.csv`` register.
+    snakemake
+        The Snakemake object of the solve (unused).
+
+    Returns
+    -------
+    :
+        The grid rows in ``orient="tight"`` form; with
+        ``n.meta["grid_project_state"]`` they name the project behind every
+        merged corridor asset.
+    """
+    register = pd.read_csv(path)
+    if register.empty:
+        return register.to_dict(orient="tight")
+    grid = register[register["class"] == "grid"].reset_index(drop=True)
+    return grid.astype(object).where(grid.notna(), None).to_dict(orient="tight")
+
+
 # readers of the tables in REPORT_TABLES of rules/pypsa-at/solve.smk
 REPORT_TABLE_READERS: dict[str, Callable[[Path, Snakemake], dict]] = {
     "energy_totals": _read_energy_totals,
+    "grid_projects": _read_grid_projects,
 }
 
 

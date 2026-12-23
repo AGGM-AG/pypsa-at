@@ -617,7 +617,7 @@ complete European build-out.
 PMI flag: category 0 (PCI / PMI, FID or under construction), category 1 (planned, permitting),
 category 2 (under consideration). The categories map to
 the normalised register status of [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), and transmission projects enter the model as project
-components ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)). A scenario setting (SN) chooses which categories enter as fixed
+components ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)). A scenario setting (SN) chooses which categories enter as fixed
 components from their commissioning year: by default category 0, in the strict setting
 categories 0 and 1. Projects of the other categories are extendable components up to their
 capacity.
@@ -628,7 +628,7 @@ capacity.
 2. With the default setting only category 0 projects are fixed components; with the strict
    setting categories 0 and 1. [T]
 3. Projects of the other categories are extendable components between zero and their capacity
-   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)); category 2 projects enter only where the sector includes
+   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)); category 2 projects enter only where the sector includes
    `under_discussion` projects. [T]
 
 **Rationale and sources.** Source statuses: ENTSO-E Guidance for Applicants (2025-02-06);

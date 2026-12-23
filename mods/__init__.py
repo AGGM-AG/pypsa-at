@@ -27,9 +27,12 @@ _SUBMODULES = {
     "constraint_ntc_flow_limits": "mods.constraints.tyndp",
     "constraint_renewable_balance": "mods.constraints.eag",
     "filter_inter_regional_lines": "mods.network.osm_lines",
+    "filter_transmission_projects": "mods.network.upstream_projects",
     "modify_prenetwork": "mods.network.common",
     "prepare_sector_network": "mods.network.common",
     "regulatory_rows": "mods.constraints.regulatory",
+    "check_project_rounding": "mods.network.grid_projects",
+    "round_grid_projects": "mods.network.grid_projects",
 }
 
 __all__ = sorted(_SUBMODULES)

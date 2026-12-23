@@ -10,7 +10,7 @@
 | [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) | Constraint expressions come from the PyPSA statistics accessor and are checked after the solve. |
 | [F-SC-05-REQ-01](#f-sc-05-req-01--no-negative-loads) | No Load is negative, except process emissions; a remaining negative Load fails the run. |
 | [F-SC-06-REQ-01](#f-sc-06-req-01--shared-infrastructure-project-register) | One register holds every known infrastructure project with its status, year and source. |
-| [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components) | Each grid project is its own line or link with its own cost and build year. |
+| [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) | Each grid project enters the asset of its bus pair with its own capacity, cost and build year. |
 | [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) | Non-grid projects form corridors per technology; only FID capacity is certain to be built. |
 | [F-SC-07-REQ-01](#f-sc-07-req-01--existing-capacity-carries-no-capital-cost-in-the-objective) | Existing capacity carries no capital cost in the objective. |
 | [F-SC-08-REQ-01](#f-sc-08-req-01--the-solved-network-carries-its-commit-and-input-tables) | The solved network carries its commit and input tables. |
@@ -410,8 +410,8 @@ are `FID` (final investment decision taken, or under construction), `planned` (i
 authoritative plan without FID, for example in permitting or ENTSOG "Advanced") and
 `under_discussion` (proposed but not in an authoritative plan, for example TYNDP "under
 consideration" or ENTSOG "Less-Advanced"). The register has no planning horizons; how projects
-enter the model is [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components) (grid) and [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) (non-grid). The register is
-consumed by [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components), [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors), [F-EG-05](../FEATURE-MAP.md#f-eg-05), [F-GG-03-REQ-01](gasgrid.md#f-gg-03-req-01--known-gas-infrastructure-projects), [F-GG-05-REQ-01](gasgrid.md#f-gg-05-req-01--gas-supply-split-by-source-and-route), [F-PP-07](../FEATURE-MAP.md#f-pp-07)
+enter the model is [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) (grid) and [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) (non-grid). The register is
+consumed by [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), [F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors), [F-EG-05](../FEATURE-MAP.md#f-eg-05), [F-GG-03-REQ-01](gasgrid.md#f-gg-03-req-01--known-gas-infrastructure-projects), [F-GG-05-REQ-01](gasgrid.md#f-gg-05-req-01--gas-supply-split-by-source-and-route), [F-PP-07](../FEATURE-MAP.md#f-pp-07)
 and [F-SF-07-REQ-01](synthetic-fuels.md#f-sf-07-req-01--existing-sf-plants-as-brownfield).
 
 Every asset class has exactly one way into the model and every corridor exactly one source of
@@ -437,10 +437,17 @@ project. The rule keeps a project from entering twice through two mechanisms.
 5. A project without a commissioning year fails the build before the solve, naming the
    project; a sourced override row in the AT project data supplies the year. [T]
 6. A project commissioned at or before the base year is brownfield, not a project: it is
-   excluded from the bounds and reported against the brownfield data of its domain. [T]
+   excluded from the bounds and reported against the brownfield data of its domain. For a grid
+   project the limit is the snapshot year of the pinned grid dataset instead of the base year;
+   grid projects commissioned after the base year and at or before the snapshot year are listed
+   for review. [T]
 7. No corridor receives both a project component and a project-derived capacity bound, and no
    corridor receives projects from both the register and an upstream project list; a violation
    fails the build naming the corridor. [T]
+8. Grid project locations are NUTS codes (NUTS 3 in Austria, NUTS 1 or finer in Germany, the
+   country code elsewhere) or the node label of an island split, and resolve to one bus in every
+   supported clustering; a location that resolves to no bus or to several fails the build naming
+   the project. [T]
 
 **Rationale and sources.** The list sits in SC and feeds the corridor register
 (`corridors.csv`), with [F-EG-05](../FEATURE-MAP.md#f-eg-05) and [F-GG-03](../FEATURE-MAP.md#f-gg-03) as consumers. Its asset classes are power lines, gas
@@ -457,38 +464,42 @@ distribution system operators (VNEP), AGGM (LFiP, KNEP), E-Control (KNEP approva
 **Benefit / effort.** High: committed and candidate capacity stay distinct across domains.
 High: shared register, source mappings and coordination with five domains.
 
-### F-SC-06-REQ-02 — Grid projects as separate components
+### F-SC-06-REQ-02 — Grid projects in merged corridor assets
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
 | AT / EU | MUST | [T] [I] | [F-SC-06](../FEATURE-MAP.md#f-sc-06); [F-EG-05](../FEATURE-MAP.md#f-eg-05); [F-GG-02](../FEATURE-MAP.md#f-gg-02); [F-GG-03](../FEATURE-MAP.md#f-gg-03); [F-EQ-06](../FEATURE-MAP.md#f-eq-06); PyPSA-Eur `transmission_projects` (`manual` list); `solving.options.post_discretization` |
 
-**User story.** As an AGGM modeller, I want each grid project in the model as its own line or
-link with its own cost and build year, so that results show which corridor is built and the
-regulated grid plans are respected.
+**User story.** As an AGGM modeller, I want each grid project in the model with its own
+capacity, cost and build year, so that results show which project is built and the regulated
+grid plans are respected.
 
-**Description.** Each grid project becomes its own `Line` or `Link` with its identity,
-capacity and cost, following the PyPSA-Eur TYNDP project list; the commissioning year is its
-`build_year`. An FID project is a non-extendable vintage. Outside Austria and Germany the realisation
+**Description.** Each grid project enters in every planning horizon at or after its
+commissioning year, which is its `build_year`, in the asset of its bus pair and carrier.
+Capacity counted as built (an FID project, or a planned project built in an earlier horizon) is
+fixed in that asset; the remaining capacity of the planned projects is the upper bound of its
+extendable part. The register reaches the solved network as a report table, so the capacity
+built per project can be read from every solved network. A planned AC project needs an existing line
+between its two buses, as upstream offers no candidate AC lines; an FID AC project between
+buses without a line enters as a new fixed line. DC links and pipelines may open a new
+corridor. Outside Austria and Germany the realisation
 category of [F-OT-05-REQ-02](opentyndp.md#f-ot-05-req-02--realisation-categories-and-a-strictness-switch) decides
 which electricity projects are fixed like FID projects; by default these are also the PCI / PMI
 projects without FID. A planned project is extendable
-between zero and its capacity, and `post_discretization` rounds the result to zero or full
-capacity. The rounding runs when iterations are on (`solving.options.skip_iterations: false`),
-as for the hydrogen pipes of [F-H2-06-REQ-01](h2.md#f-h2-06-req-01--whole-pipe-retrofit-decisions); a project not built in its commissioning horizon stays a candidate in every later
+between zero and its capacity, and the result is rounded to zero or full capacity per project. The rounding runs after the solve when the project rounding is enabled, followed by one more
+solve, as for the hydrogen pipes of [F-H2-06-REQ-01](h2.md#f-h2-06-req-01--whole-pipe-retrofit-decisions); a project not built in its commissioning horizon stays a candidate in every later
 horizon. Up to the last restricted year of the sector ([F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) criterion 5), grid projects
 are the only way grid capacity grows: they are the known projects of the Austrian
 methane grid freeze ([F-GG-02-REQ-01](gasgrid.md#f-gg-02-req-01--frozen-methane-grid-up-to-the-last-restricted-year)) and replace the percentage cap. A
 repurposing project moves capacity from the source carrier to the target carrier. The grid
 projects are consumed by [F-EG-05](../FEATURE-MAP.md#f-eg-05), [F-GG-03-REQ-01](gasgrid.md#f-gg-03-req-01--known-gas-infrastructure-projects) and [F-GG-02-REQ-01](gasgrid.md#f-gg-02-req-01--frozen-methane-grid-up-to-the-last-restricted-year).
 
-All grid projects of every carrier share one table in the format of the PyPSA-Eur
-transmission-projects lists (endpoints as coordinates or buses, capacity, source status,
-`build_year`, tags), extended by a `carrier` column. Power lines and DC links reach the model
-through the upstream `transmission_projects` mechanism as its `manual` list; methane, hydrogen
-and CO2 pipelines are created from the same table at compose, where PyPSA-Eur builds those
-networks. The upstream `nep` list stays on for Germany; the upstream `tyndp2020` list is off, because
-the projects of the pinned TYNDP edition replace it
+All grid projects of every carrier are rows of the project register
+([F-SC-06-REQ-01](#f-sc-06-req-01--shared-infrastructure-project-register)) and enter at compose,
+where PyPSA-Eur builds the pipeline networks and after the clustering that would merge project
+lines with existing ones. The upstream `nep` and `manual` lists stay on for the corridors
+outside Austria; upstream projects with an Austrian endpoint are removed before they enter. The
+upstream `tyndp2020` list is off, because the projects of the pinned TYNDP edition replace it
 ([F-OT-05-REQ-01](opentyndp.md#f-ot-05-req-01--tyndp-storage-and-transmission-projects-outside-austria-and-germany)). No upstream list adds a project touching Austria ([F-EG-05-REQ-01](electricitygrid.md#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year)).
 
 At the pinned SHA transmission expansion was capped by the
@@ -497,14 +508,18 @@ because fixed limits compound per horizon, so transmission expansion is unbounde
 is implemented.
 
 **Acceptance criteria.**
-1. Each grid project is one `Line` or `Link` with its identity, capacity, cost and
-   `build_year` equal to its commissioning year. [T]
-2. An FID project, or one fixed by its realisation category, is a non-extendable vintage from its
-   commissioning year; the optimizer has no build/no-build or capacity choice. [T]
-3. A planned project is extendable between zero and project capacity; `post_discretization`
-   rounds `s_nom_opt` (`Line`) or `p_nom_opt` (`Link`) to zero or full capacity and iterates
-   when iterations are on (`solving.options.skip_iterations: false`). A project not built in its commissioning horizon remains a candidate in every later horizon.
-   [T]
+1. Each grid project has its identity, capacity, cost and `build_year` equal to its
+   commissioning year in the solved network; from that year on its capacity is in the asset of
+   its bus pair and carrier, and the capacity built per project is readable from the solved
+   network. [T]
+2. An FID project, or one fixed by its realisation category, is fixed capacity of its asset from
+   its commissioning year; the optimizer has no build/no-build or capacity choice. [T]
+3. The remaining capacity of a planned project is the upper bound of the extendable part of its
+   asset; when the project rounding is enabled, the result is rounded to zero or full capacity
+   per project and the network is solved again. Enabling the project rounding together with the
+   upstream unit rounding (`solving.options.post_discretization`) in iterative solves fails before
+   the solve, naming both settings. A project not built, or built only in part, in
+   its commissioning horizon remains a candidate for the rest in every later horizon. [T]
 4. An `under_discussion` project is treated as planned when the sector includes
    `under_discussion` projects ([F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) criterion 5); otherwise it is absent. [T]
 5. Up to the last restricted year of the sector, no grid capacity is added except through
@@ -513,16 +528,28 @@ is implemented.
 6. A repurposing project counts toward the target carrier's asset and removes the capacity it
    converts from the source carrier's asset: for a hydrogen pipeline, the hydrogen capacity divided by
    the retrofit ratio ([F-GG-08-REQ-02](gasgrid.md#f-gg-08-req-02--hydrogen-repurposing-coupled-to-methane-capacity)). [T]
-7. One table in the upstream transmission-projects format with a `carrier` column serves every
-   grid carrier; power lines and DC links enter through the upstream `manual` list, pipelines
-   at compose; a project that enters twice fails the build naming it. [T] [I]
+7. The project register serves every grid carrier and its projects enter at compose; an upstream
+   project with an Austrian endpoint is removed and reported; a project that enters twice fails
+   the build naming it. [T] [I]
 8. A pipeline project has the length of its node pair ([F-GG-10-REQ-02](gasgrid.md#f-gg-10-req-02--one-length-per-node-pair-for-every-pipeline)). A
    project with a published plan cost carries that cost as its total, independent of the
    length; a project without one costs the per-km cost of its class (new build or repurposing)
    times that length. [T]
+9. A planned AC project between two buses without an existing line fails the build naming the
+   project and the buses; an FID AC project between them is a new non-extendable line with its
+   capacity and the reactance of its line type and length. [T]
+10. While grid projects are enabled, a base grid holding lines or links tagged as under
+    construction fails the build naming them. [T]
 
-**Rationale and sources.** Grid projects differ in cost and route, so they stay separate
-components. Zero-or-full rounding mirrors how a line or pipeline is built. The 25 % line-volume
+**Rationale and sources.** Grid projects differ in cost and route, so each keeps its identity
+and cost; they share one asset per bus pair because parallel assets between the same buses make
+the solve harder and an extendable AC line at zero capacity distorts the flows of its parallel
+lines (owner decisions on PR #283, 2026-12-23). Upstream offers no new AC candidate lines for the
+same reason; a line with known capacity has no such effect. The project rounding has its own
+setting, because the upstream unit rounding rounds whole assets and would fix merged corridor
+assets before the projects are rounded. OSM records what was built by its snapshot, so grid projects up to that year are
+already in the base grid; an entity under construction in the archive could be an FID project a
+second time. Zero-or-full rounding mirrors how a line or pipeline is built. The 25 % line-volume
 cap is an interim measure; the project register is the only bound on transmission expansion up to the last restricted year, and afterwards expansion is free at the technology cost. PyPSA-AT
 extends the existing upstream mechanism instead of building a second one and lets it carry gas,
 hydrogen and CO2 pipeline projects as well; PyPSA-Eur's `transmission_projects` handles status
@@ -729,7 +756,7 @@ generator per region and carrier, one switch and a report.
 |---|---|---|
 | Hook H3 for constraint registration; the `enable` toggles of the feeding features (the toggle selects inputs with `branch()` and the code reads the same key); the extra-functionality script as a solve input; the solver-licence resource | WF §7 ([F-WF-02](../FEATURE-MAP.md#f-wf-02), [F-WF-02-REQ-02](workflow.md#f-wf-02-req-02--a-toggle-switches-the-graph-and-the-code-together), [F-WF-04](../FEATURE-MAP.md#f-wf-04), [F-WF-04-REQ-01](workflow.md#f-wf-04-req-01--network-changes-at-the-latest-possible-hook), [F-WF-07-REQ-01](workflow.md#f-wf-07-req-01--rules-declare-all-at-code-they-load), [F-WF-13-REQ-01](workflow.md#f-wf-13-req-01--solver-licences-limit-concurrent-solves)) | entry point [F-SC-01-REQ-01](#f-sc-01-req-01--single-austrian-constraint-entry-point) |
 | Only the myopic solve is supported; a configuration with another foresight fails before any job starts | WF §7 ([F-WF-04-REQ-01](workflow.md#f-wf-04-req-01--network-changes-at-the-latest-possible-hook) criterion 3) | none |
-| TYNDP interconnector projects at Austrian borders and the APG / DSO domestic projects; NTC flow limits; last restricted year of the electricity sector (key shared with the gas grid) | EG §4.2 ([F-EG-05-REQ-01](electricitygrid.md#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](electricitygrid.md#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans), [F-EG-06-REQ-01](electricitygrid.md#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot), [F-EG-12-REQ-01](electricitygrid.md#f-eg-12-req-01--brownfield-plus-projects-up-to-the-last-restricted-year-free-expansion-after)) | grid projects of the register, one component each by commissioning year ([F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components)); corridors between non-Austrian zones keep the upstream PyPSA-Eur project lists; NTC flow limits are directed snapshot-scope rows `A->B` with `accessor=transmission` and `bus_carrier=AC`, one per border and direction ([F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 3); no capacity floor exists next to the components |
+| TYNDP interconnector projects at Austrian borders and the APG / DSO domestic projects; NTC flow limits; last restricted year of the electricity sector (key shared with the gas grid) | EG §4.2 ([F-EG-05-REQ-01](electricitygrid.md#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](electricitygrid.md#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans), [F-EG-06-REQ-01](electricitygrid.md#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot), [F-EG-12-REQ-01](electricitygrid.md#f-eg-12-req-01--brownfield-plus-projects-up-to-the-last-restricted-year-free-expansion-after)) | grid projects of the register, one component each by commissioning year ([F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)); corridors between non-Austrian zones keep the upstream PyPSA-Eur project lists; NTC flow limits are directed snapshot-scope rows `A->B` with `accessor=transmission` and `bus_carrier=AC`, one per border and direction ([F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 3); no capacity floor exists next to the components |
 | Gas pipeline, storage and LNG projects; the frozen methane grid; flow bounds of gas corridors; the storage filling obligation | GG §4.10 ([F-GG-02-REQ-01](gasgrid.md#f-gg-02-req-01--frozen-methane-grid-up-to-the-last-restricted-year), [F-GG-03-REQ-01](gasgrid.md#f-gg-03-req-01--known-gas-infrastructure-projects), [F-GG-05-REQ-01](gasgrid.md#f-gg-05-req-01--gas-supply-split-by-source-and-route), [F-GG-14-REQ-01](gasgrid.md#f-gg-14-req-01--storage-filling-obligations-and-strategic-reserve)) | pipeline projects are grid projects, storage and LNG projects are corridors; projects are the known additions to the frozen methane grid; a flow bound of a gas corridor, where GG sets one, is a directed row ([F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 3); the filling obligation is date-specific and outside the register |
 | Hydro corridors and hydro projects | HY §4.4 ([F-HY-03-REQ-01](hydropower.md#f-hy-03-req-01--hydro-corridors-outside-austria-from-pemmdb-per-horizon), [F-HY-09-REQ-01](hydropower.md#f-hy-09-req-01--austrian-storage-hydro-fixed-volumes-project-bound-turbines-and-pumps)) | hydro corridors are `capacity` rows and their writer produces the register format ([F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register) criterion 1, no transitional reader); hydro projects are non-grid projects |
 | Hydrogen pipelines, storage, electrolysers and Austrian electrolysis projects; flow bounds of hydrogen corridors | H2 §4.11 ([F-H2-02-REQ-01](h2.md#f-h2-02-req-01--tyndp-hydrogen-projects-as-the-european-project-source), [F-H2-05-REQ-01](h2.md#f-h2-05-req-01--electrolysis-siting-free-in-austria-with-the-1-gw-floor-banded-in-europe)) | pipelines are grid projects; storage and electrolysers are non-grid; Austrian electrolysis projects are FID vintages of the generic SC step ([F-SC-06-REQ-03](#f-sc-06-req-03--non-grid-projects-as-technology-corridors) criterion 2); a flow bound of a hydrogen corridor, where H2 sets one, is a directed row ([F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) criterion 3) |
@@ -781,7 +808,7 @@ generator per region and carrier, one switch and a report.
 |---|---|---|
 | Infeasibility diagnostics: a failed solve names the AT constraints involved | [F-PF-01](../FEATURE-MAP.md#f-pf-01) | SC / PF |
 | Network development plans and gas grid plans of Austria's neighbours as further project sources | SC domain | SC / PP |
-| Whole-project decisions for planned pipeline projects: a corridor-consistent rule for the zero-or-full rounding of [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components) criterion 3, so that no corridor loses a link that did not make the cut | H2 domain | SC |
+| Whole-project decisions for planned pipeline projects: a corridor-consistent rule for the zero-or-full rounding of [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) criterion 3, so that no corridor loses a link that did not make the cut | H2 domain | SC |
 | A `snapshots` filter column of the register for bounds that hold on a subset of snapshots (a date, a season), which would bring the GG filling obligation into the register once a second consumer needs it | — | SC |
 | `storage_level` for `StorageUnit` once PyPSA exposes the state of charge through the statistics expressions | [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) | SC |
 
@@ -790,7 +817,7 @@ generator per region and carrier, one switch and a report.
 | Source | Used for | Retrieved |
 |---|---|---|
 | PyPSA 1.3.0, statistics expressions accessor `n.optimize.expressions` (`pypsa/optimization/expressions.py`) | [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) | 2026-10-30 |
-| PyPSA-Eur v2026.09.0, `transmission_projects` (`tyndp2020`, `nep` and `manual` lists) | [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-as-separate-components) | 2026-10-23 |
+| PyPSA-Eur v2026.09.0, `transmission_projects` (`tyndp2020`, `nep` and `manual` lists) | [F-SC-06-REQ-02](#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) | 2026-10-23 |
 | PyPSA-DE extra functionality (`scripts/pypsa-de/additional_functionality.py`, `add_capacity_limits`, `limits_capacity_*`, `limits_volume_*`) | [F-SC-01-REQ-01](#f-sc-01-req-01--single-austrian-constraint-entry-point), [F-SC-02-REQ-01](#f-sc-02-req-01--one-corridor-register), [F-SC-02-REQ-03](#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) | — |
 | ENTSO-E TYNDP projects | [F-SC-06-REQ-01](#f-sc-06-req-01--shared-infrastructure-project-register) | — |
 | APG Netzentwicklungsplan (NEP); Austrian distribution system operators' network development plans (VNEP) | [F-SC-06-REQ-01](#f-sc-06-req-01--shared-infrastructure-project-register) | — |

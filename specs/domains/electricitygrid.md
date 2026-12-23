@@ -297,7 +297,7 @@ name the project behind it.
 
 **Description.** The projects of the project list of the pinned TYNDP edition that cross the
 Austrian border are grid projects of the register ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register);
-[F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components), grid
+[F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), grid
 projects as separate components): each project is one `Line`
 (or `Link` for a DC project) with its capacity increase per direction, its cost, its
 commissioning year as `build_year` and the normalized status mapped from the TYNDP status
@@ -322,13 +322,13 @@ component mechanism.
    exists only in horizons at or after its commissioning year. [T]
 2. An `FID` project is a non-extendable component; a `planned` project is extendable between
    zero and its capacity with post-discretization; an `under_discussion` project exists only
-   when the sector includes `under_discussion` projects ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)). [T]
+   when the sector includes `under_discussion` projects ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)). [T]
 3. A project without known substations is placed between the buses of the highest-capacity
    existing line or link of its border, and the placement is documented per project. [T] [I]
 4. The NTC of the border rises by the project's capacity increase per direction only in the
    horizons in which the component exists; a project excluded by status raises neither. [T]
 5. No project of an upstream PyPSA-Eur list (`tyndp2020`, `nep`, or `manual` rows that are
-   not the register's) touches Austria, per [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register) criterion 7 and [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components);
+   not the register's) touches Austria, per [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register) criterion 7 and [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets);
    projects of corridors outside Austria and Germany follow [F-OT-05-REQ-01](opentyndp.md#f-ot-05-req-01--tyndp-storage-and-transmission-projects-outside-austria-and-germany). [T]
 6. The source rows are read with every column and a row with a missing value, a missing
    commissioning year included, fails the build before the solve naming the row; a sourced
@@ -348,9 +348,9 @@ Lienz–Veneto (2036, 500 MW); to Slovenia Obersielach–Podlog (2044, 1,000 / 4
 status model is [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register). PyPSA-Eur
 adds its project lists as components with a status filter and `build_year`
 (`transmission_projects`, v2026.09.0, retrieved 2026-10-23); the register reuses that
-mechanism ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)).
+mechanism ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)).
 
-**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components); [F-OT-02](../FEATURE-MAP.md#f-ot-02); [F-OT-02-REQ-01](opentyndp.md#f-ot-02-req-01--tyndp-market-nodes-as-one-zone-table).
+**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets); [F-OT-02](../FEATURE-MAP.md#f-ot-02); [F-OT-02-REQ-01](opentyndp.md#f-ot-02-req-01--tyndp-market-nodes-as-one-zone-table).
 
 **External dependencies and stakeholders.** ENTSO-E (TYNDP project portfolio); APG.
 
@@ -368,7 +368,7 @@ network development plans in the model as named projects with their year, so tha
 domestic grid of 2030 and 2040 is the planned one and results can be read per project.
 
 **Description.** Austrian transmission projects of the APG Netzentwicklungsplan 2025 are grid
-projects of the project register ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)): each is a separate line with endpoints,
+projects of the project register ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)): each is a separate line with endpoints,
 capacity, cost and its commissioning year, with the NEP status mapped to the normalized
 statuses. In scope are the 380 kV and 220 kV projects of the plan and the 110 kV projects of
 the APG NEP and of the distribution system operators' network development plans (VNEP) on
@@ -395,7 +395,7 @@ once with both source references. Upstream project lists add no project touching
    commissioning year, cost, source edition and status, or is documented as brownfield
    (already in the archive) or as out of scope with a reason. [I]
 2. A project exists in the model only from its commissioning year, following
-   [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components) for committed and planned projects; a project without a commissioning
+   [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) for committed and planned projects; a project without a commissioning
    year fails the build before the solve until a sourced override row in the AT project data
    sets it. [T]
 3. No project of the register is dropped as a duplicate of an existing line with a different
@@ -407,7 +407,7 @@ once with both source references. Upstream project lists add no project touching
 
 **Rationale and sources.** The project register replaces the interim percentage cap as the
 only bound on transmission up to the last restricted year; grid projects are separate components
-([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)). The NEP 2025 contains no new AT–CZ interconnector: the existing 380 kV
+([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)). The NEP 2025 contains no new AT–CZ interconnector: the existing 380 kV
 Dürnrohr–Slavětice and 220 kV Zaya–CZ lines get weather-dependent ratings and a new
 380/110 kV substation Eggenburg taps the Dürnrohr–Slavětice line (NEP 2025 §4.2.2, retrieved
 2026-10-23), so the upstream `tyndp2020` AT–CZ project is excluded by [F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year) criterion 5 and is a
@@ -415,7 +415,7 @@ case of the APG validation. TSO and DSO 110 kV projects enter alike, bounded by
 the selection rules and deduplicated between NEP and VNEP. The NEP edition is pinned in the
 register.
 
-**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components); [F-VC-03](../FEATURE-MAP.md#f-vc-03) (APG grid check).
+**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets); [F-VC-03](../FEATURE-MAP.md#f-vc-03) (APG grid check).
 
 **External dependencies and stakeholders.** APG (Netzentwicklungsplan, project pages);
 Austrian distribution system operators (VNEP); E-Control (NEP approval).
@@ -686,7 +686,7 @@ horizon in myopic runs (`add_brownfield`, PyPSA-Eur v2026.09.0, retrieved 2026-1
 fixed `v` factor is not used. A common terrain model for the cost of free expansion
 of all carriers is a TC candidate.
 
-**Depends on.** [F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans); [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors);
+**Depends on.** [F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans); [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors);
 [F-GG-02-REQ-01](gasgrid.md#f-gg-02-req-01--frozen-methane-grid-up-to-the-last-restricted-year).
 
 **External dependencies and stakeholders.** APG and E-Control (NEP framework); AGGM
@@ -702,7 +702,7 @@ freeze mechanism exists for gas and upstream; one key and one guard.
 | Corridor register and its constraints from the statistics accessor | SC §4.18 ([F-SC-02-REQ-01](solve-constraints.md#f-sc-02-req-01--one-corridor-register), [F-SC-02-REQ-02](solve-constraints.md#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints), [F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor)) | NTC flow limits as directed snapshot-scope rows `A->B`, built and verified by SC's expression builder ([F-EG-06-REQ-01](#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot)) |
 | Shared project register; one project source per corridor and one expansion path per asset class | SC §4.18 ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register)) | EG names the sources (TYNDP 2026 project list, APG Netzentwicklungsplan, DSO VNEPs), the asset class (power lines) and the semantics: TYNDP interconnector projects and Austrian domestic projects as components by commissioning year ([F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans)) |
 | A project in operation at the base year is brownfield | SC §4.18 ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register)) | EG names the Austrian lines concerned ([F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans)) |
-| Grid-project table in the upstream transmission-projects format | SC §4.18 ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)) | EG fills it with TYNDP and APG projects ([F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans)) |
+| Grid-project table in the upstream transmission-projects format | SC §4.18 ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)) | EG fills it with TYNDP and APG projects ([F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year), [F-EG-05-REQ-02](#f-eg-05-req-02--austrian-domestic-grid-projects-from-the-apg-and-dso-network-development-plans)) |
 | Last restricted year of a sector | SC §4.18 ([F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors)) | the shared key of the electricity sector ([F-EG-12-REQ-01](#f-eg-12-req-01--brownfield-plus-projects-up-to-the-last-restricted-year-free-expansion-after)) |
 | Retrieval and node mapping of the TYNDP data (`ReferenceGrid_Electricity.xlsx`, `GRID.xlsx`, node list) and the data licence | OT §4.17 ([F-OT-02](../FEATURE-MAP.md#f-ot-02)) | EG states what the values mean in the model: NTC as flow limit per zone pair and direction ([F-EG-06-REQ-01](#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot)), capacity increases as project components ([F-EG-05-REQ-01](#f-eg-05-req-01--tyndp-interconnector-projects-as-components-by-commissioning-year)) |
 | Market node ↔ model regions zone table | OT §4.17 ([F-OT-02-REQ-01](opentyndp.md#f-ot-02-req-01--tyndp-market-nodes-as-one-zone-table)) | EG reads it for the NTC borders ([F-EG-06-REQ-01](#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot)) |
