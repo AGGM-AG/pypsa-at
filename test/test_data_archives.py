@@ -12,18 +12,16 @@ and the production configurations.
 import copy
 import re
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
 import yaml
 from snakemake.utils import update_config
 
-from scripts._helpers import (
-    AT_REGISTRY_COLUMNS,
-    _load_data_version,
-    load_data_versions,
-)
+from scripts._helpers import AT_REGISTRY_COLUMNS, _load_data_version
 from scripts.lib.validation.config.data import VersionsSchema
+from test.workflow_graph import CONFIGS, graph, graphs
 
 ROOT = Path(__file__).parent.parent
 AT_REGISTRY = ROOT / "data" / "pypsa-at" / "versions.csv"
@@ -85,6 +83,47 @@ LITERAL_URL_EXCEPTIONS = {
 DOWNLOADING_MODULES = {
     "scripts/pypsa-at/retrieve_anlagenregister_at.py": "base URL from the anlagenregister build row, passed as rule param",
 }
+
+
+# Datasets whose rules need the edition for file names or a check of the workbook.
+EDITION_DATASETS = ["e-control", "kfz-bestand-at", "statistik-at-regions"]
+EXTRACT_RULES = ["extract_kfz_bestand_at", "extract_statistik_at_regions_at"]
+
+
+def summarise(workflow: Any) -> dict[str, Any]:
+    """Dataset versions as the workflow resolves them (graph subprocess)."""
+    dataset_version = workflow.globals["dataset_version"]
+
+    def version(name: str, entry: dict[str, str]) -> str | None:
+        try:
+            return dataset_version(name, **entry)["version"]
+        except ValueError:
+            return None
+
+    rules = {rule.name: rule for rule in workflow.rules}
+    return {
+        "resolved": {
+            config_name: {
+                name: version(name, entry)
+                for name, entry in config["data"].items()
+                if name != "version_files"
+            }
+            for config_name, config in PRODUCTION_CONFIGS
+        },
+        "editions": {
+            "econtrol_urls": sorted(
+                f.storage_object.query for f in rules["retrieve_econtrol_at"].input
+            ),
+            "econtrol_typ": str(
+                rules["overwrite_powerplants_at"].input.bestandsstatistik_typ
+            ),
+            "checked_versions": {
+                name: rules[name].params.version
+                for name in EXTRACT_RULES
+                if name in rules
+            },
+        },
+    }
 
 
 def _status(dataset: str) -> str:
@@ -179,24 +218,6 @@ def test_archive_has_a_build_row(row: pd.Series) -> None:
     assert not builds.empty, f"{row['dataset']} {row['version']} has no build row"
 
 
-def _resolved_versions(config: dict) -> dict[str, list[str]]:
-    """Registry versions each dataset resolves to, as in ``dataset_version`` (rules/common.smk)."""
-    data = config["data"]
-    rows = load_data_versions(*(ROOT / file for file in data["version_files"]))
-    rows = rows[rows["supported"]]
-    resolved = {}
-    for name, entry in data.items():
-        if name == "version_files":
-            continue
-        match = rows[(rows["dataset"] == name) & (rows["source"] == entry["source"])]
-        if entry["version"] == "latest":
-            match = match[match["latest"]]
-        else:
-            match = match[match["version"] == entry["version"]]
-        resolved[name] = match["version"].tolist()
-    return resolved
-
-
 @pytest.mark.parametrize(
     "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
 )
@@ -206,16 +227,38 @@ def test_production_pins_every_at_dataset(config: dict) -> None:
     assert not unpinned, f"pin the version of {unpinned} in config.at.yaml"
 
 
-@pytest.mark.parametrize(
-    "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
-)
-def test_production_resolves_to_named_versions(config: dict) -> None:
+@pytest.mark.parametrize("name", [n for n, _ in PRODUCTION_CONFIGS])
+def test_production_resolves_to_named_versions(name: str) -> None:
     """F-DA-06-REQ-01 criterion 2, upstream datasets included."""
-    resolved = _resolved_versions(config)
-    not_one_row = {name: v for name, v in resolved.items() if len(v) != 1}
-    assert not not_one_row, f"no single registry row for {not_one_row}"
-    latest = [name for name, versions in resolved.items() if versions == ["latest"]]
+    resolved = graph(*CONFIGS["default"])[__name__]["resolved"][name]
+    missing = [dataset for dataset, version in resolved.items() if version is None]
+    assert not missing, f"no supported registry row for {missing}"
+    latest = [dataset for dataset, version in resolved.items() if version == "latest"]
     assert not latest, f"{latest} resolve to a registry row with version 'latest'"
+
+
+def test_primary_downloads_the_files_of_the_build_row(tmp_path: Path) -> None:
+    """A ``primary`` row has no edition: its file names and checks must not need one."""
+    files = {}
+    for source in ["primary", "build"]:
+        version = "unknown" if source == "primary" else "latest"
+        entry = {"source": source, "version": version}
+        files[source] = tmp_path / f"{source}.yaml"
+        files[source].write_text(
+            yaml.safe_dump({"data": dict.fromkeys(EDITION_DATASETS, entry)})
+        )
+    primary, build = (
+        summary[__name__]["editions"]
+        for summary in graphs([(str(files["primary"]),), (str(files["build"]),)])
+    )
+    assert primary["econtrol_urls"] == build["econtrol_urls"]
+    typ = Path(primary["econtrol_typ"])
+    assert typ.parent.as_posix() == "data/e-control/primary/unknown"
+    assert typ.name == Path(build["econtrol_typ"]).name
+    assert typ.name in {Path(url).name for url in primary["econtrol_urls"]}
+    # only the pinned edition of a build row is checked against the workbook
+    assert set(primary["checked_versions"].values()) == {None}
+    assert None not in build["checked_versions"].values()
 
 
 def test_registry_versions_are_named() -> None:
