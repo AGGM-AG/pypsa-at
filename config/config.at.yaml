@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-eg-05-grid-projects-365H
+  prefix: feat-f-eg-01-osm-at-archive-365H
   name:
   - AT_KN2040
   scenarios:
@@ -216,7 +216,7 @@ data:
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
-    version: 0.3-at
+    version: 0.4-at
   klien_potentials:
     source: archive
     version: 2026-v4

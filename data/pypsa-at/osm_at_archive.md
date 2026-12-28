@@ -10,7 +10,7 @@ the Austrian 110 kV grid. PyPSA-AT reads its complete electricity grid from this
 
 | Version | PyPSA-Eur network | OSM extract of the Austrian grid |
 |---|---|---|
-| 0.4-at | 0.8 (Zenodo record 23896564) | 2026-12-28 |
+| 0.4-at (Zenodo record 25721059) | 0.8 (Zenodo record 23896564) | 2026-12-28 |
 
 The extract date is the entry `timestamp_osm_base` in the raw files.
 

@@ -51,8 +51,6 @@ def archive() -> dict[str, pd.DataFrame]:
     folder = Path(os.environ.get("OSM_AT_ARCHIVE", default))
     if not (folder / "buses.csv").exists():
         pytest.skip(f"no osm-at archive in {folder}")
-    if folder == default and osm["version"] == "0.3-at":
-        pytest.skip("archive 0.3-at does not meet the content contract of F-EG-01")
     return _read(folder)
 
 
