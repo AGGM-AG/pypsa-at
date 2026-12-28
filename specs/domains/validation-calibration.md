@@ -1088,7 +1088,7 @@ is a finding of its owning domain.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | SHOULD | [T] | [F-VC-12](../FEATURE-MAP.md#f-vc-12) |
+| AT / EU | SHOULD | [D] | [F-VC-12](../FEATURE-MAP.md#f-vc-12) |
 
 **User story.** As an AGGM modeller, I want to see every setting in which two runs differ, so that
 I can explain why their results differ.
@@ -1101,8 +1101,8 @@ folders always differ in them; the file names both folders instead.
 
 **Acceptance criteria.**
 1. For two result folders, the pixi task writes a file that lists every differing setting of the effective configuration,
-   except `run.prefix` and `run.name`, with both values and no equal setting. [T]
-2. Two runs of the same configuration produce an empty list, also when their names differ. [T]
+   except `run.prefix` and `run.name`, with both values and no equal setting. [D]
+2. Two runs of the same configuration produce an empty list, also when their names differ. [D]
 
 **Rationale and sources.** WF hands the configuration comparison to VC (WF non-goal
 "configuration-diff tool").
