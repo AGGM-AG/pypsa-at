@@ -1088,19 +1088,21 @@ is a finding of its owning domain.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | SHOULD | [T] | [F-VC-12](../FEATURE-MAP.md#f-vc-12), [F-WF-12-REQ-03](workflow.md#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration) |
+| AT / EU | SHOULD | [T] | [F-VC-12](../FEATURE-MAP.md#f-vc-12) |
 
 **User story.** As an AGGM modeller, I want to see every setting in which two runs differ, so that
 I can explain why their results differ.
 
 **Description.** Given two result folders, a pixi task runs a Python script that writes a file
-listing every configuration setting whose effective value differs between the two runs, with both values. WF provides the
-effective configuration in every result folder ([F-WF-12-REQ-03](workflow.md#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration)).
+listing every configuration setting whose effective value differs between the two runs, with both
+values. The script reads the effective configuration from the solved networks of each result
+folder. The names of the runs (`run.prefix`, `run.name`) are not compared, because two result
+folders always differ in them; the file names both folders instead.
 
 **Acceptance criteria.**
-1. For two result folders, the pixi task writes a file that lists every differing setting of the effective configuration
-   with both values and no equal setting. [T]
-2. Two runs of the same configuration produce an empty list. [T]
+1. For two result folders, the pixi task writes a file that lists every differing setting of the effective configuration,
+   except `run.prefix` and `run.name`, with both values and no equal setting. [T]
+2. Two runs of the same configuration produce an empty list, also when their names differ. [T]
 
 **Rationale and sources.** WF hands the configuration comparison to VC (WF non-goal
 "configuration-diff tool").
@@ -1129,7 +1131,7 @@ files.
 | Solver quality figures and tolerances | PF §10 ([F-PF-03](../FEATURE-MAP.md#f-pf-03)), SC | node-size check ([F-VC-06](../FEATURE-MAP.md#f-vc-06)) |
 | Weather years, validation resolutions 3H and `1460seg`, the comparison study of 3H and `1460seg` | SP §4.1 ([F-SP-04-REQ-01](spatial-temporal-resolution.md#f-sp-04-req-01--temporal-resolutions-and-their-roles), [F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release), [F-SP-05](../FEATURE-MAP.md#f-sp-05)), SN §6 ([F-SN-03](../FEATURE-MAP.md#f-sn-03)) | check split per weather year and resolution ([F-VC-03-REQ-03](#f-vc-03-req-03--base-year-validation-runs-on-any-weather-year-at-3h-and-1460seg)); 3H against `1460seg` ([F-VC-06-REQ-02](#f-vc-06-req-02--3h-and-1460seg-runs-give-the-same-austrian-results)) |
 | The 2025 cutout as a registered dataset | DA §5 ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)) | base-year checks with weather year 2025 ([F-VC-03-REQ-03](#f-vc-03-req-03--base-year-validation-runs-on-any-weather-year-at-3h-and-1460seg)) |
-| Effective configuration per result folder | WF §7 ([F-WF-12-REQ-03](workflow.md#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration)) | diff of two runs ([F-VC-12](../FEATURE-MAP.md#f-vc-12)) |
+| Effective configuration per result folder | WF §7 ([F-WF-12-REQ-03](workflow.md#f-wf-12-req-03--a-result-folder-keeps-its-effective-configuration)) | none: the diff of two runs reads the solved networks ([F-VC-12](../FEATURE-MAP.md#f-vc-12)) |
 | Regular runs in AGGM's private GitLab | esminfra, not PyPSA-AT | — |
 
 ## Non-goals
