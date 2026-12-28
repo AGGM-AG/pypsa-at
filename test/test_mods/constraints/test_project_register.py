@@ -18,7 +18,7 @@ from mods.constraints.project_register import (
 
 HORIZONS = [2025, 2030, 2035, 2040, 2045]
 BASE_YEAR = 2025
-NO_OVERRIDES = pd.DataFrame(columns=["project_id", "commissioning_year", "reference"])
+NO_OVERRIDES = pd.DataFrame(columns=["project_id", "field", "value", "reference"])
 
 
 def record(**overrides) -> dict:
@@ -172,7 +172,8 @@ def test_missing_commissioning_year_fails_naming_the_project():
 def test_override_supplies_the_commissioning_year():
     """Criterion 5."""
     overrides = pd.DataFrame(
-        [{"project_id": "P1", "commissioning_year": 2032, "reference": "APG NEP 2025"}]
+        [("P1", "commissioning_year", "2032", "APG NEP 2025")],
+        columns=NO_OVERRIDES.columns,
     )
     reg = register(record(commissioning_year=np.nan), overrides=overrides)
     assert reg.at[0, "commissioning_year"] == 2032
@@ -181,22 +182,36 @@ def test_override_supplies_the_commissioning_year():
 @pytest.mark.parametrize(
     ("override", "message"),
     [
-        (
-            {"project_id": "P1", "commissioning_year": 2032, "reference": ""},
-            "reference",
-        ),
-        ({"project_id": "P9", "commissioning_year": 2032, "reference": "x"}, "unknown"),
+        (("P1", "commissioning_year", "2032", ""), "reference"),
+        (("P9", "commissioning_year", "2032", "x"), "unknown projects"),
+        (("P1", "colour", "red", "x"), "unknown fields"),
+        (("P1", "project_id", "P2", "x"), "unknown fields"),
     ],
 )
 def test_broken_overrides_fail(override, message):
     with pytest.raises(ValueError, match=message):
-        apply_overrides(records(record()), pd.DataFrame([override]))
+        apply_overrides(
+            records(record()), pd.DataFrame([override], columns=NO_OVERRIDES.columns)
+        )
 
 
 def test_override_twice_fails():
-    override = {"project_id": "P1", "commissioning_year": 2032, "reference": "x"}
+    row = ("P1", "commissioning_year", "2032", "x")
+    twice = pd.DataFrame([row, row], columns=NO_OVERRIDES.columns)
     with pytest.raises(ValueError, match="twice"):
-        apply_overrides(records(record()), pd.DataFrame([override, override]))
+        apply_overrides(records(record()), twice)
+
+
+def test_overrides_of_several_fields_keep_other_projects():
+    overrides = pd.DataFrame(
+        [("P1", "source_status", "planned", "x"), ("P1", "capacity", "250", "x")],
+        columns=NO_OVERRIDES.columns,
+    )
+    reg = register(
+        record(), record(project_id="P2", capacity=70.0), overrides=overrides
+    ).set_index("project_id")
+    assert reg["status"].to_dict() == {"P1": "planned", "P2": "FID"}
+    assert reg["capacity"].astype(float).to_dict() == {"P1": 250.0, "P2": 70.0}
 
 
 def test_project_at_or_before_the_base_year_is_brownfield():

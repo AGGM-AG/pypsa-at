@@ -18,9 +18,11 @@ Preparation workflow
    data ``data/pypsa-at/projects.csv`` is one such source; each domain feature
    that adds a project source adds its file to the rule
    ``build_project_register_at``.
-2. :func:`apply_overrides` fills the commissioning year from the sourced
-   override rows ``data/pypsa-at/project_overrides.csv``
-   (``project_id``, ``commissioning_year``, ``reference``).
+   ``build_tyndp_projects_at`` delivers the TYNDP projects at the Austrian
+   border (F-EG-05-REQ-01).
+2. :func:`apply_overrides` sets single values from the sourced override rows
+   ``data/pypsa-at/project_overrides.csv`` (``project_id``, ``field``,
+   ``value``, ``reference``).
 3. :func:`build_register` checks the records, normalizes the status with
    :data:`mods.constants.PROJECT_STATUS_MAP`, drops identical duplicates and
    marks projects commissioned at or before the base year as brownfield. A
@@ -112,6 +114,7 @@ GRID_COMPONENTS = {"Line", "Link"}
 ENERGY_UNITS = {unit for unit in UNITS if unit.endswith("Wh")}
 POWER_UNITS = {unit for unit in UNITS if unit.endswith("W")}
 ORIGIN = "mods.projects"
+TYNDP_PREFIX = "TYNDP-"  # project_id prefix of the TYNDP project list
 NUCLEAR = "nuclear"
 
 
@@ -127,27 +130,68 @@ def empty_register() -> pd.DataFrame:
     return pd.DataFrame(columns=COLUMNS + ["status", "brownfield"])
 
 
-def apply_overrides(records: pd.DataFrame, overrides: pd.DataFrame) -> pd.DataFrame:
+def split_overrides(overrides: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Fill commissioning years from the sourced override rows.
+    Split the override rows by the rule that applies them.
 
     Parameters
     ----------
-    records
-        Project records in the register schema.
     overrides
-        Rows with ``project_id``, ``commissioning_year`` and ``reference``.
+        All rows of ``data/pypsa-at/project_overrides.csv``.
 
     Returns
     -------
     :
-        The records with the override years set.
+        The rows of TYNDP projects, which ``build_tyndp_projects_at`` applies to
+        the source list, and the rows of all other projects.
+    """
+    tyndp = overrides["project_id"].astype(str).str.startswith(TYNDP_PREFIX)
+    return overrides[tyndp], overrides[~tyndp]
+
+
+def included_statuses(config: dict, sector: str) -> set[str]:
+    """
+    Normalized statuses of the projects a sector includes.
+
+    Parameters
+    ----------
+    config
+        ``mods.projects``.
+    sector
+        A key of ``mods.projects.sectors``.
+
+    Returns
+    -------
+    :
+        ``FID`` and ``planned``, and ``under_discussion`` if the sector
+        includes it.
+    """
+    discussed = config["sectors"][sector]["under_discussion"]
+    return {"FID", "planned"} | ({"under_discussion"} if discussed else set())
+
+
+def apply_overrides(records: pd.DataFrame, overrides: pd.DataFrame) -> pd.DataFrame:
+    """
+    Set single values of project records from the sourced override rows.
+
+    Parameters
+    ----------
+    records
+        Project records with a ``project_id`` column.
+    overrides
+        Rows with ``project_id``, ``field`` (a column of the records),
+        ``value`` and ``reference``.
+
+    Returns
+    -------
+    :
+        The records with the override values set.
 
     Raises
     ------
     ValueError
-        If an override has no reference, names a project twice or names a
-        project that is not in the records.
+        If an override has no reference, sets a value twice, or names a
+        project or a field that is not in the records.
     """
     records = records.copy()
     if overrides.empty:
@@ -160,7 +204,7 @@ def apply_overrides(records: pd.DataFrame, overrides: pd.DataFrame) -> pd.DataFr
             "Project overrides need a reference: "
             f"{sorted(unsourced['project_id'].astype(str))}"
         )
-    twice = overrides[overrides["project_id"].duplicated(keep=False)]
+    twice = overrides[overrides.duplicated(["project_id", "field"], keep=False)]
     if not twice.empty:
         raise ValueError(
             f"Projects overridden twice: {sorted(set(twice['project_id'].astype(str)))}"
@@ -168,9 +212,14 @@ def apply_overrides(records: pd.DataFrame, overrides: pd.DataFrame) -> pd.DataFr
     unknown = set(overrides["project_id"]) - set(records["project_id"])
     if unknown:
         raise ValueError(f"Overrides for unknown projects: {sorted(map(str, unknown))}")
-    years = overrides.set_index("project_id")["commissioning_year"]
-    hit = records["project_id"].isin(years.index)
-    records.loc[hit, "commissioning_year"] = records.loc[hit, "project_id"].map(years)
+    fields = set(overrides["field"]) - (set(records.columns) - {"project_id"})
+    if fields:
+        raise ValueError(f"Overrides for unknown fields: {sorted(map(str, fields))}")
+    for field, rows in overrides.groupby("field"):
+        values = rows.set_index("project_id")["value"]
+        hit = records["project_id"].isin(values.index)
+        records[field] = records[field].astype(object)
+        records.loc[hit, field] = records.loc[hit, "project_id"].map(values)
     return records
 
 
@@ -351,7 +400,7 @@ def build_register(
     parts
         Project records per source, in the schema of this module.
     overrides
-        Sourced override rows for commissioning years.
+        Sourced override rows of :func:`apply_overrides`.
     base_year
         The first planning horizon of the run.
     grid_snapshot_year

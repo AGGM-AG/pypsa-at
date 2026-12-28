@@ -75,6 +75,11 @@ PROJECT_STATUS_MAP: frozendict = frozendict(
         "under_consideration": "under_discussion",
         "Advanced": "planned",
         "Less-Advanced": "under_discussion",
+        # TYNDP 2026 project list (F-EG-05-REQ-01)
+        "Under Construction": "FID",
+        "In Permitting": "planned",
+        "Planned But Not Yet Permitting": "planned",
+        "Under Consideration": "under_discussion",
     }
 )
 

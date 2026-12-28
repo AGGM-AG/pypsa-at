@@ -19,8 +19,9 @@ lines.
   corridor line (AC). For links it goes into one candidate link per corridor,
   ``"<technology> <bus0> <-> <bus1> projects"``, which carries the plan cost of
   its projects (criterion 8); hydrogen retrofits stay in the upstream asset.
-  There are no new AC lines; an AC project between buses without a line fails
-  (Q20). A merged AC line keeps its technology cost: one line has one cost.
+  There are no candidate AC lines: an AC project between buses without a line
+  is a new fixed line, a planned project included (decision D4 C on PR #285).
+  A merged AC line keeps its technology cost: one line has one cost.
 - **Identity**: the register reaches the solved network as the report table
   ``grid_projects`` (``REPORT_TABLES``). The compose step writes the
   per-horizon state, i.e. the asset and the capacity credited as built, added to
@@ -44,7 +45,10 @@ from snakemake.script import Snakemake
 
 from mods.clustering.constants import DE5_GROUPS
 from mods.constants import PROJECT_SECTORS
-from mods.constraints.project_register import capacity_in_model_units
+from mods.constraints.project_register import (
+    capacity_in_model_units,
+    included_statuses,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -149,11 +153,13 @@ def due_grid_projects(
         engine="python",
     )
     sector = grid["technology"].map(PROJECT_SECTORS)
-    discussed = sector.map(lambda s: config["sectors"][s]["under_discussion"]).astype(
-        bool
-    )
-    included = grid["status"].isin(["FID", "planned"]) | (
-        (grid["status"] == "under_discussion") & discussed
+    included = pd.Series(
+        [
+            status in included_statuses(config, s)
+            for status, s in zip(grid["status"], sector)
+        ],
+        index=grid.index,
+        dtype=bool,
     )
     return grid[included].sort_values(["commissioning_year", "project_id"])
 
@@ -300,6 +306,7 @@ def add_grid_projects(
     costs: pd.DataFrame,
     length_factor: float,
     h2_retrofit_ratio: float,
+    s_max_pu: float,
 ) -> pd.DataFrame:
     """
     Merge the due grid projects into the corridor assets of ``horizon``.
@@ -325,6 +332,8 @@ def add_grid_projects(
         ``lines.length_factor`` for new link corridors.
     h2_retrofit_ratio
         ``sector.H2_retrofit_capacity_per_CH4``.
+    s_max_pu
+        ``lines.s_max_pu`` for new AC lines.
 
     Returns
     -------
@@ -356,11 +365,14 @@ def add_grid_projects(
         asset = corridor_asset(n, group.iloc[0], bus0, bus1)
         static = n.components[c].static
         vintage = asset is not None and np.isfinite(static.at[asset, "lifetime"])
+        # no candidate AC lines: an unbuilt line would still force equal voltage
+        # angles at its buses; without a line, planned projects are fixed too
+        new_line = c == "Line" and asset is None
         credited, added, offered = {}, {}, {}
         for idx, project in group.iterrows():
             pid, full = project["project_id"], capacity[idx]
             new = previous is None or project["commissioning_year"] > previous
-            if project["status"] == "FID":
+            if project["status"] == "FID" or new_line:
                 credited[pid], offered[pid] = full, 0.0
             else:
                 credited[pid] = min(float(built.get(pid, 0.0)), full)
@@ -372,16 +384,10 @@ def add_grid_projects(
         # links: the remaining capacity goes into a candidate link with the plan
         # cost (criterion 8); retrofits stay in the upstream asset, whose
         # constraint pairs methane and hydrogen links by position
-        if c == "Line" and asset is None:
-            # no candidate AC lines: an unbuilt line would still force equal
-            # voltage angles at its buses (Q20); FID lines are known (Q25)
-            planned = [pid for pid, rest in offered.items() if rest > 0]
-            if planned:
-                raise ValueError(
-                    f"Grid projects {planned}: no AC line between {bus0} and "
-                    f"{bus1}; a planned AC project needs an existing line."
-                )
-            asset_of = _add_project_line(n, bus0, bus1, added_total, length_factor)
+        if new_line:
+            asset_of = _add_project_line(
+                n, bus0, bus1, added_total, length_factor, s_max_pu
+            )
         elif c == "Link" and (
             asset is None
             or (offered_total > 0 and technology != "H2 pipeline retrofitted")
@@ -410,10 +416,15 @@ def add_grid_projects(
 
 
 def _add_project_line(
-    n: pypsa.Network, bus0: str, bus1: str, s_nom: float, length_factor: float
+    n: pypsa.Network,
+    bus0: str,
+    bus1: str,
+    s_nom: float,
+    length_factor: float,
+    s_max_pu: float,
 ) -> str:
     """
-    Add a fixed AC line for FID projects between buses without a line.
+    Add a fixed AC line for the projects between buses without a line.
 
     The line has the 380 kV type, as many circuits as its capacity needs and
     the reactance of that type and its length; it keeps the technology cost of
@@ -440,6 +451,7 @@ def _add_project_line(
         s_nom_min=s_nom,
         s_nom_max=s_nom,
         s_nom_extendable=False,
+        s_max_pu=s_max_pu,
         lifetime=np.inf,
     )
     logger.info(f"Grid projects: new AC line {name} with {s_nom:.0f} MW.")
@@ -784,6 +796,7 @@ def add_register_grid_projects(n: pypsa.Network, snakemake: Snakemake) -> None:
         costs,
         params["length_factor"],
         params["h2_retrofit_capacity_per_ch4"],
+        params["s_max_pu"],
     )
     freeze_grid(n, horizon, config, state)
     n.meta[STATE_KEY] = state.to_dict(orient="tight")

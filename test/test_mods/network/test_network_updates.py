@@ -127,7 +127,9 @@ def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
             n, read_tyndp_zones(TYNDP_ZONES_CSV)
         )
 
-        for row in df_year.itertuples():
+        # Austrian borders grow through projects only (F-EG-05-REQ-01)
+        austrian = df_year[["from_node", "to_node"]].eq("AT").any(axis=1)
+        for row in df_year[~austrian].itertuples():
             from_node: str = row.from_node
             to_node: str = row.to_node
 

@@ -37,7 +37,7 @@ from mods.utils import REPORT_TABLE_READERS
 
 BASE_YEAR = 2025
 HORIZONS = [2025, 2030, 2035]
-NO_OVERRIDES = pd.DataFrame(columns=["project_id", "commissioning_year", "reference"])
+NO_OVERRIDES = pd.DataFrame(columns=["project_id", "field", "value", "reference"])
 SECTORS = ("electricity", "methane", "hydrogen", "co2")
 CONFIG = {
     "enable": True,
@@ -160,7 +160,9 @@ def network() -> pypsa.Network:
 
 
 def merge(n, reg, horizon=2030, previous=2025, built=NO_BUILT, cfg=CONFIG):
-    return add_grid_projects(n, reg, horizon, previous, built, cfg, COSTS, 1.25, 0.6)
+    return add_grid_projects(
+        n, reg, horizon, previous, built, cfg, COSTS, 1.25, 0.6, 0.7
+    )
 
 
 # --- location resolution (decision Q22 A) -----------------------------------
@@ -263,11 +265,17 @@ def test_under_discussion_project_only_when_the_sector_includes_it(included, cou
     assert len(due_grid_projects(reg, 2030, cfg)) == count
 
 
-def test_planned_ac_project_without_a_line_fails_naming_it():
-    """Criterion 9: no candidate AC lines."""
+def test_planned_ac_project_without_a_line_is_a_new_fixed_line():
+    """Criterion 9: no candidate AC lines, so it is fixed in every horizon."""
     reg = register(record(location1="DE212", source_status="in_permitting"))
-    with pytest.raises(ValueError, match=r"\['G1'\]: no AC line between AT111 and DE2"):
-        merge(network(), reg)
+    for horizon, previous in ((2030, 2025), (2035, 2030)):
+        n = network()
+        state = merge(n, reg, horizon, previous)
+        line = n.lines.loc["AC AT111 <-> DE2 projects"]
+        assert not line["s_nom_extendable"]
+        assert line["s_nom"] == line["s_nom_min"] == line["s_nom_max"] == 1000.0
+        assert line["s_max_pu"] == 0.7
+        assert state[["credited", "offered"]].values.tolist() == [[1000.0, 0.0]]
 
 
 def test_fid_ac_project_without_a_line_is_a_new_fixed_line():
@@ -481,7 +489,11 @@ def _snakemake(tmp_path, reg: pd.DataFrame, cfg: dict) -> SimpleNamespace:
         params=SimpleNamespace(
             mods={"projects": cfg},
             planning_horizons=HORIZONS,
-            grid_projects={"length_factor": 1.25, "h2_retrofit_capacity_per_ch4": 0.6},
+            grid_projects={
+                "length_factor": 1.25,
+                "h2_retrofit_capacity_per_ch4": 0.6,
+                "s_max_pu": 0.7,
+            },
         ),
         wildcards=SimpleNamespace(horizon="2030"),
     )

@@ -160,7 +160,7 @@ def test_extract_h2_imports_fails_without_a_profile(tmp_path):
 # --------------------------------------------------------------------------
 
 ROOT = Path(__file__).parents[1]
-TYNDP_DATASETS = {"tyndp_2026", "tyndp-extract-at"}
+TYNDP_DATASETS = {"tyndp_2026", "tyndp-extract-at", "tyndp-projects"}
 
 
 def _tyndp_rows() -> pd.DataFrame:

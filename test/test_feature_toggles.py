@@ -102,6 +102,8 @@ FEATURE_RULES: dict[str, set[str]] = {
     "patch_transport_demand_at": {"use_nea_demand"},
     "build_tyndp_extract_at": {"tyndp"},
     "retrieve_tyndp_extract_at": {"tyndp"},
+    "retrieve_tyndp_projects_at": {"projects"},
+    "build_tyndp_projects_at": {"projects"},
     "build_tyndp_transmission_trajectories_at": {
         "tyndp_lower_bounds",
         "tyndp_cross_border_flow_limits",
