@@ -215,7 +215,7 @@ if KFZ_BESTAND_AT["source"] in ["primary", "build"]:
         input:
             ods=storage(KFZ_BESTAND_AT["url"]),
         output:
-            ods=f"{KFZ_BESTAND_AT['folder']}/kfz-bestand_{KFZ_BESTAND_AT['version']}.ods",
+            ods=f"{KFZ_BESTAND_AT['folder']}/kfz-bestand.ods",
         message:
             "Retrieving Statistik Austria vehicle stock data"
         run:
@@ -240,7 +240,7 @@ if STATISTIK_AT_REGIONS["source"] in ["primary", "build"]:
         input:
             ods=storage(STATISTIK_AT_REGIONS["url"]),
         output:
-            ods=f"{STATISTIK_AT_REGIONS['folder']}/RegGemVz{STATISTIK_AT_REGIONS['version']}.ods",
+            ods=f"{STATISTIK_AT_REGIONS['folder']}/RegGemVz.ods",
         message:
             "Retrieving Statistik Austria municipality register"
         run:
@@ -264,7 +264,7 @@ elif STATISTIK_AT_REGIONS["source"] == "archive":
 if ECONTROL["source"] in ["primary", "build", "archive"]:
     # e-control.at spreads the files over two document folders, the Zenodo mirror is flat
     ECONTROL_FILES = {
-        "typ": f"1811756/BeStGes-{ECONTROL['version']}_KW2EPLTyp.xlsx",
+        "typ": f"1811756/BeStGes-{ECONTROL_YEAR}_KW2EPLTyp.xlsx",
         "kwepl": "1811756/BeStGes-JR_KWEPL.xlsx",
         "bilanz": "1811609/BStGes-JR1_Bilanz.xlsx",
     }

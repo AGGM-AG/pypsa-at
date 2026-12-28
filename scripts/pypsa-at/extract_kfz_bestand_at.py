@@ -10,8 +10,8 @@ type) of the ``kfz-bestand_<year>.ods`` workbook and writes one row per
 registration district and vehicle type. The registration districts without a
 region (Polizei, Post, Bahn) keep the Bundesland whose total counts them (Wien). The table is the archived version of
 the dataset ``kfz-bestand-at`` (F-DA-02, F-DA-07). The extraction stops when the
-workbook is not the pinned edition or when the districts do not add up to the
-published totals.
+districts do not add up to the published totals and, with `source: build`, when
+the workbook is not the pinned edition.
 """
 
 import logging
@@ -32,7 +32,7 @@ ROW_TOTAL = "Kfz insgesamt"
 OUTPUT_COLUMNS = ["federal_state", "district", "vehicle_type", "date", "vehicles"]
 
 
-def stock_date(raw: pd.DataFrame, version: str) -> str:
+def stock_date(raw: pd.DataFrame, version: str | None) -> str:
     """
     Return the reference date of the table and check it against the version.
 
@@ -41,7 +41,7 @@ def stock_date(raw: pd.DataFrame, version: str) -> str:
     raw
         Sheet ``tab_7`` read without a header.
     version
-        Registry version of the dataset, the year of the stock.
+        Registry version of the dataset, the year of the stock; None skips the check.
 
     Returns
     -------
@@ -53,7 +53,7 @@ def stock_date(raw: pd.DataFrame, version: str) -> str:
     if match is None:
         raise ValueError(f"No reference date in the table title: {title!r}")
     day, month, year = match.groups()
-    if year != version:
+    if version is not None and year != version:
         raise ValueError(
             f"The workbook holds the stock of {year}, the registry pins {version}. "
             "Bump the version in data/pypsa-at/versions.csv and the configuration."
@@ -61,7 +61,7 @@ def stock_date(raw: pd.DataFrame, version: str) -> str:
     return f"{year}-{month}-{day}"
 
 
-def extract(raw: pd.DataFrame, version: str) -> pd.DataFrame:
+def extract(raw: pd.DataFrame, version: str | None) -> pd.DataFrame:
     """
     Turn table 7 into a long table and check it against its totals.
 
@@ -70,7 +70,7 @@ def extract(raw: pd.DataFrame, version: str) -> pd.DataFrame:
     raw
         Sheet ``tab_7`` read without a header.
     version
-        Registry version of the dataset, the year of the stock.
+        Registry version of the dataset, the year of the stock; None skips the check.
 
     Returns
     -------
@@ -139,7 +139,7 @@ def main(snakemake: Snakemake) -> None:
         Result is written to the snakemake output
     """
     raw = pd.read_excel(snakemake.input.ods, sheet_name=SHEET, header=None)
-    extract(raw, str(snakemake.params.version)).to_csv(
+    extract(raw, snakemake.params.version).to_csv(
         snakemake.output.kfz_bestand, index=False
     )
 

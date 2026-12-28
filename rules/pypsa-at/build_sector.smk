@@ -307,7 +307,12 @@ if STATISTIK_AT_REGIONS["source"] in ["primary", "build"]:
         resources:
             mem_mb=2000,
         params:
-            version=STATISTIK_AT_REGIONS["version"],
+            # `primary` downloads what the source serves, only `build` pins the year
+            version=(
+                STATISTIK_AT_REGIONS["version"]
+                if STATISTIK_AT_REGIONS["source"] == "build"
+                else None
+            ),
         message:
             "Extracting the long-format Statistik Austria municipality register"
         script:
@@ -349,7 +354,12 @@ if KFZ_BESTAND_AT["source"] in ["primary", "build"]:
         resources:
             mem_mb=2000,
         params:
-            version=KFZ_BESTAND_AT["version"],
+            # `primary` downloads what the source serves, only `build` pins the year
+            version=(
+                KFZ_BESTAND_AT["version"]
+                if KFZ_BESTAND_AT["source"] == "build"
+                else None
+            ),
         message:
             "Extracting the long-format Statistik Austria vehicle stock"
         script:

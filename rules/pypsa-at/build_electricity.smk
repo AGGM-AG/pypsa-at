@@ -466,7 +466,7 @@ rule overwrite_powerplants_at:
         hydro_reclassification="data/pypsa-at/hydro_technology_reclassification_AT.csv",
         grenzkraftwerke="data/pypsa-at/grenzkraftwerke_AT.csv",
         missing_hydro_plants="data/pypsa-at/missing_hydro_plants_AT.csv",
-        bestandsstatistik_typ=f"{ECONTROL['folder']}/BeStGes-{ECONTROL['version']}_KW2EPLTyp.xlsx",
+        bestandsstatistik_typ=f"{ECONTROL['folder']}/BeStGes-{ECONTROL_YEAR}_KW2EPLTyp.xlsx",
         klien_catchments=f"{KLIEN_POTENTIALS['folder']}/catchments_hydro.parquet",
         catchment_corrections="data/pypsa-at/hydro_catchment_corrections_AT.csv",
         diversion_overrides="data/pypsa-at/hydro_diversion_overrides_AT.csv",

@@ -64,6 +64,11 @@ def test_extract_rejects_another_edition():
         kfz.extract(raw_table(), "2024")
 
 
+def test_primary_download_skips_the_year_check():
+    result = kfz.extract(raw_table(), None)
+    pd.testing.assert_frame_equal(result, kfz.extract(raw_table(), "2025"))
+
+
 def test_extract_rejects_districts_that_miss_their_total():
     with pytest.raises(ValueError, match="Wien insgesamt"):
         kfz.extract(raw_table(wien_pkw=31), "2025")
