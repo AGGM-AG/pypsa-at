@@ -125,17 +125,23 @@ def result_licence(
     :
         ``licence``: CC-BY-4.0, or the licences that pass on, joined with
         ``AND``; ``sources``: the datasets that caused them, with licence and
-        attribution; ``paid_study``: the setting of the run.
+        attribution; ``no_commercial_permission``: every dataset read without
+        permission for commercial use, also when its licence does not pass on;
+        ``paid_study``: the setting of the run.
     """
-    sources = [
-        {key: row[key] for key in ("dataset", "license", "attribution")}
-        for row in restricted_sources_read(config, licences)
-        if row["licence_passes_on"] == "yes"
-    ]
+    rows = restricted_sources_read(config, licences)
+
+    def describe(selected: list[dict[str, str]]) -> list[dict[str, str]]:
+        keys = ("dataset", "license", "attribution")
+        return [{key: row[key] for key in keys} for row in selected]
+
+    sources = describe([row for row in rows if row["licence_passes_on"] == "yes"])
+    not_commercial = describe([row for row in rows if row["commercial_use"] != "yes"])
     names = sorted({source["license"] for source in sources})
     return {
         "licence": " AND ".join(names) or RESULT_LICENCE,
         "sources": sources,
+        "no_commercial_permission": not_commercial,
         "paid_study": config["mods"]["paid_study"]["enable"],
     }
 

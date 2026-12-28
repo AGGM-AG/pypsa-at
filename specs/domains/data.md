@@ -475,7 +475,9 @@ use it, so that I do not reuse a non-commercial result in a paid study.
 
 **Description.** A result is licensed CC-BY-4.0 unless the run read a data source whose licence
 passes on to results. The AT registry marks such a source; today this is Energiemosaik
-(CC BY-NC-SA 3.0 AT). The result then carries the licence of that source. The licence is written
+(CC BY-NC-SA 3.0 AT). The result then carries the licence of that source. The metadata also lists every
+source the run read without permission for commercial use, because such a source can be read in a run
+licensed CC-BY-4.0. The licence is written
 into `n.meta` next to the git commit; the statistics store ([F-WF-16-REQ-05](workflow.md#f-wf-16-req-05--the-store-manifest-names-origin-and-content)) and the IAMC export
 ([F-MC-01-REQ-04](model-coupling.md#f-mc-01-req-04--every-export-carries-provenance-and-licence)) read it from there.
 This is a rule of the model, not a legal review.
@@ -486,6 +488,8 @@ This is a rule of the model, not a legal review.
    `n.meta`. [T]
 3. The column `licence_passes_on` of the AT registry marks every data source whose licence passes on
    to results. [I]
+4. `n.meta` lists every data source the run read without permission for commercial use, with its
+   licence. [T]
 
 **Depends on.** [F-DA-04-REQ-01](#f-da-04-req-01--the-documentation-lists-every-data-source-pypsa-at-adds-from-the-at-registry) (licence column); [F-SC-08](../FEATURE-MAP.md#f-sc-08) (metadata written before the solve).
 

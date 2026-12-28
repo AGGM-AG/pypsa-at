@@ -221,6 +221,22 @@ def test_result_without_marked_source_is_cc_by(override: dict) -> None:
     assert licence["sources"] == []
 
 
+def test_metadata_lists_sources_without_commercial_permission() -> None:
+    """Criterion 4: also in a run licensed CC-BY-4.0."""
+    licence = result_licence(_config(POPULATION_KEY))
+    assert licence["licence"] == "CC-BY-4.0"
+    listed = {s["dataset"]: s["license"] for s in licence["no_commercial_permission"]}
+    expected = {
+        name: row["license"]
+        for name, row in read_licences().items()
+        if row["commercial_use"] != "yes" and name != "energiemosaik-at"
+    }
+    assert expected
+    assert listed == expected
+    with_key = result_licence(_config())["no_commercial_permission"]
+    assert {s["dataset"] for s in with_key} == {*expected, "energiemosaik-at"}
+
+
 def test_a_newly_marked_source_counts_as_read() -> None:
     licences = _licences(osm={"licence_passes_on": "yes"})
     licence = result_licence(_config(), licences)
@@ -293,6 +309,9 @@ def test_solved_networks_state_their_licence(nc: Any) -> None:
         expected = ENERGIEMOSAIK_LICENCE if marked else "CC-BY-4.0"
         assert licence["licence"] == expected, year
         assert bool(licence["sources"]) == marked, year
+        expected_list = result_licence(network_config(n))["no_commercial_permission"]
+        assert expected_list, year
+        assert licence["no_commercial_permission"] == expected_list, year
         assert (
             licence["paid_study"] is network_config(n)["mods"]["paid_study"]["enable"]
         ), year
