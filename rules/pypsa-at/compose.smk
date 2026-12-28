@@ -140,6 +140,7 @@ use rule compose_network_de as compose_network_at with:
         bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),
         grid_projects=lambda w: {
             "length_factor": config_provider("lines", "length_factor")(w),
+            "s_max_pu": config_provider("lines", "s_max_pu")(w),
             "h2_retrofit_capacity_per_ch4": config_provider(
                 "sector", "H2_retrofit_capacity_per_CH4"
             )(w),

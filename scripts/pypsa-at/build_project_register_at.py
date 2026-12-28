@@ -5,8 +5,8 @@
 """
 Build the shared infrastructure project register (F-SC-06-REQ-01).
 
-Joins the project records of every source, fills commissioning years from the
-sourced overrides, checks and normalizes them (:mod:`mods.constraints.project_register`)
+Joins the project records of every source, sets the values of the sourced
+overrides, checks and normalizes them (:mod:`mods.constraints.project_register`)
 and writes the non-grid projects as ``additions`` rows of the corridor register
 (F-SC-06-REQ-03).
 
@@ -29,6 +29,7 @@ from mods.constraints.project_register import (
     empty_register,
     project_corridor_rows,
     projects_in_grid_snapshot,
+    split_overrides,
 )
 from scripts._helpers import configure_logging, set_scenario_config
 
@@ -54,7 +55,9 @@ def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame
     horizons = sorted(int(year) for year in snakemake.params.planning_horizons)
     if config["enable"]:
         parts = [pd.read_csv(path) for path in snakemake.input.projects]
-        overrides = pd.read_csv(snakemake.input.overrides)
+        if snakemake.params.tyndp_enable:
+            parts.append(pd.read_csv(snakemake.input.tyndp_projects))
+        _, overrides = split_overrides(pd.read_csv(snakemake.input.overrides))
         register = build_register(
             parts,
             overrides,

@@ -9,7 +9,10 @@ The NTC table of the TYNDP extract (F-OT-02-REQ-03) holds per border the
 reference NTC of 2025 and, per TYNDP year, the summary NTC that includes the
 grid projects of that year. A planning horizon before the first TYNDP year
 takes the 2025 reference, any later horizon the summary of the latest TYNDP
-year up to it. Market nodes map to model locations through the zone table
+year up to it. A border of Austria takes the 2025 reference plus the increase of
+every TYNDP project that is commissioned by the horizon and has an included
+status, and at least the 2030 summary from 2030 on (F-EG-05-REQ-01 criterion 4,
+F-EG-06-REQ-01 criterion 2). Market nodes map to model locations through the zone table
 (F-OT-02-REQ-01); a border inside one location is dropped, a border with a
 node outside the run is dropped.
 """
@@ -19,6 +22,7 @@ import logging
 import pandas as pd
 import pypsa
 
+from mods.constraints.project_register import included_statuses
 from mods.utils import (
     get_relevant_links_and_lines,
     read_tyndp_zones,
@@ -31,6 +35,8 @@ from scripts._helpers import configure_logging, set_scenario_config
 logger = logging.getLogger(__name__)
 
 CAPACITY_COLUMNS = ["direct_capacity", "indirect_capacity"]
+AUSTRIA = "AT00"  # market node
+REFERENCE_YEAR = 2025  # year of the reference NTC
 
 
 def sort_data(df: pd.DataFrame) -> pd.DataFrame:
@@ -145,8 +151,78 @@ def ntc_per_horizon(ntc: pd.DataFrame, horizons: list[int]) -> pd.DataFrame:
     )[["FROM NODE", "TO NODE", *CAPACITY_COLUMNS, "year"]]
 
 
+def austrian_ntc_per_horizon(
+    ntc: pd.DataFrame, projects: pd.DataFrame, statuses: set[str], horizons: list[int]
+) -> pd.DataFrame:
+    """
+    NTC of the Austrian borders from the reference and the TYNDP projects.
+
+    Parameters
+    ----------
+    ntc
+        The NTC table of the TYNDP extract.
+    projects
+        The NTC increases of ``build_tyndp_projects_at``, from Austria to the
+        neighbour.
+    statuses
+        Normalized statuses of the projects that count.
+    horizons
+        The planning horizons of the run.
+
+    Returns
+    -------
+    :
+        The columns of :func:`ntc_per_horizon`, every border from Austria to
+        the neighbour.
+
+    Raises
+    ------
+    ValueError
+        If a project raises a border without a reference NTC.
+    """
+    ntc = ntc[(ntc["from_node"] == AUSTRIA) | (ntc["to_node"] == AUSTRIA)]
+    outward = ntc["from_node"] == AUSTRIA
+    ntc = ntc.assign(
+        neighbour=ntc["to_node"].where(outward, ntc["from_node"]),
+        out=ntc["direct"].where(outward, ntc["indirect"]),
+        into=ntc["indirect"].where(outward, ntc["direct"]),
+    )
+    first = ntc[ntc["year"] == ntc["year"].min()].set_index("neighbour")
+    reference = first.loc[first["item"] == "reference", ["out", "into"]]
+    floor = first.loc[first["item"] == "summary", ["out", "into"]]
+    if unknown := set(projects["to_node"]) - set(reference.index):
+        raise ValueError(
+            f"TYNDP projects raise borders without a reference NTC: {sorted(unknown)}"
+        )
+    projects = projects[
+        projects["status"].isin(statuses)
+        & (projects["commissioning_year"] > REFERENCE_YEAR)
+    ]
+    frames = []
+    for horizon in horizons:
+        due = projects[projects["commissioning_year"] <= horizon]
+        increase = due.groupby("to_node")[["direct", "indirect"]].sum()
+        value = reference.add(
+            increase.set_axis(["out", "into"], axis=1), fill_value=0.0
+        )
+        if horizon >= ntc["year"].min():
+            value = value.where(value >= floor.reindex(value.index).fillna(0.0), floor)
+        frames.append(value.rename_axis("TO NODE").reset_index().assign(year=horizon))
+    return (
+        pd.concat(frames, ignore_index=True)
+        .rename(columns=dict(zip(["out", "into"], CAPACITY_COLUMNS)))
+        .assign(**{"FROM NODE": AUSTRIA})[
+            ["FROM NODE", "TO NODE", *CAPACITY_COLUMNS, "year"]
+        ]
+    )
+
+
 def build_tyndp_transmission_trajectories_at(
-    ntc: pd.DataFrame, location_mapping: dict, horizons: list[int]
+    ntc: pd.DataFrame,
+    location_mapping: dict,
+    horizons: list[int],
+    projects: pd.DataFrame | None = None,
+    statuses: set[str] | None = None,
 ) -> pd.DataFrame:
     """
     NTC per pair of model locations, direction and planning horizon.
@@ -159,6 +235,11 @@ def build_tyndp_transmission_trajectories_at(
         The resolved TYNDP location mapping of the run.
     horizons
         The planning horizons of the run.
+    projects
+        The NTC increases of ``build_tyndp_projects_at``; ``None`` (project
+        register off) gives the Austrian borders the TYNDP summary as well.
+    statuses
+        Normalized statuses of the projects that count.
 
     Returns
     -------
@@ -167,7 +248,17 @@ def build_tyndp_transmission_trajectories_at(
         ``direct_capacity``, ``indirect_capacity`` and ``year``, sorted by
         ``year``, ``from_node``, ``to_node``.
     """
-    rows = map_tyndp_nodes(ntc_per_horizon(ntc, horizons), location_mapping)
+    rows = ntc_per_horizon(ntc, horizons)
+    if projects is not None:
+        austrian = rows[["FROM NODE", "TO NODE"]].eq(AUSTRIA).any(axis=1)
+        rows = pd.concat(
+            [
+                rows[~austrian],
+                austrian_ntc_per_horizon(ntc, projects, statuses, horizons),
+            ],
+            ignore_index=True,
+        )
+    rows = map_tyndp_nodes(rows, location_mapping)
     rows = sort_data(rows[["from_node", "to_node", *CAPACITY_COLUMNS, "year"]])
     return (
         rows.groupby(["year", "from_node", "to_node"])[CAPACITY_COLUMNS]
@@ -222,12 +313,19 @@ def main(snakemake) -> None:
         zones,
         countries=snakemake.params.countries,
     )
+    config = snakemake.params.projects
+    projects = statuses = None
+    if config["enable"]:
+        projects = pd.read_csv(snakemake.input.ntc_projects)
+        statuses = included_statuses(config, "electricity")
     tyndp_transmission = build_tyndp_transmission_trajectories_at(
         select_tyndp(
             pd.read_parquet(snakemake.input.ntc), snakemake.params.tyndp, "ntc"
         ),
         location_mapping,
         [int(year) for year in snakemake.params.planning_horizons],
+        projects,
+        statuses,
     )
     check_ntc_complete(
         pypsa.Network(snakemake.input.network), zones, tyndp_transmission

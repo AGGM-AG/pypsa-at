@@ -372,8 +372,8 @@ primary source and is marked not archivable ([F-DA-02](FEATURE-MAP.md#f-da-02), 
 
 ### 5.4 Licensing
 *Intent:* Every data source PyPSA-AT adds has a known licence in the AT registry. AGGM data in
-the repository is CC-BY-4.0 by default after sign-off; data files PyPSA-AT adds carry a
-machine-readable licence ([F-DA-04](FEATURE-MAP.md#f-da-04), [F-DA-09](FEATURE-MAP.md#f-da-09)).
+the repository is CC-BY-4.0 by default after sign-off, and every result states its
+licence ([F-DA-04](FEATURE-MAP.md#f-da-04), [F-DA-09](FEATURE-MAP.md#f-da-09)).
 
 *Non-goals:* licence clearance, confidentiality and sign-off (a team guideline); re-describing
 or archiving upstream datasets; a bump procedure of its own; hosting infrastructure;

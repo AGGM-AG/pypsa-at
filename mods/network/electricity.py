@@ -5,6 +5,9 @@
 """
 Enforce absolute NTC floor values on cross-border transmission corridors.
 
+Borders of Austria are left out while the project register is on: their capacity
+grows through its projects (F-EG-05-REQ-01).
+
 For each corridor listed in the TYNDP transmission trajectories CSV, the module
 filters to the current planning horizon year and computes the NTC target as
 ``max(direct_capacity, indirect_capacity)``.  It then calculates the installed
@@ -265,6 +268,10 @@ def apply_tyndp_transmission_lower_bounds(
     )
     _validate_dc_link_symmetry(relevant_links_curr)
 
+    # Austrian borders grow through the projects of the register only: a floor
+    # next to them would be a second expansion path (F-SC-06-REQ-01 criterion 7)
+    if snakemake.params.mods["projects"]["enable"]:
+        df = df[~df[["from_node", "to_node"]].eq("AT").any(axis=1)]
     for row in df.itertuples():
         node_from = row.from_node
         node_to = row.to_node

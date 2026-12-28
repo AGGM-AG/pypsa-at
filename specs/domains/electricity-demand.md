@@ -382,7 +382,8 @@ licence-clean inputs.
    [T]
 3. The run records the key it used in its metadata, and the statistics store shows it.
    [T]
-4. A run marked as paid study ([F-DA-09-REQ-04](data.md#f-da-09-req-04--a-paid-study-setting-stops-runs-that-read-non-commercial-data)) fails with the Energiemosaik key. [T]
+4. A run marked as paid study ([F-DA-09-REQ-04](data.md#f-da-09-req-04--the-tests-fail-for-a-paid-study-with-non-commercial-data)) fails the tests on
+   its results with the Energiemosaik key. [T]
 5. A run whose results are uploaded to the IIASA Scenario Explorer uses the licence-clean key
    ([F-MC-01-REQ-06](model-coupling.md#f-mc-01-req-06--results-can-be-published-on-the-iiasa-scenario-explorer)). [I]
 

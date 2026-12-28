@@ -273,6 +273,16 @@ data:
   energiemosaik-at:
     source: archive
     version: 2022-03
+  # files in data/pypsa-at/; the rules read them from the checkout
+  gas-network-at:
+    source: archive
+    version: 2026-09
+  gas-storage-at:
+    source: archive
+    version: 2026-07
+  postal-codes-nuts-at:
+    source: archive
+    version: 2026-07
   # raw TYNDP 2026 bundle, read only by the build path of tyndp-extract-at
   tyndp_2026:
     source: archive
@@ -281,6 +291,10 @@ data:
   tyndp-extract-at:
     source: archive
     version: 2026-11-11-v1
+  # TYNDP transmission project list (F-EG-05-REQ-01)
+  tyndp-projects:
+    source: archive
+    version: "2026-11-11"
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
@@ -348,6 +362,13 @@ transmission_projects:
     tyndp2020: false
 
 mods:
+
+  # Marks a run whose results are sold; false by default. true: the tests on the
+  # solved networks (validate_pypsa_at) fail when the run read a data source of
+  # data/pypsa-at/versions.csv without permission for commercial use
+  # (commercial_use), and name it. Datasets of PyPSA-Eur are not checked.
+  paid_study:
+    enable: false
 
   # Year-dependent aviation demand factor (PyPSA-DE KN2045_Mix scenario
   # settings). Upstream `sector.aviation_demand_factor` only takes a scalar;
@@ -482,7 +503,8 @@ mods:
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds.
+  # enforce TYNDP NTC capacities as expansion lower bounds. Borders of Austria are
+  # left out while mods.projects is on: they grow through the project register.
   # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true
