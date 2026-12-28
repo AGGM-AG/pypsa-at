@@ -783,7 +783,7 @@ None.
 | Candidate | Source | Owner |
 |---|---|---|
 | Grouping several countries into one region by a configuration mapping (Iberia, Baltics, Balkans, Great Britain with Ireland), tested with 3H runs before use | [F-SP-08](../FEATURE-MAP.md#f-sp-08) | SP |
-| Italy split along its bidding zones to show north–south transport, tested with 3H runs before adoption; France stays one node | [F-SP-03](../FEATURE-MAP.md#f-sp-03) | SP |
+| Italy split along its bidding zones to show north–south transport, tested with 3H runs before adoption; France keeps only the Corsica split | [F-SP-03](../FEATURE-MAP.md#f-sp-03) | SP |
 | Every year from 2025 to 2050 as a planning horizon | [F-SP-11](../FEATURE-MAP.md#f-sp-11) | SP ([F-SP-11](../FEATURE-MAP.md#f-sp-11)) |
 | Modified weather years for extreme events: each renewable source reduced by a share for a period and set of regions | [F-SP-05](../FEATURE-MAP.md#f-sp-05) | SN / SP |
 | Hourly peak quantities (gas hourly capacity, electricity peak load) as acceptance criteria at 1H | MC domain | SP / VC / MC |

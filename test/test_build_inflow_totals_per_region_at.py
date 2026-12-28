@@ -95,6 +95,24 @@ def test_process_inflow_per_region_groups_nodes_by_location():
     )
 
 
+def test_corsica_shares_the_french_inflow_by_capacity():
+    inflow_df = pd.DataFrame(
+        {"ror": [0.0], "hydro": [100.0], "PHS": [0.0]}, index=["FR0"]
+    )
+    market_info_df = pd.DataFrame(
+        {"Run of River - MW": [0.0], "Pondage - MW": [0.0]}, index=["FR0"]
+    )
+    ppl = pd.DataFrame(
+        {"bus": ["FR0", "FR1"], "carrier": "hydro", "p_nom": [30.0, 10.0]}
+    )
+    inflow, mapping = build.normalize_ror(
+        inflow_df, ppl, market_info_df, build.INFLOW_PROXIES
+    )
+    out = build.distribute_inflow_to_powerplants(inflow, ppl, mapping)
+    hydro = out[out["carrier"] == "hydro"].set_index("bus")["inflow"]
+    assert hydro.to_dict() == {"FR0": 75.0, "FR1": 25.0}
+
+
 def test_normalize_ror_normalizes_country_ror_inflow_using_powerplant_capacity():
     inflow_df = pd.DataFrame(
         {

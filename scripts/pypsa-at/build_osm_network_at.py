@@ -376,7 +376,21 @@ def drop_traction_lines(lines: pd.DataFrame) -> pd.DataFrame:
 
 
 def limit_to_countries(network: Network, countries: list[str]) -> Network:
-    """Keep the buses of ``countries`` and the branches between them."""
+    """
+    Keep the buses of some countries and the branches between them.
+
+    Parameters
+    ----------
+    network
+        Component tables of an OSM network.
+    countries
+        ISO2 codes of the countries to keep.
+
+    Returns
+    -------
+    :
+        The limited component tables.
+    """
     buses = network["buses"]
     buses = buses[buses["country"].isin(countries)]
     limited = {"buses": buses}
@@ -393,8 +407,17 @@ def drop_traction_buses(
     """
     Remove traction substations and buses without any connection.
 
-    A substation tagged as traction stays if a line of ``lines`` ends there: the
-    traction lines are gone by then, so that line is a 50 Hz feed.
+    A substation tagged as traction stays if a line of ``lines`` ends there,
+    because that line is a 50 Hz feed.
+
+    Parameters
+    ----------
+    buses
+        Buses with the columns ``operator_clean`` and ``tag_frequency``.
+    lines
+        Lines without the traction lines, see :func:`drop_traction_lines`.
+    transformers
+        Transformers with the columns ``bus0`` and ``bus1``.
 
     Returns
     -------
@@ -581,7 +604,21 @@ def join_transformers(
 
 
 def overlay(base: Network, layer: Network) -> Network:
-    """Append the Austrian layer to the prebuilt network, in archive columns."""
+    """
+    Append the Austrian layer to the prebuilt network.
+
+    Parameters
+    ----------
+    base
+        The prebuilt network, limited to the countries of the run.
+    layer
+        The Austrian grid below 220 kV with its transformers.
+
+    Returns
+    -------
+    :
+        The archive tables with the columns of ``ARCHIVE_COLUMNS``, sorted by id.
+    """
     network = {}
     for name, columns in ARCHIVE_COLUMNS.items():
         parts = [base[name]] + ([layer[name]] if name in layer else [])
@@ -593,6 +630,11 @@ def overlay(base: Network, layer: Network) -> Network:
 def check_archive(network: Network) -> None:
     """
     Fail if the archive breaks its content contract.
+
+    Parameters
+    ----------
+    network
+        The component tables of the archive.
 
     Raises
     ------
@@ -648,6 +690,19 @@ def check_archive(network: Network) -> None:
 
 
 def read_component(path: str) -> pd.DataFrame:
+    """
+    Read a component table of an OSM archive.
+
+    Parameters
+    ----------
+    path
+        CSV file with the ids in the first column and ``'`` as quote character.
+
+    Returns
+    -------
+    :
+        The table, indexed by id.
+    """
     return pd.read_csv(path, index_col=0, quotechar="'", low_memory=False)
 
 

@@ -45,6 +45,9 @@ The extract date is the entry `timestamp_osm_base` in the raw files.
 - Buses without a line or transformer in the Austrian 110 kV grid.
 - Transformers to 220 or 380 kV at stations that the PyPSA-Eur network does not have. They are listed in
   `data/pypsa-at/osm_transformer_exceptions.csv` of the PyPSA-AT repository.
+- Transformers that the upstream scripts place where a 220 kV line passes a 110 kV station without a
+  220 kV substation in OpenStreetMap. In 0.4-at these are four points on the lines `relation/3948322`
+  (three) and `relation/3948324` (one).
 
 ## Rebuild
 
