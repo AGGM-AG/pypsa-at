@@ -11,20 +11,18 @@ networks; the networks themselves are not loaded.
 Usage: pixi run compare-configs results/<prefix>/<run> results/<prefix>/<run>
 """
 
-import argparse
 import csv
 import json
-import logging
 from pathlib import Path
 from typing import Any
 
+import click
 import netCDF4
-
-logger = logging.getLogger(__name__)
 
 MISSING = "<missing>"
 # Names of the run; two result folders always differ in them.
 RUN_NAMES = {"run.prefix", "run.name"}
+RESULT_FOLDER = click.Path(exists=True, file_okay=False, path_type=Path)
 
 
 def _parse_float(text: str) -> float | int:
@@ -108,58 +106,55 @@ def read_run_settings(run: Path) -> dict[str, str]:
 
     Raises
     ------
-    FileNotFoundError
-        If the folder has no solved network.
-    ValueError
-        If the horizons of the run have different configurations.
+    click.ClickException
+        If the folder has no solved network or if the horizons of the run have
+        different configurations.
     """
     networks = sorted((run / "networks").glob("solved_*.nc"))
     if not networks:
-        raise FileNotFoundError(f"No solved networks in {run / 'networks'}.")
+        raise click.ClickException(f"No solved networks in {run / 'networks'}.")
 
     settings = read_settings(networks[0])
     for network in networks[1:]:
         if rows := compare_settings(settings, read_settings(network)):
-            raise ValueError(
+            raise click.ClickException(
                 f"{run} has no single configuration: {networks[0].name} and "
                 f"{network.name} differ in {', '.join(row[0] for row in rows)}."
             )
     return settings
 
 
-def main(argv: list[str] | None = None) -> None:
+@click.command()
+@click.argument("first", type=RESULT_FOLDER)
+@click.argument("second", type=RESULT_FOLDER)
+@click.option(
+    "-o",
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=Path("results/config_diff.csv"),
+    show_default=True,
+    help="CSV file to write. An existing file is overwritten.",
+)
+def main(first: Path, second: Path, output: Path) -> None:
     """
-    Compare two runs and write the differing settings to a CSV file.
+    List the configuration settings that differ between two runs.
 
-    Parameters
-    ----------
-    argv
-        Command-line arguments, by default those of the process.
+    FIRST and SECOND are the result folders of the runs, for example
+    results/PREFIX/SCENARIO. Each needs at least one solved network
+    (networks/solved_HORIZON.nc). Only the metadata of the networks is read.
+
+    The CSV file has one line per differing setting, with the value of both
+    runs. A setting that one run does not have is shown as <missing>. The names
+    of the runs (run.prefix, run.name) are not compared.
     """
-    parser = argparse.ArgumentParser(
-        description="List the configuration settings that differ between two runs."
-    )
-    parser.add_argument("first", type=Path, help="result folder of the first run")
-    parser.add_argument("second", type=Path, help="result folder of the second run")
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("results/config_diff.csv"),
-        help="CSV file to write (default: %(default)s)",
-    )
-    args = parser.parse_args(argv)
-
-    rows = compare_settings(
-        read_run_settings(args.first), read_run_settings(args.second)
-    )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", newline="", encoding="utf-8") as file:
+    rows = compare_settings(read_run_settings(first), read_run_settings(second))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
-        writer.writerow(["setting", args.first, args.second])
+        writer.writerow(["setting", first, second])
         writer.writerows(rows)
-    logger.info(f"{len(rows)} differing settings written to {args.output}")
+    click.echo(f"{len(rows)} differing settings written to {output}")
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()
