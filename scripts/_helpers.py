@@ -1003,7 +1003,17 @@ def _simplify_polys(
 # --- START: Block Maintained by PyPSA-AT ---
 # Columns of data/pypsa-at/versions.csv beyond the upstream VersionsSchema
 # (F-DA-02-REQ-01, F-DA-04-REQ-01); _load_data_version drops them before validation.
-AT_REGISTRY_COLUMNS = ["archive_status"]
+AT_REGISTRY_COLUMNS = [
+    "description",
+    "owner",
+    "license",
+    "attribution",
+    "licence_passes_on",
+    "commercial_use",
+    "archive_status",
+    "party",
+    "kind",
+]
 # --- END: Block Maintained by PyPSA-AT ---
 
 
