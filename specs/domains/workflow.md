@@ -609,7 +609,8 @@ H1 `prepare_sector_network` (in the compose step, after the upstream sector comp
 temporal aggregation, before existing capacities and the brownfield network); H2
 `modify_prenetwork` (in the compose step, after the brownfield network, just before the
 network is written); H3 the extra functionality of the solve (custom constraints only, the last
-step before the solver); H4 the post-solve record in the network metadata. A change enters at
+step before the solver); H4 `prepare_solve` (in the solve step, before the model is built: checks and the
+record in the network metadata, no change of components). A change enters at
 the latest hook that can carry it; the trade-off between a late attribute update and an early
 reuse of upstream logic is decided case by case. Only the myopic solve is supported; the
 overnight and perfect-foresight solve variants are dropped.
