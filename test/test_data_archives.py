@@ -4,8 +4,8 @@
 """
 Archives and build paths of the data sources PyPSA-AT adds.
 
-F-DA-02-REQ-01 criteria 1-4 and 6, F-DA-06-REQ-01 criteria 5 and 6 and
-F-DA-07-REQ-01 criterion 1 on the AT registry ``data/pypsa-at/versions.csv``
+F-DA-02-REQ-01 criteria 1-4 and 6, F-DA-06-REQ-01 and F-DA-07-REQ-01
+criterion 1 on the AT registry ``data/pypsa-at/versions.csv``
 and the production configurations.
 """
 
@@ -18,17 +18,21 @@ import pytest
 import yaml
 from snakemake.utils import update_config
 
-from scripts._helpers import AT_REGISTRY_COLUMNS, _load_data_version
+from scripts._helpers import (
+    AT_REGISTRY_COLUMNS,
+    _load_data_version,
+    load_data_versions,
+)
 from scripts.lib.validation.config.data import VersionsSchema
 
 ROOT = Path(__file__).parent.parent
 AT_REGISTRY = ROOT / "data" / "pypsa-at" / "versions.csv"
 ARCHIVE_STATUS = {"Zenodo", "repository", "third-party archive", "not archivable"}
 
-# Default stack of Snakefile (plotting files carry no data entries) and every
-# committed scenario file in config/, each read on top of it.
+# Default stack of Snakefile (plotting files carry no data entries) and the
+# production scenario file, read on top of it.
 BASE_STACK = ["config.default.yaml", "config.de.yaml", "config.at.yaml"]
-SCENARIO_FILES = sorted(p.name for p in (ROOT / "config").glob("scenarios*.yaml"))
+SCENARIO_FILES = ["scenarios.manual.yaml"]
 
 
 def _registry() -> pd.DataFrame:
@@ -173,6 +177,59 @@ def test_archive_has_a_build_row(row: pd.Series) -> None:
         "dataset == @row.dataset and version == @row.version and source == 'build'"
     )
     assert not builds.empty, f"{row['dataset']} {row['version']} has no build row"
+
+
+def _resolved_versions(config: dict) -> dict[str, list[str]]:
+    """Registry versions each dataset resolves to, as in ``dataset_version`` (rules/common.smk)."""
+    data = config["data"]
+    rows = load_data_versions(*(ROOT / file for file in data["version_files"]))
+    rows = rows[rows["supported"]]
+    resolved = {}
+    for name, entry in data.items():
+        if name == "version_files":
+            continue
+        match = rows[(rows["dataset"] == name) & (rows["source"] == entry["source"])]
+        if entry["version"] == "latest":
+            match = match[match["latest"]]
+        else:
+            match = match[match["version"] == entry["version"]]
+        resolved[name] = match["version"].tolist()
+    return resolved
+
+
+@pytest.mark.parametrize(
+    "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
+)
+def test_production_pins_every_at_dataset(config: dict) -> None:
+    """F-DA-06-REQ-01 criterion 1."""
+    unpinned = [d for d in DATASETS if config["data"][d]["version"] == "latest"]
+    assert not unpinned, f"pin the version of {unpinned} in config.at.yaml"
+
+
+@pytest.mark.parametrize(
+    "config", [c for _, c in PRODUCTION_CONFIGS], ids=[n for n, _ in PRODUCTION_CONFIGS]
+)
+def test_production_resolves_to_named_versions(config: dict) -> None:
+    """F-DA-06-REQ-01 criterion 2, upstream datasets included."""
+    resolved = _resolved_versions(config)
+    not_one_row = {name: v for name, v in resolved.items() if len(v) != 1}
+    assert not not_one_row, f"no single registry row for {not_one_row}"
+    latest = [name for name, versions in resolved.items() if versions == ["latest"]]
+    assert not latest, f"{latest} resolve to a registry row with version 'latest'"
+
+
+def test_registry_versions_are_named() -> None:
+    """F-DA-06-REQ-01 criterion 3."""
+    offending = _registry().query(
+        "version == 'latest' or (version == 'unknown' and source != 'primary')"
+    )
+    assert offending.empty, offending[["dataset", "version", "source"]].to_string()
+
+
+def test_primary_rows_have_version_unknown() -> None:
+    """F-DA-06-REQ-01 criterion 4."""
+    offending = _registry().query("source == 'primary' and version != 'unknown'")
+    assert offending.empty, offending[["dataset", "version"]].to_string()
 
 
 def _archived_datasets() -> set[str]:

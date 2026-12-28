@@ -173,7 +173,9 @@ the datasets. The data-versions test that fails for a dataset configured as `lat
 1. `nea-at`, `heat_demand_at`, the stock datasets of [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier) (Mikrozensus,
    Marktstatistik), the build-year series of [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution) and the DH plant data of
    [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) have a fixed version and an archive row in the dataset registry
-   ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)). [I]
+   ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)). A source marked not archivable
+   ([F-DA-02-REQ-01](data.md#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)),
+   today `heat_demand_at`, is exempt and is read from its `primary` row with the version `unknown`. [I]
 
 **Benefit / effort.** Low: reproducibility; results do not change. Low: registry rows for five
 datasets.
