@@ -45,6 +45,10 @@ copyright: Copyright &copy; 2024 - 2026 Austrian Gas Grid Management AG - all ri
 plugins:
 - search
 
+hooks:
+# Adds the page "Data sources", generated from data/pypsa-at/versions.csv (F-DA-04)
+- utils/data_sources_page.py
+
 validation:
   anchors: warn
 
