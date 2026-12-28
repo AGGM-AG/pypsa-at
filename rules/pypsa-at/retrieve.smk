@@ -438,3 +438,21 @@ elif TYNDP_EXTRACT_AT["source"] == "archive":
         run:
             for table in TYNDP_EXTRACT_TABLES:
                 copy2(input[table], output[table])
+
+
+# Transmission project list of the pinned TYNDP edition (F-EG-05-REQ-01). No open
+# licence was found for it, so it stays out of the extract and its Zenodo archive.
+tyndp_project_list = f"{TYNDP_PROJECTS['folder']}/transmission_projects_CBA.xlsx"
+
+
+rule retrieve_tyndp_projects_at:
+    input:
+        storage(f"{TYNDP_PROJECTS['url']}/transmission_projects_CBA.xlsx"),
+    output:
+        tyndp_project_list,
+    log:
+        logs_shared("retrieve_tyndp_projects_at.log"),
+    message:
+        "Retrieving the TYNDP transmission project list"
+    run:
+        copy2(input[0], output[0])

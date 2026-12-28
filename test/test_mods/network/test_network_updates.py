@@ -4,10 +4,13 @@
 # For license information, see the LICENSE.txt file in the project root.
 """Unit tests for mods/network_updates.py."""
 
+from types import SimpleNamespace
+
 import pandas as pd
 import pypsa
 import pytest
 
+from mods.network.electricity import apply_tyndp_transmission_lower_bounds
 from mods.utils import get_relevant_links_and_lines, read_tyndp_zones
 from test.conftest import TYNDP_ZONES_CSV, require_config, run_resource_path
 
@@ -106,6 +109,59 @@ class TestMetaResourcesRoundTrip:
         )
 
 
+@pytest.mark.parametrize(
+    ("projects", "austrian"),
+    [(True, 1000.0), (False, 5000.0)],
+    ids=["register on", "register off"],
+)
+def test_austrian_borders_have_no_ntc_floor_next_to_projects(
+    tmp_path, projects, austrian
+):
+    """F-SC-06-REQ-01 criterion 7: one expansion path per corridor."""
+    n = pypsa.Network()
+    places = ["AT", "DE", "CH"]
+    n.add("Bus", places, location=places, country=places, carrier="AC")
+    for name, bus1 in (("AT-DE", "AT"), ("CH-DE", "CH")):
+        n.add(
+            "Line",
+            name,
+            bus0="DE",
+            bus1=bus1,
+            carrier="AC",
+            x=1.0,
+            s_nom=1000.0,
+            s_nom_min=1000.0,
+            s_nom_extendable=True,
+        )
+    path = tmp_path / "ntc.csv"
+    pd.DataFrame(
+        [("AT", "DE", 5000.0, 4000.0, 2030), ("CH", "DE", 5000.0, 4000.0, 2030)],
+        columns=[
+            "from_node",
+            "to_node",
+            "direct_capacity",
+            "indirect_capacity",
+            "year",
+        ],
+    ).to_csv(path, index=False)
+    snakemake = SimpleNamespace(
+        params=SimpleNamespace(
+            mods={
+                "tyndp": {"enable": True},
+                "tyndp_lower_bounds": {"enable": True, "years": [2030]},
+                "projects": {"enable": projects},
+            }
+        ),
+        wildcards=SimpleNamespace(horizon="2030"),
+        input=SimpleNamespace(
+            tyndp_transmission_trajectories=path, tyndp_zones=TYNDP_ZONES_CSV
+        ),
+    )
+    apply_tyndp_transmission_lower_bounds(n, snakemake)
+    assert n.lines.at["CH-DE", "s_nom_min"] == pytest.approx(5000.0)
+    assert n.lines.at["AT-DE", "s_nom_min"] == pytest.approx(austrian)
+
+
 def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
     """2040 capacities should be at least TYNDP NTC capacity."""
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
@@ -127,6 +183,9 @@ def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
             n, read_tyndp_zones(TYNDP_ZONES_CSV)
         )
 
+        # Austrian borders grow through projects only (F-EG-05-REQ-01)
+        if require_config(nc, "mods", "projects")["enable"]:
+            df_year = df_year[~df_year[["from_node", "to_node"]].eq("AT").any(axis=1)]
         for row in df_year.itertuples():
             from_node: str = row.from_node
             to_node: str = row.to_node
