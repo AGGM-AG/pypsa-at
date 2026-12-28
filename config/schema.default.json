@@ -3321,6 +3321,23 @@
         }
       }
     },
+    "ModsConfig": {
+      "additionalProperties": true,
+      "description": "Configuration for `mods` settings (PyPSA-AT).",
+      "properties": {
+        "paid_study": {
+          "additionalProperties": false,
+          "description": "Configuration for `mods.paid_study` settings.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Marks the run as a paid study (true or false). When true, the tests on the solved networks (rule `validate_pypsa_at`) fail if the run read a data source without permission for commercial use, and name it. The workflow itself does not stop. The tests reject the sources whose column `commercial_use` in the AT registry `data/pypsa-at/versions.csv` is not `yes`, for example Energiemosaik (CC BY-NC-SA) and sources with a requested permission. Datasets of PyPSA-Eur and PyPSA-DE are not checked. The default false is a modelling choice.",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
     "OverpassApiConfig": {
       "description": "Configuration for `overpass_api` settings.",
       "properties": {
@@ -3359,6 +3376,17 @@
               "type": "string"
             }
           }
+        }
+      }
+    },
+    "PaidStudyConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for `mods.paid_study` settings.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Marks the run as a paid study (true or false). When true, the tests on the solved networks (rule `validate_pypsa_at`) fail if the run read a data source without permission for commercial use, and name it. The workflow itself does not stop. The tests reject the sources whose column `commercial_use` in the AT registry `data/pypsa-at/versions.csv` is not `yes`, for example Energiemosaik (CC BY-NC-SA) and sources with a requested permission. Datasets of PyPSA-Eur and PyPSA-DE are not checked. The default false is a modelling choice.",
+          "type": "boolean"
         }
       }
     },
@@ -17724,6 +17752,23 @@
           },
           "description": "Colors used to represent technologies and carriers consistently across all plots. Values must be hex color strings, e.g. ``#235ebc``.",
           "type": "object"
+        }
+      }
+    },
+    "mods": {
+      "additionalProperties": true,
+      "description": "Configuration for `mods` settings (PyPSA-AT).",
+      "properties": {
+        "paid_study": {
+          "additionalProperties": false,
+          "description": "Configuration for `mods.paid_study` settings.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Marks the run as a paid study (true or false). When true, the tests on the solved networks (rule `validate_pypsa_at`) fail if the run read a data source without permission for commercial use, and name it. The workflow itself does not stop. The tests reject the sources whose column `commercial_use` in the AT registry `data/pypsa-at/versions.csv` is not `yes`, for example Energiemosaik (CC BY-NC-SA) and sources with a requested permission. Datasets of PyPSA-Eur and PyPSA-DE are not checked. The default false is a modelling choice.",
+              "type": "boolean"
+            }
+          }
         }
       }
     }

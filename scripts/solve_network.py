@@ -35,11 +35,7 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
-from mods import check_project_rounding, round_grid_projects
-from mods.utils import (
-    attach_provenance_to_network_meta,
-    attach_resources_to_network_meta,
-)
+from mods import prepare_solve, round_grid_projects
 
 # --- END: Block Maintained by PyPSA-AT ---
 from scripts._benchmark import memory_logger
@@ -1507,14 +1503,8 @@ if __name__ == "__main__":
     )
 
     # --- START: Block Maintained by PyPSA-AT ---
-    # Code provenance and the input tables reports read go into n.meta before
-    # the solve, so a failure stops the run before a network is written
-    # (F-SC-08-REQ-01).
-    attach_provenance_to_network_meta(n)
-    attach_resources_to_network_meta(n=n, snakemake=snakemake)
-    # project rounding and upstream post_discretization exclude each other
-    # (F-SC-06-REQ-02, decision Q24 B on PR #283)
-    check_project_rounding(snakemake.params.mods["projects"], cf_solving)
+    # Register further steps before the solve in mods/solve.py, not here.
+    prepare_solve(n, snakemake)
     # --- END: Block Maintained by PyPSA-AT ---
 
     # Determine solve mode
