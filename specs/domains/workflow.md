@@ -366,8 +366,7 @@ exception is `data`, where every AT dataset is registered; its schema is extende
 marked `Block Maintained by PyPSA-AT` comments. AT feature keys outside `mods` today
 (top-level `demand`, `industry.demand_profiles`, `industry.annual_demand_overrides`) move into
 `mods` in the same PR as the schema. Values that PyPSA-AT sets for keys upstream defines
-(e.g. `clustering.administrative`, `sector.heat_demand_scenario`, `solving.constraints`
-limits) stay where upstream defines them.
+(e.g. `clustering.administrative`, `solving.constraints` limits) stay where upstream defines them.
 
 **Acceptance criteria.**
 1. Every configuration key that is not defined by the PyPSA-Eur or PyPSA-DE schema sits under
@@ -451,7 +450,7 @@ per feature, not per rule: a rule without its own toggle belongs to a feature or
 baseline (mandatory data preparation and overrides). Scalar parameters move into the block of
 their feature, which has `enable` first. Inside `mods`, `enable` replaces every alias such as
 `apply_trajectories` and every plain boolean that switches a feature. The aliases of the blocks
-outside `mods` (`use_nea_demand`, `apply_at_demand`) are retired when their blocks move into
+outside `mods` (`use_nea_demand`) are retired when their blocks move into
 `mods` ([F-WF-01-REQ-02](#f-wf-01-req-02--at-settings-live-under-mods-data-is-the-only-exception)). A block without a reader is removed.
 
 **Acceptance criteria.**
