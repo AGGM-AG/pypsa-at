@@ -8,8 +8,8 @@ Extract the Statistik Austria municipality register into one long table.
 Reads the sheet ``Gemeinden`` of the ``RegGemVz<year>.ods`` workbook and writes
 one row per municipality, indicator (area, buildings, population) and reference
 date. The table is the archived version of the dataset ``statistik-at-regions``
-(F-DA-02, F-DA-07). The extraction stops when the workbook is not the pinned
-edition.
+(F-DA-02, F-DA-07). With `source: build` the extraction stops when the
+workbook is not the pinned edition.
 """
 
 import logging
@@ -84,7 +84,7 @@ def indicator_columns(columns: pd.Index) -> dict[str, tuple[str, str]]:
     return mapping
 
 
-def extract(sheet: pd.DataFrame, version: str) -> pd.DataFrame:
+def extract(sheet: pd.DataFrame, version: str | None) -> pd.DataFrame:
     """
     Turn the municipality sheet into a long table.
 
@@ -93,7 +93,7 @@ def extract(sheet: pd.DataFrame, version: str) -> pd.DataFrame:
     sheet
         Sheet ``Gemeinden`` read with its header row.
     version
-        Registry version of the dataset, the year of the register.
+        Registry version of the dataset, the year of the register; None skips the check.
 
     Returns
     -------
@@ -102,7 +102,7 @@ def extract(sheet: pd.DataFrame, version: str) -> pd.DataFrame:
     """
     indicators = indicator_columns(sheet.columns)
     newest = max(date for _, date in indicators.values())[:4]
-    if newest != version:
+    if version is not None and newest != version:
         raise ValueError(
             f"The register holds data up to {newest}, the registry pins {version}. "
             "Bump the version in data/pypsa-at/versions.csv and the configuration."
@@ -145,7 +145,7 @@ def main(snakemake: Snakemake) -> None:
         Result is written to the snakemake output
     """
     sheet = pd.read_excel(snakemake.input.ods, sheet_name=SHEET, engine="odf")
-    extract(sheet, str(snakemake.params.version)).to_csv(
+    extract(sheet, snakemake.params.version).to_csv(
         snakemake.output.regions, index=False
     )
 

@@ -54,6 +54,11 @@ def test_extract_rejects_another_edition(sheet):
         regions.extract(sheet, "2024")
 
 
+def test_primary_download_skips_the_year_check(sheet):
+    result = regions.extract(sheet, None)
+    pd.testing.assert_frame_equal(result, regions.extract(sheet, "2025"))
+
+
 def test_extract_rejects_unknown_columns(sheet):
     with pytest.raises(ValueError, match="Unknown column"):
         regions.extract(sheet.assign(Extra=1), "2025")
