@@ -134,3 +134,38 @@ path = [
 ]
 SPDX-FileCopyrightText = "Fleiter et al., Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# --- START: Block Maintained by PyPSA-AT ---
+# Data files PyPSA-AT adds (F-DA-09-REQ-02). The last matching entry wins, so
+# this block stays at the end. Files in data/pypsa-at/ that hold AGGM modelling
+# decisions have no entry; test/test_data_licences.py lists them.
+
+[[annotations]]
+path = [
+    "data/pypsa-at/AGGM_gas_network_base_AT35.csv",
+    "data/pypsa-at/versions.csv",
+]
+SPDX-FileCopyrightText = "Austrian Gas Grid Management AG"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+    "data/pypsa-at/AT-Postal-to-NUTS.csv",
+]
+SPDX-FileCopyrightText = "European Union - GISCO"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = [
+    "data/pypsa-at/gas_input_locations_s_AT35DE16_updated.csv",
+]
+SPDX-FileCopyrightText = "Austrian Gas Grid Management AG and the sources named in the file"
+SPDX-License-Identifier = "LicenseRef-permission-requested"
+
+[[annotations]]
+path = [
+    "test/test_data/gas_calibration_targets_AT.csv",
+]
+SPDX-FileCopyrightText = "Energie-Control Austria (E-Control)"
+SPDX-License-Identifier = "LicenseRef-E-Control-permission"
+# --- END: Block Maintained by PyPSA-AT ---

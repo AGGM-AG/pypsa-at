@@ -20,6 +20,7 @@ _SUBMODULES = {
     "apply_annual_demand_overrides": "mods.demand.annual",
     "apply_custom_clustering": "mods.clustering.custom",
     "apply_electricity_base_load": "mods.demand.electricity",
+    "attach_licence_to_network_meta": "mods.data_licences",
     "apply_industrial_demand_profiles": "mods.demand.industrial_demand",
     "constraint_corridors": "mods.constraints.corridors",
     "constraint_domestic_fuels": "mods.constraints.eag",

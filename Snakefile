@@ -132,6 +132,31 @@ ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
 TYNDP_2026 = dataset_version("tyndp_2026")
 TYNDP_EXTRACT_AT = dataset_version("tyndp-extract-at")
 
+
+def repository_file(name: str) -> str:
+    """Path of a data source that is a file in this repository (F-DA-01-REQ-01)."""
+    return dataset_version(name)["url"].split("/blob/main/")[1]
+
+
+GAS_NETWORK_AT = repository_file("gas-network-at")
+GAS_STORAGE_AT = repository_file("gas-storage-at")
+POSTAL_CODES_NUTS_AT = repository_file("postal-codes-nuts-at")
+
+from mods.data_licences import check_paid_study, result_licence
+
+
+def run_configs() -> dict[str, dict]:
+    """Configuration per run name, scenario overrides included."""
+    names = run["name"] if isinstance(run["name"], list) else [run["name"]]
+    if not run["scenarios"]["enable"]:
+        return {name: config for name in names}
+    return {name: scenario_config(name) for name in names if name in scenarios}
+
+
+# A paid study that reads non-commercial data stops here, before any job
+# (F-DA-09-REQ-04).
+check_paid_study(run_configs())
+
 from functools import cache
 
 AT_CODE_DIRS = ("mods/", "scripts/pypsa-at/", "evals/")

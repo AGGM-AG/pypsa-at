@@ -109,7 +109,7 @@ use rule compose_network_de as compose_network_at with:
         onwind_brownfield=resources("onwind_brownfield_at.csv"),
         biogas_plants_at=resources("biogas_plants_at.csv"),
         gas_input_nodes_simplified=resources("gas_input_locations_simplified.csv"),
-        gas_storage_capacities="data/pypsa-at/gas_input_locations_s_AT35DE16_updated.csv",
+        gas_storage_capacities=GAS_STORAGE_AT,
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)

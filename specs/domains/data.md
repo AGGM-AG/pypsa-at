@@ -171,7 +171,9 @@ in `data.version_files` after the upstream `data/versions.csv`, so the workflow 
 row of the AT file wins over an upstream row with the same dataset, version and source.
 `data/versions.csv` holds only upstream rows. Every data source PyPSA-AT adds has a `primary` row
 in the AT registry and an entry under `data:` in `config/config.at.yaml`. It also has an `archive`
-row ([F-DA-02-REQ-01](#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)) and a `build` row ([F-DA-07-REQ-01](#f-da-07-req-01--every-archive-has-a-build-path)) where these apply. Upstream datasets keep
+row ([F-DA-02-REQ-01](#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)) and a `build` row ([F-DA-07-REQ-01](#f-da-07-req-01--every-archive-has-a-build-path)) where these apply. A data source
+that is a file in `data/pypsa-at/` has a single `archive` row with the archive status `repository`
+and the GitHub address of the file, and no `primary` row. Upstream datasets keep
 their entries in the upstream configuration files and are overridden in the AT configuration
 only when [F-DA-06-REQ-01](#f-da-06-req-01--production-configurations-are-pinned) requires it. AT rules resolve every dataset through the registry, never
 through a hard-coded URL. The AGGM estimates and the industry non-energy shares are data sources
@@ -188,7 +190,8 @@ belong to one of two classes:
 
 **Acceptance criteria.**
 1. `data.version_files` lists `data/versions.csv` and then `data/pypsa-at/versions.csv`. [T]
-2. Every data source PyPSA-AT adds has a `primary` row in `data/pypsa-at/versions.csv`, and
+2. Every data source PyPSA-AT adds has a `primary` row in `data/pypsa-at/versions.csv`, or an
+   `archive` row with the status `repository` when it is a file in the repository, and
    `data/versions.csv` has no row for it. [T]
 3. Every data source PyPSA-AT adds has an entry under `data:` in `config/config.at.yaml` that
    names its source and version. [T]
@@ -262,7 +265,8 @@ the columns `description`, `owner`, `license`, `attribution`, `licence_passes_on
 `archive_status`, `party` and `kind`. `licence_passes_on` says whether results take over the licence, and
 `commercial_use` whether commercial use is allowed (yes or no each). `license` names the licence of the source, or the permission AGGM relies on; a data source whose licence is not known is not used, unless AGGM has asked its owner for permission: until
 the answer, the workflow downloads it from the primary source, it is not archived, and `license` says
-`permission requested`. `archive_status` is one of Zenodo,
+`permission requested`. A file that was already in the repository before the request stays there with the
+status `repository` until the answer. `archive_status` is one of Zenodo,
 repository, third-party archive or not archivable; the reason for not archivable is in `note`.
 `party` says who produced the data: first-party (AGGM), second-party (a trusted partner
 organisation) or third-party (anyone else). `kind` is reported (statistics, declarations,
@@ -366,7 +370,8 @@ metadata entry.
 **User story.** As an AGGM modeller, I want every AGGM archive to be rebuildable from its raw
 source, so that I can produce the next version and anyone can check how the archive was made.
 
-**Description.** Every dataset that AGGM archives has a `build` row in the registry. A rule
+**Description.** Every dataset that AGGM archives has a `build` row in the registry. A file in
+the repository (archive status `repository`) is maintained by hand and needs no `build` row. A rule
 downloads the raw files and transforms them into the archived version. The rebuild produces
 files with the same names, columns and units as the archive. Identical values are expected only
 when the raw source has not changed. The build path runs on demand when a version is bumped.
@@ -374,7 +379,8 @@ A domain may require more for its own archive. The TYNDP extract, for example, i
 rebuilt with identical content ([F-OT-02-REQ-03](opentyndp.md#f-ot-02-req-03--reproducible-tyndp-extract-archived-on-zenodo)), and the OSM grid archive reproduces its published files ([F-EG-01-REQ-01](electricitygrid.md#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive)).
 
 **Acceptance criteria.**
-1. Every data source with an AGGM `archive` row also has a `build` row in the registry. [T]
+1. Every data source with an AGGM `archive` row also has a `build` row in the registry, except
+   files in the repository. [T]
 2. For every `build` row, a rule of the workflow produces the archived files from the raw
    source. [I]
 3. A rebuild from the raw source of the archived version produces files with the same names,
@@ -467,15 +473,15 @@ use it, so that I do not reuse a non-commercial result in a paid study.
 **Description.** A result is licensed CC-BY-4.0 unless the run read a data source whose licence
 passes on to results. The AT registry marks such a source; today this is Energiemosaik
 (CC BY-NC-SA 3.0 AT). The result then carries the licence of that source. The licence is written
-into `n.meta` next to the git commit; the statistics store and the IAMC export read it from there.
+into `n.meta` next to the git commit; the statistics store ([F-WF-16-REQ-05](workflow.md#f-wf-16-req-05--the-store-manifest-names-origin-and-content)) and the IAMC export
+([F-MC-01-REQ-04](model-coupling.md#f-mc-01-req-04--every-export-carries-provenance-and-licence)) read it from there.
 This is a rule of the model, not a legal review.
 
 **Acceptance criteria.**
 1. A run that reads no marked source carries CC-BY-4.0 in `n.meta`. [T]
 2. A run that reads a marked source carries the licence and the name of that source in
    `n.meta`. [T]
-3. The licence in the statistics store and in every IAMC export equals the one in `n.meta`. [T]
-4. The column `licence_passes_on` of the AT registry marks every data source whose licence passes on
+3. The column `licence_passes_on` of the AT registry marks every data source whose licence passes on
    to results. [I]
 
 **Depends on.** [F-DA-04-REQ-01](#f-da-04-req-01--the-documentation-lists-every-data-source-pypsa-at-adds-from-the-at-registry) (licence column); [F-SC-08](../FEATURE-MAP.md#f-sc-08) (metadata written before the solve).

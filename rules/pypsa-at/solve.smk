@@ -39,6 +39,8 @@ use rule solve_network_de as solve_network_at with:
         report_tables=lambda wildcards, input: {
             key: input[key] for key in REPORT_TABLES
         },
+        # licence of the result, written into n.meta (F-DA-09-REQ-03)
+        result_licence=lambda w: result_licence(get_config(w)),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
         # read by the mods constraints (F-WF-07-REQ-02)

@@ -93,7 +93,7 @@ if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):
 rule modify_brownfield_gas_network_at:
     input:
         clustered_gas_network_raw=resources("gas_network_clustered_raw.csv"),
-        brownfield_gas_network_AT35=("data/pypsa-at/AGGM_gas_network_base_AT35.csv"),
+        brownfield_gas_network_AT35=GAS_NETWORK_AT,
         regions_onshore=resources("onshore_regions.geojson"),
         regions_offshore=resources("offshore_regions.geojson"),
         code_files=at_code(scripts("pypsa-at/modify_brownfield_gas_network_at.py")),

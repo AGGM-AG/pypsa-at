@@ -182,7 +182,8 @@ def test_archive_url_names_a_concrete_version(row: pd.Series) -> None:
     if row["archive_status"] == "Zenodo":
         assert re.fullmatch(r"https://zenodo\.org/records/\d+/files", url), url
     elif row["archive_status"] == "repository":
-        assert (ROOT / url).exists(), url
+        path = url.removeprefix("https://github.com/AGGM-AG/pypsa-at/blob/main/")
+        assert path.startswith("data/pypsa-at/") and (ROOT / path).is_file(), url
     else:
         assert row["version"] in url, url
 
@@ -205,8 +206,9 @@ def test_production_reads_the_archive(dataset: str, config: dict) -> None:
     [
         r
         for _, r in _supported(_registry().query("source == 'archive'")).iterrows()
-        # a third-party archive is no AGGM archive: nothing to rebuild
-        if r["archive_status"] != "third-party archive"
+        # nothing to rebuild: a third-party archive is no AGGM archive, and a file
+        # in the repository is maintained by hand
+        if r["archive_status"] not in {"third-party archive", "repository"}
     ],
     ids=lambda r: f"{r['dataset']}-{r['version']}",
 )

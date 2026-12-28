@@ -1,0 +1,10 @@
+Permission of Energie-Control Austria (E-Control)
+
+E-Control allows the use of the data of its Bestandsstatistik and
+Betriebsstatistik when the source is named, as quoted in the Zenodo record
+https://zenodo.org/records/23317721:
+
+  "Die Daten aus der Bestands- und der Betriebsstatistik dürfen unter Angabe der
+  Quelle in Zenodo verwendet werden"
+
+Attribution: Quelle: E-Control

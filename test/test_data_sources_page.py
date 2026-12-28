@@ -88,7 +88,8 @@ def test_requested_permission_allows_no_commercial_use() -> None:
     """An unclear answer counts as not allowed (F-DA-09-REQ-04)."""
     df = _registry().query("license == 'permission requested'")
     assert set(df["commercial_use"]) <= {"no"}
-    assert set(df["archive_status"]) <= {"not archivable"}
+    # a file that was already in the repository stays there (F-DA-04-REQ-01)
+    assert set(df["archive_status"]) <= {"not archivable", "repository"}
 
 
 def test_page_lists_every_data_source_once() -> None:

@@ -28,6 +28,7 @@ from typing import Any
 import pytest
 import yaml
 
+from test.test_data_licences import restricted_sources
 from test.test_rule_interception import _at_ruleorders, _at_rules
 from test.workflow_graph import CONFIGS, ROOT
 from test.workflow_graph import graphs as build_graphs
@@ -47,6 +48,12 @@ OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
     "annual_demand_overrides": ("industry", "annual_demand_overrides", "enable"),
     "use_nea_demand": ("demand", "transport", "use_nea_demand"),
     "apply_at_demand": ("demand", "heat", "apply_at_demand"),
+}
+
+# Blocks under ``mods`` that switch no model feature and are off by default:
+# {block: reason}. They take no part in the toggle modes.
+NO_FEATURE = {
+    "paid_study": "stops the workflow instead of changing the model (F-DA-09-REQ-04)",
 }
 
 # Keys under a mods block that AT code reads by iteration, not by name.
@@ -299,7 +306,7 @@ def _toggles() -> dict[str, tuple[str, ...]]:
     toggles = {
         name: ("mods", name, "enable")
         for name, block in _mods().items()
-        if isinstance(block, dict)
+        if isinstance(block, dict) and name not in NO_FEATURE
     }
     return toggles | OUTSIDE_TOGGLES
 
@@ -660,6 +667,7 @@ def summarise(workflow: Any) -> dict[str, Any]:
         "jobs": jobs,
         "fallbacks": fallbacks,
         "h2_topology_tyndp": workflow.config["sector"]["h2_topology_tyndp"],
+        "restricted_sources": restricted_sources(workflow),
     }
 
 
@@ -742,6 +750,15 @@ def test_toggle_inputs_follow_their_toggle(
             assert present == expected, (
                 f"{rule}.{name} present={present}, but {toggle}={values[toggle]}"
             )
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_restricted_sources_follow_their_toggle(
+    graphs: dict[str, dict[str, Any]], mode: str
+) -> None:
+    """The licence check knows which restricted sources a run reads (F-DA-09)."""
+    sources = graphs[mode]["restricted_sources"]
+    assert sources["declared"] == sources["planned"]
 
 
 def test_modes_switch_every_toggle() -> None:

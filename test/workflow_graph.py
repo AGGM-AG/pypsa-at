@@ -45,6 +45,7 @@ SUMMARISERS = (
     "test.test_feature_toggles",
     "test.test_heat_demand_path",
     "test.test_data_archives",
+    "test.test_data_licences",
 )
 
 
