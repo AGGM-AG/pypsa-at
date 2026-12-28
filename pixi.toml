@@ -55,6 +55,9 @@ evals = "PYTHONPATH='./' python evals/cli.py run-eval"
 
 workflow = "snakemake all_at -call"
 
+# Configuration settings that differ between two result folders
+compare-configs = "python utils/compare_run_configs.py"
+
 sync-locks = """
     echo "Skipping task because PyPSA-AT does not support conda."
 """
