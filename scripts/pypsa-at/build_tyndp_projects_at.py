@@ -112,14 +112,20 @@ def read_projects(sheet: pd.DataFrame) -> pd.DataFrame:
     return projects.reset_index(drop=True)
 
 
-def check_projects(projects: pd.DataFrame) -> None:
+def check_projects(projects: pd.DataFrame) -> pd.DataFrame:
     """
-    Fail for a missing value or an unknown status (criterion 6).
+    Fail for a missing value, an unknown status or an unclear border flag.
 
     Parameters
     ----------
     projects
         The projects of :func:`read_projects`, after the overrides.
+
+    Returns
+    -------
+    :
+        The projects with ``cross_border`` as booleans; an override supplies
+        text, and every non-empty text is true in Python.
 
     Raises
     ------
@@ -143,6 +149,14 @@ def check_projects(projects: pd.DataFrame) -> None:
             "mods.constants.PROJECT_STATUS_MAP: "
             f"{projects.loc[unknown, ['project_id', 'source_status']].values.tolist()}"
         )
+    text = projects["cross_border"].astype(str).str.strip().str.lower()
+    unclear = ~text.isin(["true", "false"])
+    if unclear.any():
+        raise ValueError(
+            "TYNDP projects whose cross_border is neither True nor False: "
+            f"{projects.loc[unclear, ['project_id', 'cross_border']].values.tolist()}"
+        )
+    return projects.assign(cross_border=text == "true")
 
 
 def ntc_increases(projects: pd.DataFrame) -> pd.DataFrame:
@@ -206,6 +220,7 @@ def register_records(
     locations: pd.DataFrame,
     s_max_pu: float,
     edition: str,
+    countries: list[str],
 ) -> pd.DataFrame:
     """
     Register records of the projects that cross the Austrian border.
@@ -225,6 +240,9 @@ def register_records(
         Share of its capacity a line may carry (``lines.s_max_pu``).
     edition
         The TYNDP edition.
+    countries
+        Countries of the run; a project that ends in another one is left out,
+        as its border is.
 
     Returns
     -------
@@ -242,7 +260,7 @@ def register_records(
     elements = main.groupby(TYNDP_PREFIX + main[owner].astype(str))["Type of Element"]
     located = locations.set_index("project_id")
     records = []
-    for project in projects[projects["cross_border"].astype(bool)].to_dict("records"):
+    for project in projects[projects["cross_border"]].to_dict("records"):
         pid = project["project_id"]
         border = increases[increases["project_id"] == pid]
         if len(border) != 1:
@@ -252,6 +270,10 @@ def register_records(
                 f"{pid} ({project['name']}): no substation regions; add a row to "
                 "data/pypsa-at/tyndp_project_locations.csv"
             )
+        ends = [located.at[pid, "location0"], located.at[pid, "location1"]]
+        if outside := {end[:2] for end in ends} - set(countries):
+            logger.info(f"{pid} left out: {sorted(outside)} not in the run.")
+            continue
         found = set(elements.get_group(pid)) if pid in elements.groups else set()
         technologies = {ELEMENTS[e] for e in found if e in ELEMENTS}
         if len(technologies) != 1:
@@ -265,8 +287,8 @@ def register_records(
                 "class": "grid",
                 "technology": technology,
                 "component": component,
-                "location0": located.at[pid, "location0"],
-                "location1": located.at[pid, "location1"],
+                "location0": ends[0],
+                "location1": ends[1],
                 "capacity": increase / (s_max_pu if component == "Line" else 1.0),
                 "unit": "MW",
                 "commissioning_year": int(float(project["commissioning_year"])),
@@ -300,7 +322,7 @@ def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:
     )
     overrides, _ = split_overrides(pd.read_csv(snakemake.input.overrides))
     projects = apply_overrides(read_projects(sheets["Trans.Projects"]), overrides)
-    check_projects(projects)
+    projects = check_projects(projects)
     increases = ntc_increases(projects)
     records = register_records(
         projects,
@@ -309,6 +331,7 @@ def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:
         pd.read_csv(snakemake.input.locations),
         float(snakemake.params.s_max_pu),
         str(snakemake.params.edition),
+        list(snakemake.params.countries),
     )
     logger.info(
         f"TYNDP {snakemake.params.edition}: {len(records)} projects cross the "

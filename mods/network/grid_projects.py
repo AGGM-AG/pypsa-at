@@ -386,7 +386,7 @@ def add_grid_projects(
         # constraint pairs methane and hydrogen links by position
         if new_line:
             asset_of = _add_project_line(
-                n, bus0, bus1, added_total, length_factor, s_max_pu
+                n, group, bus0, bus1, added, costs, length_factor, s_max_pu
             )
         elif c == "Link" and (
             asset is None
@@ -417,9 +417,11 @@ def add_grid_projects(
 
 def _add_project_line(
     n: pypsa.Network,
+    group: pd.DataFrame,
     bus0: str,
     bus1: str,
-    s_nom: float,
+    added: dict[str, float],
+    costs: pd.DataFrame,
     length_factor: float,
     s_max_pu: float,
 ) -> str:
@@ -427,9 +429,10 @@ def _add_project_line(
     Add a fixed AC line for the projects between buses without a line.
 
     The line has the 380 kV type, as many circuits as its capacity needs and
-    the reactance of that type and its length; it keeps the technology cost of
-    the AC corridors, as a merged line does.
+    the reactance of that type and its length. It carries the plan cost of its
+    projects, or the technology cost per km without one (criterion 8).
     """
+    s_nom = sum(added.values())
     name = f"AC {bus0} <-> {bus1} projects"
     line_type = n.line_types.loc[NEW_LINE_TYPE]
     v_nom = 380.0
@@ -452,6 +455,9 @@ def _add_project_line(
         s_nom_max=s_nom,
         s_nom_extendable=False,
         s_max_pu=s_max_pu,
+        capital_cost=project_capital_cost(
+            group, group["project_id"].map(added), length, costs
+        ),
         lifetime=np.inf,
     )
     logger.info(f"Grid projects: new AC line {name} with {s_nom:.0f} MW.")

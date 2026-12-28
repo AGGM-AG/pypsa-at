@@ -66,6 +66,7 @@ TYNDP_GATED = {
     "tyndp_lower_bounds",
     "tyndp_cross_border_flow_limits",
     "tyndp_h2_imports",
+    "projects",
 }
 
 
@@ -136,6 +137,8 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "annual_demand_overrides"): "annual_demand_overrides",
     ("compose_network_at", "tyndp_trajectories"): "PEMMDB_corridors",
     ("compose_network_at", "tyndp_transmission_trajectories"): "tyndp_lower_bounds",
+    ("build_tyndp_transmission_trajectories_at", "ntc_projects"): "projects",
+    ("build_project_register_at", "tyndp_projects"): "projects",
     ("compose_network_at", "nuts3_buildings"): "klien_potential_limits",
     ("compose_network_at", "nuts3_ground"): "klien_potential_limits",
     ("compose_network_at", "nuts3_wind"): "klien_potential_limits",
@@ -169,6 +172,18 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
 # ``guard`` is the param or the mods block the early return of the function
 # tests.
 CONSUMERS: list[tuple[str, str, str, str]] = [
+    (
+        "scripts/pypsa-at/build_tyndp_transmission_trajectories_at.py",
+        "main",
+        "ntc_projects",
+        "projects",
+    ),
+    (
+        "scripts/pypsa-at/build_project_register_at.py",
+        "main",
+        "tyndp_projects",
+        "projects",
+    ),
     (
         "scripts/pypsa-at/overwrite_powerplants.py",
         "gas_powerplants_AT",
@@ -735,6 +750,10 @@ def test_toggle_inputs_follow_their_toggle(
     graph = graphs[mode]
     for (rule, name), toggle in TOGGLE_INPUTS.items():
         jobs = [j for j in graph["jobs"] if j["rule"] == rule]
+        needed = FEATURE_RULES.get(rule)
+        if needed and not any(_effective(values, t) for t in needed):
+            assert not jobs, f"{rule} runs although {needed} is off"
+            continue
         assert jobs, f"{rule} is not planned"
         expected = _effective(values, toggle)
         if name == "h2_imports_tyndp":

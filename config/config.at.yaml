@@ -481,7 +481,8 @@ mods:
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds.
+  # enforce TYNDP NTC capacities as expansion lower bounds. Borders of Austria are
+  # left out while mods.projects is on: they grow through the project register.
   # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true

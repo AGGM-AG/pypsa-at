@@ -275,7 +275,18 @@ def test_planned_ac_project_without_a_line_is_a_new_fixed_line():
         assert not line["s_nom_extendable"]
         assert line["s_nom"] == line["s_nom_min"] == line["s_nom_max"] == 1000.0
         assert line["s_max_pu"] == 0.7
+        # criterion 8: without a plan cost, the cost per km of its class
+        assert line["capital_cost"] == pytest.approx(70.0 * line["length"])
         assert state[["credited", "offered"]].values.tolist() == [[1000.0, 0.0]]
+
+
+def test_new_fixed_line_carries_the_plan_cost_of_its_project():
+    """Criterion 8: the annualized plan cost is the total, whatever the length."""
+    n = network()
+    merge(n, register(record(location1="DE212", capacity=500.0, cost=1e6)))
+    line = n.lines.loc["AC AT111 <-> DE2 projects"]
+    # COSTS: capital_cost / investment = 0.1
+    assert line["capital_cost"] * line["s_nom"] == pytest.approx(1e5)
 
 
 def test_fid_ac_project_without_a_line_is_a_new_fixed_line():

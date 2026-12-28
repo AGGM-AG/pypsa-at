@@ -600,9 +600,13 @@ def project_corridor_rows(
         value=capacity_in_model_units(projects),
     )
     sectors = config["sectors"]
-    included = projects["status"].isin(["FID", "planned"]) | (
-        (projects["status"] == "under_discussion")
-        & projects["sector"].map(lambda s: sectors[s]["under_discussion"]).astype(bool)
+    included = pd.Series(
+        [
+            status in included_statuses(config, sector)
+            for status, sector in zip(projects["status"], projects["sector"])
+        ],
+        index=projects.index,
+        dtype=bool,
     )
     bounded = projects["sector"].map(lambda s: sectors[s]["bounds"]).astype(bool)
     rows = []

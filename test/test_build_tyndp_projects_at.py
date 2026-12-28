@@ -116,8 +116,13 @@ def projects(overrides: pd.DataFrame = OVERRIDES, rows=ROWS) -> pd.DataFrame:
     return apply_overrides(read_projects(sheet(rows)), split_overrides(overrides)[0])
 
 
-def records(locations=LOCATIONS, element="ACTransmissionLine") -> pd.DataFrame:
-    checked = projects()
+def records(
+    locations=LOCATIONS,
+    element="ACTransmissionLine",
+    overrides=OVERRIDES,
+    countries=("AT", "DE", "IT", "SI"),
+) -> pd.DataFrame:
+    checked = check_projects(projects(overrides))
     return register_records(
         checked,
         investments(element),
@@ -125,7 +130,26 @@ def records(locations=LOCATIONS, element="ACTransmissionLine") -> pd.DataFrame:
         locations,
         0.7,
         "2026",
+        list(countries),
     )
+
+
+def test_projects_ending_outside_the_run_are_left_out():
+    out = records(countries=("AT", "DE", "CH"))
+    assert set(out["project_id"]) == {"TYNDP-47", "TYNDP-187", "TYNDP-313"}
+
+
+def test_override_can_take_a_project_off_the_border():
+    row = ("TYNDP-375", "cross_border", "False", "test")
+    override = pd.DataFrame([row], columns=OVERRIDES.columns)
+    assert "TYNDP-375" not in set(records(overrides=override)["project_id"])
+    assert "TYNDP-375" in set(records()["project_id"])
+
+
+def test_unclear_border_flag_fails_naming_the_project():
+    row = ("TYNDP-375", "cross_border", "maybe", "test")
+    with pytest.raises(ValueError, match="TYNDP-375.*maybe"):
+        records(overrides=pd.DataFrame([row], columns=OVERRIDES.columns))
 
 
 def reference_ntc(flip: str | None = None) -> pd.DataFrame:

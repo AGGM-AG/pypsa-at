@@ -901,6 +901,7 @@ rule build_tyndp_projects_at:
     params:
         edition=config_provider("mods", "tyndp", "edition"),
         s_max_pu=config_provider("lines", "s_max_pu"),
+        countries=config_provider("countries"),
     message:
         "Reading the TYNDP projects that concern Austria"
     script:
