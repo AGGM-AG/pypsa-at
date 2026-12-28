@@ -113,6 +113,13 @@ ANLAGENREGISTER = dataset_version("anlagenregister")
 KFZ_BESTAND_AT = dataset_version("kfz-bestand-at")
 STATISTIK_AT_REGIONS = dataset_version("statistik-at-regions")
 ECONTROL = dataset_version("e-control")
+# One E-Control file has the year in its name. A `primary` row has the version
+# `unknown` (F-DA-06-REQ-01), so `primary` takes the year of the `build` row.
+ECONTROL_YEAR = (
+    dataset_version("e-control", source="build", version="latest")["version"]
+    if ECONTROL["source"] == "primary"
+    else ECONTROL["version"]
+)
 GEONAMES_POSTAL_CODES_AT = dataset_version("geonames-postal-codes-at")
 HEAT_DEMAND_DATASET = dataset_version("heat_demand_at")
 FFE_INDUSTRY_LOAD_PROFILES = dataset_version("ffe_industry_load_profiles")
@@ -124,6 +131,7 @@ WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
 TYNDP_2026 = dataset_version("tyndp_2026")
 TYNDP_EXTRACT_AT = dataset_version("tyndp-extract-at")
+TYNDP_PROJECTS = dataset_version("tyndp-projects")
 
 from functools import cache
 

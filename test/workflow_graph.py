@@ -10,13 +10,15 @@ subprocess (``python -m test.workflow_graph``). There every module in
 ``SUMMARISERS`` reduces the workflow to the JSON its tests need; the result is
 cached for the test run. The session fixture ``workflow_graph`` in
 ``test/conftest.py`` serves it per configuration. Building the graph needs no
-data in ``data/`` or ``resources/`` and no network: the ``cached-http`` storage
-plugin skips its remote checks.
+data in ``data/`` or ``resources/`` and no network: the storage plugins skip
+their remote checks, and the subprocess refuses every connection. Without that, a
+slow host counts as a missing input, and Snakemake falls back to upstream rules.
 """
 
 import importlib
 import json
 import os
+import socket
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator
@@ -44,7 +46,35 @@ SUMMARISERS = (
     "test.test_rerun_triggers",
     "test.test_feature_toggles",
     "test.test_heat_demand_path",
+    "test.test_data_archives",
 )
+
+
+def _skip_http_checks() -> None:
+    """
+    Let every file of the ``http`` storage plugin exist without asking its host.
+
+    ``cached-http`` has the setting ``skip_remote_checks`` for this; the
+    ``http`` plugin, which serves all other hosts, has none and no timeout.
+    """
+    from snakemake_storage_plugin_http import StorageObject
+
+    async def inventory(self, cache) -> None:
+        return None
+
+    StorageObject.inventory = inventory
+    StorageObject.exists = lambda self: True
+    StorageObject.mtime = lambda self: 0
+    StorageObject.size = lambda self: 0
+
+
+def _refuse_network() -> None:
+    """Fail every host lookup, so a new remote check fails on every machine."""
+
+    def refuse(host, *args, **kwargs):
+        raise OSError(f"The job graph must build without network, not ask {host}.")
+
+    socket.getaddrinfo = refuse
 
 
 @contextmanager
@@ -61,6 +91,7 @@ def built_workflow(configfiles: list[str], target: str = TARGET) -> Iterator[Any
     from snakemake_interface_common.plugin_registry.plugin import TaggedSettings
     from snakemake_interface_storage_plugins.registry import StoragePluginRegistry
 
+    _skip_http_checks()
     # The API does not read plugin settings from environment variables.
     http_plugin = StoragePluginRegistry().get_plugin("cached-http")
     http_settings = TaggedSettings()
@@ -121,4 +152,5 @@ def _summarise(configfiles: list[str]) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    _refuse_network()
     print(json.dumps(_summarise(sys.argv[1:]), default=str))
