@@ -38,6 +38,11 @@ def _reads_heat_map(config: dict) -> bool:
     return config["demand"]["heat"]["apply_at_demand"]
 
 
+def _reads_tyndp_projects(config: dict) -> bool:
+    mods = config["mods"]
+    return mods["tyndp"]["enable"] and mods["projects"]["enable"]
+
+
 # Restricted sources that only some configurations read. The conditions repeat
 # the switches that select the inputs of the rules; the graph tests in
 # test/test_data_licences.py and test/test_feature_toggles.py compare both. A
@@ -45,6 +50,7 @@ def _reads_heat_map(config: dict) -> bool:
 READ_CONDITIONS: dict[str, Callable[[dict], bool]] = {
     "energiemosaik-at": _reads_energiemosaik,
     "heat_demand_at": _reads_heat_map,
+    "tyndp-projects": _reads_tyndp_projects,
 }
 
 

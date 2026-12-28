@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-ot-02-tyndp-extract-365H
+  prefix: feat-f-eg-05-grid-projects-365H
   name:
   - AT_KN2040
   scenarios:
@@ -286,6 +286,10 @@ data:
   tyndp-extract-at:
     source: archive
     version: 2026-11-11-v1
+  # TYNDP transmission project list (F-EG-05-REQ-01)
+  tyndp-projects:
+    source: archive
+    version: "2026-11-11"
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
@@ -494,7 +498,8 @@ mods:
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds.
+  # enforce TYNDP NTC capacities as expansion lower bounds. Borders of Austria are
+  # left out while mods.projects is on: they grow through the project register.
   # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true

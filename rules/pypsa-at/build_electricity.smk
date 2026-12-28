@@ -591,6 +591,10 @@ rule build_tyndp_trajectories_at:
 rule build_tyndp_transmission_trajectories_at:
     input:
         ntc=tyndp_extract("ntc"),
+        ntc_projects=branch(
+            tyndp_enabled("projects"),
+            then=resources("tyndp_ntc_projects.csv"),
+        ),
         network=resources("networks/clustered.nc"),
         tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         code_files=at_code(
@@ -611,6 +615,7 @@ rule build_tyndp_transmission_trajectories_at:
         planning_horizons=config_provider("planning_horizons"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
+        projects=config_provider("mods", "projects"),
     message:
         "Building TYNDP transmission capacity trajectories"
     script:
@@ -880,9 +885,36 @@ rule filter_transmission_projects_at:
 ruleorder: filter_transmission_projects_at > build_transmission_projects
 
 
+rule build_tyndp_projects_at:
+    input:
+        project_list=tyndp_project_list,
+        locations="data/pypsa-at/tyndp_project_locations.csv",
+        overrides="data/pypsa-at/project_overrides.csv",
+        code_files=at_code(scripts("pypsa-at/build_tyndp_projects_at.py")),
+    output:
+        projects=resources("tyndp_projects.csv"),
+        ntc=resources("tyndp_ntc_projects.csv"),
+    log:
+        logs("build_tyndp_projects_at.log"),
+    benchmark:
+        benchmarks("build_tyndp_projects_at")
+    params:
+        edition=config_provider("mods", "tyndp", "edition"),
+        s_max_pu=config_provider("lines", "s_max_pu"),
+        countries=config_provider("countries"),
+    message:
+        "Reading the TYNDP projects that concern Austria"
+    script:
+        scripts("pypsa-at/build_tyndp_projects_at.py")
+
+
 rule build_project_register_at:
     input:
         projects=["data/pypsa-at/projects.csv"],
+        tyndp_projects=branch(
+            tyndp_enabled("projects"),
+            then=resources("tyndp_projects.csv"),
+        ),
         overrides="data/pypsa-at/project_overrides.csv",
         code_files=at_code(scripts("pypsa-at/build_project_register_at.py")),
     output:
@@ -896,6 +928,7 @@ rule build_project_register_at:
     params:
         planning_horizons=config_provider("planning_horizons"),
         projects=config_provider("mods", "projects"),
+        tyndp_enable=config_provider("mods", "tyndp", "enable"),
         # grid projects up to this year are in the OSM grid (Q13 A on PR #283)
         grid_snapshot_year=int(str(OSM_DATASET["added"])[:4]),
     message:

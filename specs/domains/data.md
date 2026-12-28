@@ -265,8 +265,9 @@ the columns `description`, `owner`, `license`, `attribution`, `licence_passes_on
 `archive_status`, `party` and `kind`. `licence_passes_on` says whether results take over the licence, and
 `commercial_use` whether commercial use is allowed (yes or no each). `license` names the licence of the source, or the permission AGGM relies on; a data source whose licence is not known is not used, unless AGGM has asked its owner for permission: until
 the answer, the workflow downloads it from the primary source, it is not archived, and `license` says
-`permission requested`. A file that was already in the repository before the request stays there with the
-status `repository` until the answer. `archive_status` is one of Zenodo,
+`permission requested`. If the primary source has no fixed version, the workflow may download such
+a source from a pinned third-party mirror instead. A file that was already in the repository before
+the request stays there with the status `repository` until the answer. `archive_status` is one of Zenodo,
 repository, third-party archive or not archivable; the reason for not archivable is in `note`.
 `party` says who produced the data: first-party (AGGM), second-party (a trusted partner
 organisation) or third-party (anyone else). `kind` is reported (statistics, declarations,
@@ -283,7 +284,9 @@ file exists. Files that hold AGGM modelling decisions are not listed ([F-DA-01-R
 
 **Rationale and sources.** Licences are tracked for every data source PyPSA-AT adds. The page
 is generated from the AT registry file, which carries the attributes, so it cannot fall behind.
-A known licence is the only licence rule. PyPSA-Eur keeps a
+A known licence is the only licence rule. The mirror exception keeps an input reproducible that its
+owner publishes without versions, such as the TYNDP project list ([F-OT-02-REQ-03](opentyndp.md#f-ot-02-req-03--reproducible-tyndp-extract-archived-on-zenodo));
+AGGM itself archives nothing of it (owner decision on PR #285, 2026-12-28). PyPSA-Eur keeps a
 `data_inventory.csv` with a licence column for its own datasets (`doc/data_sources.md`).
 
 **Depends on.** [F-DA-01-REQ-01](#f-da-01-req-01--every-data-source-pypsa-at-adds-is-registered-in-the-at-registry).

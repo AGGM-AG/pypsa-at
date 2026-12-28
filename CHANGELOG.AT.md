@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Solved networks carry the licence of the result in `n.meta["licence"]`: CC-BY-4.0, or CC BY-NC-SA 3.0 AT when the run reads Energiemosaik (the default). `mods.paid_study.enable: true` stops a run that reads data without permission for commercial use
+- TYNDP 2026 projects at the Austrian border enter the project register (F-EG-05): lines from the regions of their substations, and the NTC of every Austrian border rises with each project of the list that names it, domestic and German projects included. Austrian borders have no NTC lower bound any more. New dataset `tyndp-projects`; `data/pypsa-at/project_overrides.csv` has the columns `field` and `value` and can override any value
 - Scenarios can use different custom clusterings (`mods.modify_nuts3_shapes`, `clustering.administrative`) in one workflow: the KLIEN-weighted onwind profiles apply per run when Austria is clustered at NUTS2, and the clustering config reaches the scripts as rule params
 - CO2 pipelines carry dense-phase CO2 (`sector.co2_network_liquefaction: true`): compression costs and electricity (0.1051 MWh/t) are counted. The cost entry `CO2 dense phase compression` comes from technology-data v0.15.0 (AIT CO2Netz study), converted to EUR2020 in `data/pypsa-at/custom_costs.csv` until technology-data is bumped
 - `patch_powerplants_set_at` rule restoring `Set="PP"` on the large German lignite condensing units

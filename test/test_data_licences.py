@@ -63,6 +63,7 @@ MODELLING_DECISIONS = {
     "pemmdb_technology_map.csv",
     "project_overrides.csv",
     "projects.csv",
+    "tyndp_project_locations.csv",
     "tyndp_technology_map.csv",
     "tyndp_zones.csv",
 }
@@ -96,7 +97,7 @@ def summarise(workflow: Any) -> dict[str, Any]:
     return {
         "restricted_sources": restricted_sources(workflow),
         "result_licences": [
-            dict(job.params.result_licence)
+            {"run": job.wildcards.get("run"), **job.params.result_licence}
             for job in workflow.dag.jobs
             if job.rule.name == "solve_network_at"
         ],
@@ -252,7 +253,8 @@ def test_declared_sources_are_the_planned_ones(name: str) -> None:
 def test_solve_rule_carries_the_licence() -> None:
     licences = graph(*CONFIGS["default"])[__name__]["result_licences"]
     assert licences
-    assert all(entry == result_licence(_config()) for entry in licences)
+    expected = result_licence(_config())
+    assert all(entry.items() >= expected.items() for entry in licences)
 
 
 def test_population_key_gives_a_cc_by_run(population_overlay: str) -> None:
@@ -261,6 +263,25 @@ def test_population_key_gives_a_cc_by_run(population_overlay: str) -> None:
     assert "energiemosaik-at" not in sources["planned"]
     assert sources["declared"] == sources["planned"]
     assert {entry["licence"] for entry in summary["result_licences"]} == {"CC-BY-4.0"}
+
+
+def _scenario_overlay(folder: Path, scenarios: dict[str, dict]) -> str:
+    """Config overlay that runs the given scenarios from a file of its own."""
+    file = folder / "scenarios.yaml"
+    file.write_text(yaml.safe_dump(scenarios))
+    overlay = folder / "config.yaml"
+    run = {"name": list(scenarios), "scenarios": {"enable": True, "file": str(file)}}
+    overlay.write_text(yaml.safe_dump({"run": run}))
+    return str(overlay)
+
+
+def test_each_scenario_carries_its_own_licence(tmp_path: Path) -> None:
+    overlay = _scenario_overlay(tmp_path, {"nc": {}, "clean": POPULATION_KEY})
+    entries = graph(overlay)[__name__]["result_licences"]
+    assert {(entry["run"], entry["licence"]) for entry in entries} == {
+        ("nc", ENERGIEMOSAIK_LICENCE),
+        ("clean", "CC-BY-4.0"),
+    }
 
 
 def test_solved_networks_state_their_licence(nc: Any) -> None:
@@ -320,12 +341,16 @@ def test_setting_is_off_by_default() -> None:
     check_paid_study({"r": _config()})
 
 
-def test_workflow_stops_before_the_first_job(tmp_path: Path) -> None:
+@pytest.mark.parametrize("scenario", [False, True], ids=["base config", "scenario"])
+def test_workflow_stops_before_the_first_job(tmp_path: Path, scenario: bool) -> None:
     """Criterion 1: the Snakefile fails while it is parsed."""
-    overlay = tmp_path / "paid.yaml"
-    overlay.write_text(yaml.safe_dump(PAID))
+    if scenario:
+        overlay = _scenario_overlay(tmp_path, {"free": {}, "paid": PAID})
+    else:
+        overlay = str(tmp_path / "paid.yaml")
+        Path(overlay).write_text(yaml.safe_dump(PAID))
     result = subprocess.run(
-        [sys.executable, "-m", "test.workflow_graph", str(overlay)],
+        [sys.executable, "-m", "test.workflow_graph", overlay],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -334,6 +359,9 @@ def test_workflow_stops_before_the_first_job(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "mods.paid_study.enable is true" in result.stderr
     assert "energiemosaik-at" in result.stderr
+    if scenario:
+        assert "run 'paid'" in result.stderr
+        assert "run 'free'" not in result.stderr
     assert "Building DAG of jobs" not in result.stderr
 
 

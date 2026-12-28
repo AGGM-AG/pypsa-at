@@ -192,7 +192,7 @@ Zenodo family and is the default input; building it from the raw files is an opt
 dataset entry. No TYNDP or PEMMDB Excel file is stored in the PyPSA-AT repository, and a
 default run and CI download only the extract. The ENTSO-E project list is the exception: no
 open licence was found for it, so AGGM asks ENTSO-E for permission. Until it is given, the workflow downloads
-the list from ENTSO-E directly and the extract does not contain it. A new TYNDP release means updating this rule and
+the list of the pinned edition from the Open-TYNDP data store and the extract does not contain it. A new TYNDP release means updating this rule and
 uploading a new archive; downstream rules stay unchanged. The file format is chosen in the
 implementation.
 
