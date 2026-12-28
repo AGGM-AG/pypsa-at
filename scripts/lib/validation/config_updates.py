@@ -10,6 +10,6 @@ See the docs for more details: https://pypsa-eur.readthedocs.io/en/latest/valida
 """
 
 # --- START: Block Maintained by PyPSA-AT ---
-# Registers the model of the AT section `mods` (F-DA-09-REQ-04).
+# Registers the model of the AT section `mods`.
 from scripts.lib.validation.config.mods_at import ModsConfigUpdater
 # --- END: Block Maintained by PyPSA-AT ---

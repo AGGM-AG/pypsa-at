@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Licences of the data sources a run reads (F-DA-09).
+Licences of the data sources a run reads.
 
 The AT registry ``data/pypsa-at/versions.csv`` says for every data source
 whether its licence passes on to results and whether commercial use is allowed.
-This module derives from it the licence of a result and stops a paid study that
-reads a source without commercial use. The ``Snakefile`` imports it while it is
-parsed, so it loads no heavy package.
+This module derives from it the licence of a result and the sources a paid study
+must not read. The rules import it while they are parsed, so it loads no heavy
+package.
 """
 
 import csv
@@ -111,7 +111,7 @@ def result_licence(
     config: dict, licences: dict[str, dict[str, str]] | None = None
 ) -> dict[str, Any]:
     """
-    Licence of the results of a run (F-DA-09-REQ-03).
+    Licence of the results of a run.
 
     Parameters
     ----------
@@ -146,44 +146,11 @@ def result_licence(
     }
 
 
-def check_paid_study(
-    configs: dict[str, dict], licences: dict[str, dict[str, str]] | None = None
-) -> None:
-    """
-    Stop a paid study that reads data without commercial use (F-DA-09-REQ-04).
-
-    Parameters
-    ----------
-    configs
-        Configuration per run name, scenario overrides included.
-    licences
-        Output of :func:`read_licences`; the AT registry by default.
-
-    Raises
-    ------
-    ValueError
-        If ``mods.paid_study.enable`` is true for a run that reads such a
-        source. The message names every run and source.
-    """
-    blocked = [
-        f"  - run '{name}': {row['dataset']} ({row['license']}, {row['owner']})"
-        for name, config in configs.items()
-        if config["mods"]["paid_study"]["enable"]
-        for row in restricted_sources_read(config, licences)
-        if row["commercial_use"] != "yes"
-    ]
-    if blocked:
-        raise ValueError(
-            "mods.paid_study.enable is true, but data sources without permission "
-            "for commercial use are read:\n" + "\n".join(blocked)
-        )
-
-
 def attach_licence_to_network_meta(n: "Network", licence: dict[str, Any]) -> None:
     """
     Write the licence of the result into ``n.meta["licence"]``.
 
-    Called before the solve, next to the code provenance (F-DA-09-REQ-03).
+    Called before the solve, next to the code provenance.
 
     Parameters
     ----------

@@ -268,7 +268,7 @@ data:
   energiemosaik-at:
     source: archive
     version: 2022-03
-  # files in data/pypsa-at/; the registry row names the path
+  # files in data/pypsa-at/; the rules read them from the checkout
   gas-network-at:
     source: archive
     version: 2026-09
@@ -358,10 +358,10 @@ transmission_projects:
 
 mods:
 
-  # Marks a run whose results are sold (F-DA-09-REQ-04); false by default. true:
-  # the workflow stops before the first job when the run reads a data source of
+  # Marks a run whose results are sold; false by default. true: the tests on the
+  # solved networks (validate_pypsa_at) fail when the run read a data source of
   # data/pypsa-at/versions.csv without permission for commercial use
-  # (commercial_use), and names it. Datasets of PyPSA-Eur are not checked.
+  # (commercial_use), and name it. Datasets of PyPSA-Eur are not checked.
   paid_study:
     enable: false
 

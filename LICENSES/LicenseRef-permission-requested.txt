@@ -1,6 +1,0 @@
-Permission requested
-
-The file holds figures of third parties whose terms of use AGGM is clarifying.
-Until the answer, AGGM grants no right to reuse the file, and it may not be used
-commercially. The file names the source of each figure. Its row in
-data/pypsa-at/versions.csv names the state of the clearance.

@@ -460,7 +460,7 @@ rule overwrite_powerplants_at:
     input:
         powerplants=resources("powerplants-raw.csv"),
         anlagenregister=f"{ANLAGENREGISTER['folder']}/anlagenregister_plants.csv",
-        postal_to_nuts=POSTAL_CODES_NUTS_AT,
+        postal_to_nuts="data/pypsa-at/AT-Postal-to-NUTS.csv",
         postal_centroids=f"{GEONAMES_POSTAL_CODES_AT['folder']}/AT.txt",
         hydro_duplicates="data/pypsa-at/hydro_duplicate_plants_AT.csv",
         hydro_reclassification="data/pypsa-at/hydro_technology_reclassification_AT.csv",
@@ -971,7 +971,7 @@ if ANLAGENREGISTER["source"] in ("build", "archive"):
     rule build_anlagenregister_at:
         input:
             plants=f"{ANLAGENREGISTER['folder']}/anlagenregister_plants.csv",
-            postal_to_nuts=POSTAL_CODES_NUTS_AT,
+            postal_to_nuts="data/pypsa-at/AT-Postal-to-NUTS.csv",
         output:
             nuts3=f"{ANLAGENREGISTER['folder']}/anlagenregister_nuts3.csv",
         log:

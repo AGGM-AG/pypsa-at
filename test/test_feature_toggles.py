@@ -53,7 +53,7 @@ OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
 # Blocks under ``mods`` that switch no model feature and are off by default:
 # {block: reason}. They take no part in the toggle modes.
 NO_FEATURE = {
-    "paid_study": "stops the workflow instead of changing the model (F-DA-09-REQ-04)",
+    "paid_study": "makes a validation test strict instead of changing the model",
 }
 
 # Keys under a mods block that AT code reads by iteration, not by name.
@@ -777,7 +777,7 @@ def test_toggle_inputs_follow_their_toggle(
 def test_restricted_sources_follow_their_toggle(
     graphs: dict[str, dict[str, Any]], mode: str
 ) -> None:
-    """The licence check knows which restricted sources a run reads (F-DA-09)."""
+    """The licence check knows which restricted sources a run reads."""
     sources = graphs[mode]["restricted_sources"]
     assert sources["declared"] == sources["planned"]
 

@@ -13,9 +13,8 @@
 | [F-DA-06-REQ-01](#f-da-06-req-01--production-configurations-are-pinned) | A CI test fails when a production configuration selects a data source PyPSA-AT adds by `latest`, resolves any dataset to a registry row with version `latest`, or reads an AT `primary` row with a version other than `unknown`. |
 | [F-DA-07-REQ-01](#f-da-07-req-01--every-archive-has-a-build-path) | Every AGGM archive has a build row and a rule that rebuilds it from the raw source with the same structure, run on demand. |
 | [F-DA-09-REQ-01](#f-da-09-req-01--aggm-data-in-the-repository-is-cc-by-40-after-sign-off-by-default) | AGGM data in the repository is CC-BY-4.0 by default and names its third-party sources. |
-| [F-DA-09-REQ-02](#f-da-09-req-02--data-files-pypsa-at-adds-carry-a-machine-readable-licence) | Every data file PyPSA-AT adds to the repository, except modelling-decision files, carries a machine-readable licence whose text is in `LICENSES/`. |
 | [F-DA-09-REQ-03](#f-da-09-req-03--every-result-states-its-licence) | Every result states its licence: CC-BY-4.0, or that of a restricting input. |
-| [F-DA-09-REQ-04](#f-da-09-req-04--a-paid-study-setting-stops-runs-that-read-non-commercial-data) | A run marked as paid study stops when it reads a source without permission for commercial use. |
+| [F-DA-09-REQ-04](#f-da-09-req-04--the-tests-fail-for-a-paid-study-with-non-commercial-data) | The tests on the results of a paid study fail when the run read a source without permission for commercial use. |
 
 ## Introduction
 
@@ -432,38 +431,6 @@ storage), IN (AGGM estimates).
 **Benefit / effort.** Low: AGGM data becomes reusable, no effect on results. Low: one licence
 value per row.
 
-### F-DA-09-REQ-02 — Data files PyPSA-AT adds carry a machine-readable licence
-
-| Region | Obligation | Verification | Traces |
-|---|---|---|---|
-| AT | MUST | [I] | [F-DA-09](../FEATURE-MAP.md#f-da-09) |
-
-**User story.** As an upstream contributor, I want every data file PyPSA-AT adds to declare its
-licence in a machine-readable way, so that tools and reusers find the licence without reading
-the documentation.
-
-**Description.** Every data file PyPSA-AT commits to the repository carries a machine-readable
-licence following the REUSE specification: an entry in `REUSE.toml` or a `.license` sidecar
-file. Files that hold AGGM modelling decisions are excluded in the MVP. Every
-licence used has its text in `LICENSES/`. An automated REUSE check over the whole repository is
-a candidate.
-
-**Acceptance criteria.**
-1. Every data file PyPSA-AT commits to the repository, except files that hold AGGM modelling
-   decisions, is covered by a `REUSE.toml` entry or a `.license` sidecar file. [I]
-2. Every licence named in `REUSE.toml` or a sidecar file has its text in `LICENSES/`. [I]
-
-**Rationale and sources.** REUSE Specification 3.3: `.license`
-sidecars for files that cannot hold a comment, `REUSE.toml` annotations, licence texts under
-`LICENSES/` (https://reuse.software/spec-3.3/).
-
-**Depends on.** [F-DA-09-REQ-01](#f-da-09-req-01--aggm-data-in-the-repository-is-cc-by-40-after-sign-off-by-default).
-
-**External dependencies and stakeholders.** EQ (pre-commit and CI if a REUSE check is adopted).
-
-**Benefit / effort.** Low: licences are machine-readable, no effect on results. Low: a few
-`REUSE.toml` entries.
-
 ### F-DA-09-REQ-03 — Every result states its licence
 
 | Region | Obligation | Verification | Traces |
@@ -496,26 +463,27 @@ This is a rule of the model, not a legal review.
 **Benefit / effort.** Medium: results with a restricted input are not published or sold by mistake.
 Low: one registry marker and one metadata field.
 
-### F-DA-09-REQ-04 — A paid-study setting stops runs that read non-commercial data
+### F-DA-09-REQ-04 — The tests fail for a paid study with non-commercial data
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
 | AT | MUST | [T] | [F-DA-09](../FEATURE-MAP.md#f-da-09), [F-ED-03-REQ-02](electricity-demand.md#f-ed-03-req-02--a-licence-clean-key-is-selectable-per-run-and-mandatory-for-paid-studies), [F-WF-08-REQ-02](workflow.md#f-wf-08-req-02--the-schema-documents-every-option) |
 
-**User story.** As an AGGM modeller, I want a run for a paid study to stop when it reads data that may not be
+**User story.** As an AGGM modeller, I want the tests on a paid study to fail when the run read data that may not be
 used commercially, so that I cannot sell such a result by mistake.
 
 **Description.** The column `commercial_use` of the AT registry states for every data source whether commercial use is
 allowed. A source
 without a clear answer, such as one with a requested permission, counts as not allowed. One configuration
-key marks a run as a paid study; it is off by default.
+key marks a run as a paid study; it is off by default. The key does not stop the workflow: the tests on the
+solved networks check it.
 
 **Acceptance criteria.**
-1. With the setting on, a run that reads a source without permission for commercial use stops before the
-   first build step and names the source. [T]
+1. With the setting on, the tests on the solved networks fail when the run read a source without permission
+   for commercial use, and name the source. [T]
 2. With the setting off, the run is unaffected. [T]
 3. The setting is a field of the pydantic configuration model, and its description says what it does and
-   which sources it blocks. [T]
+   which sources the tests reject. [T]
 4. The solved network records the setting in its metadata. [T]
 
 **Depends on.** [F-DA-04-REQ-01](#f-da-04-req-01--the-documentation-lists-every-data-source-pypsa-at-adds-from-the-at-registry) (registry); [F-WF-08-REQ-01](workflow.md#f-wf-08-req-01--unknown-at-keys-fail-at-parse-time) (configuration model).
@@ -572,8 +540,7 @@ check.
 | Candidate | Source | Owner |
 |---|---|---|
 | Ratings of every dataset along the six IBM data-quality dimensions (accuracy, completeness, consistency, timeliness, validity, uniqueness), with a rating method and a responsible rater | DA specification | DA |
-| `reuse lint` in pre-commit or CI over the whole repository | — | DA / EQ |
-| Marker on files with AGGM modelling decisions: added by the PyPSA-AT team, holds modelling decisions, CC-BY-4.0, for example a `REUSE.toml` entry plus a README in `data/pypsa-at/` | DA specification | DA |
+| Marker on files with AGGM modelling decisions: added by the PyPSA-AT team, holds modelling decisions, CC-BY-4.0, for example a README in `data/pypsa-at/` | DA specification | DA |
 | Replacement of every data source that is not archivable by an open, archivable source | DA specification | DA / using domains |
 | A checksum of every file read live from a primary source, recorded in the result, so that two runs show whether they read the same data | DA domain | DA |
 | A Zenodo community for all AGGM archive records | — | DA |
@@ -588,7 +555,6 @@ check.
 | OpenStreetMap Foundation, *Copyright and License*, https://www.openstreetmap.org/copyright | [F-DA-02-REQ-02](#f-da-02-req-02--archive-records-carry-the-licence-and-attribution-of-their-source) | 2026-11-30 |
 | Zenodo, *Policies* (retention, file limits, access levels, licence), https://about.zenodo.org/policies/ | [F-DA-02-REQ-01](#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it), [F-DA-02-REQ-02](#f-da-02-req-02--archive-records-carry-the-licence-and-attribution-of-their-source) | 2026-11-30 |
 | Zenodo, *Versioning* (version DOI, concept DOI), https://zenodo.org/help/versioning | [F-DA-02-REQ-01](#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it) | 2026-11-30 |
-| Free Software Foundation Europe, *REUSE Specification 3.3*, https://reuse.software/spec-3.3/ | [F-DA-09-REQ-02](#f-da-09-req-02--data-files-pypsa-at-adds-carry-a-machine-readable-licence) | 2026-11-30 |
 | PyPSA-Eur, `doc/data_sources.md` (registry columns, source types, tags, mirroring, new datasets, bumps), https://github.com/PyPSA/pypsa-eur/blob/master/doc/data_sources.md | [F-DA-01](../FEATURE-MAP.md#f-da-01), [F-DA-02](../FEATURE-MAP.md#f-da-02), [F-DA-06](../FEATURE-MAP.md#f-da-06), [F-DA-07](../FEATURE-MAP.md#f-da-07), non-goals | 2026-11-30 |
 | PyPSA-Eur, `doc/configuration.md`, section `data` (default `latest` from archive; freezing by explicit version), https://github.com/PyPSA/pypsa-eur/blob/master/doc/configuration.md | [F-DA-06-REQ-01](#f-da-06-req-01--production-configurations-are-pinned) | 2026-11-30 |
 | pypsa-at `main` 2026-12-01: `scripts/lib/validation/config/data.py` (`version_files`, strict `VersionsSchema`), `test/test_data_versions_layer.py`, `scripts/solve_network.py` (`n.meta`) | [F-DA-01-REQ-01](#f-da-01-req-01--every-data-source-pypsa-at-adds-is-registered-in-the-at-registry), [F-DA-04-REQ-02](#f-da-04-req-02--the-at-registry-is-checked-by-the-schema-test), [F-DA-05-REQ-01](#f-da-05-req-01--every-result-carries-a-hash-of-the-registry-files) | 2026-12-01 |

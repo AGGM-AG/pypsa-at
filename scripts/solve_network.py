@@ -1513,7 +1513,7 @@ if __name__ == "__main__":
     # --- START: Block Maintained by PyPSA-AT ---
     # Code provenance, the result licence and the input tables reports read go
     # into n.meta before the solve, so a failure stops the run before a network
-    # is written (F-SC-08-REQ-01, F-DA-09-REQ-03).
+    # is written (F-SC-08-REQ-01).
     attach_provenance_to_network_meta(n)
     attach_licence_to_network_meta(n, snakemake.params.result_licence)
     attach_resources_to_network_meta(n=n, snakemake=snakemake)

@@ -6,7 +6,7 @@
 Configuration models of the ``mods`` section of PyPSA-AT.
 
 Only ``mods.paid_study`` has a model so far. The other blocks are accepted
-unchecked until F-WF-08 adds theirs.
+unchecked.
 """
 
 from pydantic import ConfigDict, Field
@@ -23,7 +23,7 @@ class PaidStudyConfig(ConfigModel):
     enable: bool = Field(
         False,
         strict=True,
-        description="Marks the run as a paid study (true or false). When true, the workflow stops before the first job if the run reads a data source without permission for commercial use, and names it. It blocks the sources whose column `commercial_use` in the AT registry `data/pypsa-at/versions.csv` is not `yes`, for example Energiemosaik (CC BY-NC-SA) and sources with a requested permission. Datasets of PyPSA-Eur and PyPSA-DE are not checked. The default false is a modelling choice.",
+        description="Marks the run as a paid study (true or false). When true, the tests on the solved networks (rule `validate_pypsa_at`) fail if the run read a data source without permission for commercial use, and name it. The workflow itself does not stop. The tests reject the sources whose column `commercial_use` in the AT registry `data/pypsa-at/versions.csv` is not `yes`, for example Energiemosaik (CC BY-NC-SA) and sources with a requested permission. Datasets of PyPSA-Eur and PyPSA-DE are not checked. The default false is a modelling choice.",
     )
 
 
