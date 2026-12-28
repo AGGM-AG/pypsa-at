@@ -118,7 +118,7 @@ def test_heat_inputs_are_recorded(nc):
     """F-HT-02-REQ-01 AC2, -REQ-08 AC2: ``n.meta`` names the inputs."""
     config = _heat_config(nc)
     data = require_config(nc, "data")
-    for network in nc.networks.values():
+    for _, network in nc.networks.items():
         meta = network.meta["heat"]
         assert meta["nea"] == {
             "version": data["nea-at"]["version"],
@@ -132,7 +132,7 @@ def test_heat_inputs_are_recorded(nc):
 def test_useful_heat_uses_the_efficiency_of_the_existing_boilers(nc):
     """F-HT-02-REQ-06 AC2: the same efficiency as the existing-stock Links."""
     config = _heat_config(nc)
-    network = nc.networks[min(nc.networks, key=int)]
+    network = nc.networks[min(nc.networks.index, key=int)]
     efficiencies = network.meta["heat"]["boiler_efficiencies"]["households"]
     links = network.links[
         network.links.bus1.str.match(r"AT.* (rural|urban decentral) heat$")
