@@ -14,6 +14,7 @@ from mods.network.osm_lines import (
     designate_feeds,
     filter_inter_regional_lines,
     regions_without_transmission,
+    require_110_kv,
     validate_feed_overrides,
 )
 
@@ -279,3 +280,10 @@ def test_tso_cross_border_line_is_dropped_from_the_model(
     assert not report.loc["l_xb_apg", "active"]
     assert report.loc["l_apg_dom", "rule"] == "R2b APG_TSO"
     assert set(kept.index) == {"l_apg_dom", "l_hv"}
+
+
+def test_require_110_kv_names_the_austrian_requirement():
+    """F-EG-01-REQ-02 criterion 3."""
+    require_110_kv([110, 220.0, 380.0])
+    with pytest.raises(ValueError, match="Austria is modelled down to 110 kV"):
+        require_110_kv([220.0, 300.0, 380.0])

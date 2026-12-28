@@ -62,33 +62,36 @@ archive contains and to rebuild it from the published workflow, so that I can re
 grid of a run and judge every filter applied to the raw OpenStreetMap data.
 
 **Description.** The `osm-at` archive is the single source of the electricity grid of a run,
-for Austria and for every other country. Its content is a contract: it holds the buses,
-lines, links, converters and transformers of the prebuilt PyPSA-Eur OSM network for the
-countries of the run, plus the Austrian lines below 220 kV down to the 110 kV level. Railway
-traction assets and dangling elements are removed; lines below 220 kV that do not touch
-Austria are removed; every HVDC link keeps both endpoints, also where the far endpoint is a DC
-bus below 220 kV outside Austria. Lines and buses carry the operator and the frequency as
-columns, so the selection rules of [F-EG-02](../FEATURE-MAP.md#f-eg-02) and the traction exclusion are checkable from the
-archive alone. The archive is versioned, published under the OpenStreetMap licence (ODbL
-1.0), pinned in the version registry and rebuilt by the build rules of the workflow from a
-documented OSM extract date; no run uses `latest`. The extract date is late enough to contain
-the 380-kV-Salzburgleitung (in operation 2025-04-09) and the 220 kV Reschenpass line (in
+for Austria and for every other country. Its content is a contract: it is the prebuilt PyPSA-Eur
+OSM network of a named version for the countries of the run (buses, lines, links, converters and
+transformers), plus the Austrian domestic lines below 220 kV down to the 110 kV level with their
+substations and transformers. Every HVDC link keeps both endpoints, also where an endpoint is a
+DC bus below 220 kV outside Austria. Railway traction assets and dangling elements are not in the
+Austrian grid below 220 kV; lines below 220 kV outside Austria and across the Austrian border are
+not in the archive. Austrian lines and buses carry the operator and the frequency as columns, so
+the selection rules of [F-EG-02](../FEATURE-MAP.md#f-eg-02) and the traction exclusion are
+checkable from the archive alone. The archive is versioned, published under the OpenStreetMap
+licence (ODbL 1.0), pinned in the version registry and rebuilt by the build rules of the workflow
+from the raw OSM files published with it; no run uses `latest`. The extract date is late enough to
+contain the 380-kV-Salzburgleitung (in operation 2025-04-09) and the 220 kV Reschenpass line (in
 operation 2023-12). The content contract is stated in the documentation, not inferred from the
 build script.
 
 **Acceptance criteria.**
 1. The archive documentation lists what is in (component files, voltage levels per country,
-   operator and frequency columns, OSM extract date) and what is out (traction assets,
-   dangling elements, sub-220 kV lines outside Austria), and the archive matches that list.
+   operator and frequency columns, PyPSA-Eur version, OSM extract date) and what is out (traction
+   assets, dangling elements, sub-220 kV lines outside Austria), and the archive matches that list.
    [I] [T]
 2. No line, link, converter or transformer of the archive has an endpoint that is missing
    from the archive's buses. [T]
 3. Every HVDC link of the prebuilt PyPSA-Eur OSM network between two countries of the run is
    present in the archive with both endpoints. [T]
-4. No asset of the archive is tagged with a frequency between 10 and 25 Hz or with the
-   traction operator. [T]
-5. Rebuilding the archive from the build rules at the documented OSM extract date reproduces
-   the published files; the rebuild is tested end to end on a reduced country set. This is a
+4. No Austrian asset of the archive is a traction asset: a frequency tag with a value between 10
+   and 25 Hz and no 50 Hz, or the traction operator without a frequency tag. Exception: a
+   substation where a 50 Hz line of the archive ends. Assets outside Austria are as published by
+   PyPSA-Eur. [T]
+5. Rebuilding the archive from the raw OSM files published with it and the named PyPSA-Eur version
+   reproduces the published files. The OSM extract date is the timestamp of the raw files. This is a
    stricter exception to the same-structure rule of [F-DA-07-REQ-01](data.md#f-da-07-req-01--every-archive-has-a-build-path) criterion 3. [T]
 6. Repository assets that describe a superseded archive version are removed or regenerated
    when the archive version changes. [I]
@@ -99,7 +102,9 @@ build script.
 substation at 220 kV or above, so the 110 kV level is needed to connect them ([F-SP-01](../FEATURE-MAP.md#f-sp-01), the
 AT10 / AT35 clustering; [F-EG-02-REQ-02](#f-eg-02-req-02--one-110-kv-corridor-per-region-without-a--220-kv-substation)). The grid outside Austria stays OSM-based, and the
 `osm-at` archive is the filtered source for both. The upstream base network drops any branch
-whose bus is missing, so a DC bus lost at archive build silently removes the interconnector. ODbL 1.0 requires attribution and share-alike for the published derivative
+whose bus is missing, so a DC bus lost at archive build silently removes the interconnector.
+Taking the grid from 220 kV up unchanged from PyPSA-Eur rules this out. A line on shared towers can
+carry 50 Hz and 16.7 Hz circuits in one OSM object, so only a tag without 50 Hz marks traction. ODbL 1.0 requires attribution and share-alike for the published derivative
 (OpenStreetMap Foundation copyright page, retrieved 2026-10-23). Republishing ([F-DA-02](../FEATURE-MAP.md#f-da-02),
 Zenodo archiving) and the registry row ([F-DA-01](../FEATURE-MAP.md#f-da-01), dataset version registry) are DA's.
 
@@ -197,8 +202,7 @@ interconnectors to neighbours; their internal lines are aggregated by the cluste
 **Rationale and sources.** Austria carries the 110 kV level, outside Austria only ≥ 220 kV;
 the grid outside Austria stays OSM-based. The prebuilt PyPSA-Eur OSM
 network covers 220–750 kV (PyPSA-Eur documentation *Prebuilt Electricity Network*, retrieved
-2026-10-23). The archive build drops foreign DC buses below 220 kV, which removes
-HVDC links the upstream network has.
+2026-10-23).
 
 **Depends on.** [F-EG-01-REQ-01](#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive); [F-SP-01](../FEATURE-MAP.md#f-sp-01); [F-SP-03](../FEATURE-MAP.md#f-sp-03) (island and mainland splits).
 
@@ -646,8 +650,8 @@ scope with boundary conditions).
 **Acceptance criteria.**
 1. Every line, link, converter and transformer of the base network has both endpoints in a
    country of `countries`. [T]
-2. No bus, line, link, converter or transformer of the network carries a traction frequency
-   or the traction operator; the fleet side of the exclusion is [F-PP-08-REQ-01](powerplants.md#f-pp-08-req-01--no-traction-grid-plant-in-the-50-hz-fleet). [T]
+2. No Austrian bus, line, link, converter or transformer of the network is a traction asset as
+   defined in [F-EG-01-REQ-01](#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive) criterion 4; the fleet side of the exclusion is [F-PP-08-REQ-01](powerplants.md#f-pp-08-req-01--no-traction-grid-plant-in-the-50-hz-fleet). [T]
 3. No load, generator or link represents exchange with a country outside `countries`. [T]
 
 **Rationale and sources.** Only the 50 Hz grid and HVDC links are modelled, no power line
@@ -793,7 +797,7 @@ freeze mechanism exists for gas and upstream; one key and one guard.
 
 | Source | Used for | Retrieved |
 |---|---|---|
-| OpenStreetMap (ODbL 1.0); `osm` dataset, Austrian archive `0.3-at` on Zenodo record 21487248; PyPSA-Eur prebuilt network records 14144752 (v0.6) and 18619025 (v0.7) | Buses, lines, links, converters and transformers of the European grid; the Austrian archive adds the 110 kV level with operator and frequency columns ([F-EG-01-REQ-01](#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive), [F-EG-01-REQ-02](#f-eg-01-req-02--voltage-levels-per-country-and-hvdc-links), [F-EG-02-REQ-01](#f-eg-02-req-01--every-austrian-line-kept-or-dropped-for-a-documented-reason); the NTC-versus-OSM check of [F-VC-03](../FEATURE-MAP.md#f-vc-03)) | 2026-10-23 |
+| OpenStreetMap (ODbL 1.0); `osm` dataset, Austrian archive `osm-at`; PyPSA-Eur prebuilt network 0.8 on Zenodo record 23896564 | Buses, lines, links, converters and transformers of the European grid; the Austrian archive adds the 110 kV level with operator and frequency columns ([F-EG-01-REQ-01](#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive), [F-EG-01-REQ-02](#f-eg-01-req-02--voltage-levels-per-country-and-hvdc-links), [F-EG-02-REQ-01](#f-eg-02-req-01--every-austrian-line-kept-or-dropped-for-a-documented-reason); the NTC-versus-OSM check of [F-VC-03](../FEATURE-MAP.md#f-vc-03)) | 2026-10-23 |
 | OpenStreetMap Foundation, copyright and licence page (ODbL 1.0 attribution and share-alike) | [F-EG-01-REQ-01](#f-eg-01-req-01--pinned-and-reproducible-osm-at-archive) | 2026-10-23 |
 | ENTSO-E, TYNDP 2026: `ReferenceGrid_Electricity.xlsx`, 2025 values and sheets 2030 to 2050 (CC BY 4.0); transmission project list (no open licence found) | NTC per border and direction; projects with status, commissioning year, capacity increase per direction and cost | 2026-12-16 |
 | ENTSO-E, TYNDP 2024 Implementation Guidelines (2024-03-04), §3.2.3 | NTC and reference-grid definitions ([F-EG-06-REQ-01](#f-eg-06-req-01--one-border-limit-the-ntc-flow-limit-per-zone-pair-direction-and-snapshot)) | 2026-10-23 |

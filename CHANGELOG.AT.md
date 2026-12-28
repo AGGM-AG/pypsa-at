@@ -14,10 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `patch_powerplants_set_at` rule restoring `Set="PP"` on the large German lignite condensing units
 
 ### Fixed
+- HVDC links with ends below 220 kV are back in the electricity grid: Estlink 1 (350 MW), the East-West Interconnector (500 MW), SACOI (300 MW) and Gotland (260 MW)
 - `retrieve_co2_prices` writes `date` as the first CSV column, so `build_co2_prices` no longer fails with `KeyError: 'price'` after the Instrat API reordered its fields
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
+- New electricity grid archive `osm 0.4-at` (F-EG-01): the prebuilt PyPSA-Eur network 0.8 plus the Austrian 110 kV grid from an OSM extract of 2026-12-28. Content and rebuild: `data/pypsa-at/osm_at_archive.md`. The build fails without 110 kV in `electricity.voltages`
 - Default `run.prefix` is `upstream-merge-v2026p11p1-365H`. The reduced CI test network sets the new switch `mods.full_network.enable: false` instead of relying on the prefix
 - Austrian building heat demand follows the Heat Map **Transition** path by default (`sector.heat_demand_scenario: Transition`); WEM stays available as a sensitivity. The 2040 Austrian heat Loads are about 0.80 of the 2025 level instead of about 0.95
 - Regulatory constraints follow common rules (F-RG-08): each has its own block with `enable` and `targets: {start year: value}`, a target applies from the first horizon at or after its start year and in every later horizon, and an enabled constraint that finds nothing to act on, or a target above what the model can reach, stops the run (the hydro target is reported instead). The EAG generation floors and the 1 GW electrolysis floor are rows of the corridor register; the hydro floor counts natural inflow weighted by the turbine efficiency (`natural_inflow`). The 2030 generation floors now also bind in 2040 and 2050. Renamed keys: `mods.net_zero_electricity` → `mods.rg_renewable_balance` and `mods.rg_domestic_fuels`; `solving.constraints.limits_volume_min` → `mods.rg_generation_solar`, `_wind`, `_hydro`, `_biomass`; the Austrian `limits_capacity_min.Link.H2 Electrolysis` entry → `mods.rg_electrolysis`
