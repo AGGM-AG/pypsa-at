@@ -47,7 +47,6 @@ OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
     "demand_profiles": ("industry", "demand_profiles", "enable"),
     "annual_demand_overrides": ("industry", "annual_demand_overrides", "enable"),
     "use_nea_demand": ("demand", "transport", "use_nea_demand"),
-    "apply_at_demand": ("demand", "heat", "apply_at_demand"),
 }
 
 # Blocks under ``mods`` that switch no model feature and are off by default:
@@ -94,10 +93,10 @@ def _registry_blocks() -> dict[str, str]:
 FEATURE_RULES: dict[str, set[str]] = {
     "build_electricity_base_load_at": {"electricity_base_load"},
     "retrieve_energiemosaik_at": {"electricity_base_load"},
-    "build_heat_demand_at": {"apply_at_demand"},
-    "modify_district_heat_share_at": {"apply_at_demand"},
-    "recalibrate_heat_demand_at": {"apply_at_demand"},
-    "retrieve_heat_demand_at": {"apply_at_demand"},
+    "build_heat_demand_at": {"heat_demand"},
+    "modify_district_heat_share_at": {"heat_demand"},
+    "recalibrate_heat_demand_at": {"heat_demand"},
+    "retrieve_heat_demand_at": {"heat_demand"},
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
     "build_energiebilanz_at": {"annual_demand_overrides"},
     "retrieve_energiebilanz_at": {"annual_demand_overrides"},
@@ -126,13 +125,13 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_klien_ror_corridor_at": {"update_hydro_capacities_AT"},
     "build_nea_at": {
         "annual_demand_overrides",
-        "apply_at_demand",
+        "heat_demand",
         "electricity_base_load",
         "use_nea_demand",
     },
     "retrieve_nea_at": {
         "annual_demand_overrides",
-        "apply_at_demand",
+        "heat_demand",
         "electricity_base_load",
         "use_nea_demand",
     },
@@ -150,7 +149,7 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "nuts3_ground"): "klien_potential_limits",
     ("compose_network_at", "nuts3_wind"): "klien_potential_limits",
     ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
-    ("compose_network_at", "heat_demand_nea_at"): "apply_at_demand",
+    ("compose_network_at", "heat_demand_nea_at"): "heat_demand",
     ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
     (
         "solve_network_at",
@@ -268,7 +267,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "mods/demand/heat_demand.py",
         "apply_heat_demand",
         "heat_demand_nea_at",
-        "apply_at_heat_demand",
+        "heat_demand",
     ),
     (
         "mods/demand/electricity.py",
@@ -299,7 +298,6 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
 # Rule params that carry a toggle under another name: param -> toggle path.
 TOGGLE_PARAMS: dict[str, tuple[str, ...]] = {
     "klien_potential_limits_enable": ("mods", "klien_potential_limits", "enable"),
-    "apply_at_heat_demand": OUTSIDE_TOGGLES["apply_at_demand"],
     "pemmdb_enable": ("mods", "PEMMDB_corridors", "enable"),
 }
 

@@ -5,16 +5,17 @@
 """
 The scenario names the Austrian heat-demand path (F-HT-01-REQ-01 AC1).
 
-``sector.heat_demand_scenario`` selects the Heat Map rasters that
+``mods.heat_demand.scenario`` selects the Heat Map rasters that
 ``build_heat_demand_at`` reads. The default stack uses Transition, and a
 configuration that sets ``WEM`` runs the WEM sensitivity, e.g.
-``snakemake --config 'sector={heat_demand_scenario: WEM}'``. Both are checked
+``snakemake --config 'mods={heat_demand: {scenario: WEM}}'``. Both are checked
 on the ``all_at`` job graph, so the test proves the rasters each run reads.
 """
 
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from test.workflow_graph import CONFIGS, graph
@@ -52,6 +53,24 @@ def test_default_reads_transition_rasters() -> None:
 
 def test_wem_setting_reads_wem_rasters(tmp_path: Path) -> None:
     wem = tmp_path / "heat_demand_wem.yaml"
-    wem.write_text(yaml.safe_dump({"sector": {"heat_demand_scenario": "WEM"}}))
+    wem.write_text(yaml.safe_dump({"mods": {"heat_demand": {"scenario": "WEM"}}}))
     for output, rasters in _rasters(*CONFIGS["default"], str(wem)).items():
         assert rasters == EXPECTED["WEM"], output
+
+
+@pytest.mark.parametrize(
+    ("retired", "message"),
+    [
+        ({"demand": {"heat": {"apply_at_demand": False}}}, "mods.heat_demand.enable"),
+        ({"sector": {"heat_demand_scenario": "WEM"}}, "mods.heat_demand.scenario"),
+    ],
+    ids=["toggle", "scenario"],
+)
+def test_retired_key_fails(
+    tmp_path: Path, retired: dict[str, Any], message: str
+) -> None:
+    """F-HT-02-REQ-04 AC5: a run that still sets a retired key fails."""
+    path = tmp_path / "retired.yaml"
+    path.write_text(yaml.safe_dump(retired))
+    with pytest.raises(pytest.fail.Exception, match=message):
+        graph(*CONFIGS["default"], str(path))

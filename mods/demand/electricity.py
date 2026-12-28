@@ -184,6 +184,17 @@ NEA_ELECTRICITY = "Elektrische Energie"
 #: NEA useful energy category holding space heating, hot water and cooling.
 NEA_HEAT_USE = "Raumklima und Warmwasser"
 
+#: NEA useful energy categories for process heat.
+NEA_PROCESS_HEAT_USES = ("Prozesswärme <200 °C", "Prozesswärme >200 °C")
+
+#: NEA useful energy categories without heat.
+NEA_OTHER_USES = (
+    "Beleuchtung und EDV",
+    "Elektrochemie",
+    "Standmotoren",
+    "Verkehr",
+)
+
 #: NEA sectors ("Bereich") mapped onto the base-load carriers. Industry
 #: belongs to the industry override, "Sonstiger Landverkehr" to the road
 #: transport override and "Transport in Rohrfernleitungen" is endogenous
@@ -195,10 +206,16 @@ NEA_BASE_LOAD_SECTORS = {
     "electricity for rail": "Eisenbahn",
 }
 
-#: Carriers whose electric space and water heating is endogenous in the
-#: model (heat pumps, resistive heaters) and therefore excluded from the
-#: NEA target. Cooling inside the same NEA category is a known gap.
-NEA_HEAT_EXCLUDED_CARRIERS = ("electricity for residential", "electricity for services")
+#: NEA categories excluded from the target of a carrier, because the heat Loads
+#: contain them and heat pumps and resistive heaters supply them. Process heat of
+#: households and services is no heat Load, so its electricity stays in the base
+#: load; the agriculture heat Load includes process heat. Cooling inside
+#: "Raumklima und Warmwasser" is a known gap.
+NEA_HEAT_EXCLUDED_USES = {
+    "electricity for residential": (NEA_HEAT_USE,),
+    "electricity for services": (NEA_HEAT_USE,),
+    "agriculture electricity": (NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES),
+}
 
 #: CSV inside the Energiemosaik data package with energy use by purpose
 #: and sector per municipality.
@@ -255,7 +272,8 @@ def nea_base_load_targets(nea: pd.DataFrame, source_year: int) -> pd.DataFrame:
     :
         Electricity demand in TWh per year, indexed by NUTS2 code with one
         column per base-load carrier. Space heating, hot water and cooling
-        electricity is excluded for households and services.
+        electricity is excluded for households and services, all electricity
+        for heat for agriculture.
 
     Raises
     ------
@@ -273,8 +291,8 @@ def nea_base_load_targets(nea: pd.DataFrame, source_year: int) -> pd.DataFrame:
     targets = {}
     for carrier, sector in NEA_BASE_LOAD_SECTORS.items():
         rows = electricity[electricity["Bereich"].eq(sector)]
-        if carrier in NEA_HEAT_EXCLUDED_CARRIERS:
-            rows = rows[rows["Nutzenergiekategorie"].ne(NEA_HEAT_USE)]
+        excluded = NEA_HEAT_EXCLUDED_USES.get(carrier, ())
+        rows = rows[~rows["Nutzenergiekategorie"].isin(excluded)]
         targets[carrier] = rows.groupby("NUTS-2 Code")["value_TWh"].sum()
     targets = pd.DataFrame(targets).fillna(0.0)
     targets.index.name = "parent"

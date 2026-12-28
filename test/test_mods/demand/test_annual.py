@@ -11,6 +11,7 @@ import pypsa
 import pytest
 
 from mods.demand.annual import apply_annual_demand_overrides
+from mods.utils import network_config
 from test.conftest import require_config
 
 MAPPING = {"industry": {"electricity": "industry electricity", "methane": "gas"}}
@@ -208,6 +209,11 @@ def model_loads(n: pypsa.Network) -> pd.Series:
     # energy of the modelled period, extrapolated to a year (the targets are annual)
     nyears = n.snapshot_weightings.generators.sum() / 8760
     energy = annual_energy(n)[austria] / nyears
+    # low-temperature heat on a district-heat bus includes the network losses
+    heat = network_config(n)["mods"].get("heat_demand", {"enable": False})
+    if heat["enable"]:
+        central = n.loads.bus[austria].map(n.buses.carrier).eq("urban central heat")
+        energy[central] *= 1 - heat["district_heating_loss"]
     parent = regions[austria].map(lambda r: "AT33" if r == "AT333" else r[:4])
     return energy.groupby([parent, n.loads.carrier[austria]]).sum()
 
