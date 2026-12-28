@@ -87,8 +87,15 @@ class TestResolve:
         assert mapping["TR00"] is None
         assert mapping["FR00"] is None
 
+    def test_corsica_is_one_node_apart_from_mainland_france(self):
+        mapping = resolve_tyndp_locations({"FR": 1}, "AT35DE5", ZONES)
+        assert mapping["FR00"] == "FR0"
+        assert mapping["FR15"] == mapping["ITCO"] == "FR1"
+
     def test_unmodelled_nodes_are_none(self):
-        assert resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES)["FR15"] is None
+        zones = ZONES.copy()
+        zones.loc[zones["market_node"] == "TR00", ["country", "zone"]] = ""
+        assert resolve_tyndp_locations(SPLIT, "AT35DE5", zones)["TR00"] is None
 
     def test_hydrogen_nodes(self):
         mapping = resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES, carrier="hydrogen")

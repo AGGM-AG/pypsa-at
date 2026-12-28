@@ -43,8 +43,13 @@ if __name__ == "__main__":
     )
     nuts3_shapes = gpd.read_file(snakemake.input.nuts3_shapes)
     overrides = pd.read_csv(snakemake.input.electricity_network_overrides)
+    transformers = pd.read_csv(
+        snakemake.input.transformers, index_col=0, quotechar="'", low_memory=False
+    )
 
-    kept, report = filter_inter_regional_lines(lines, buses, nuts3_shapes, overrides)
+    kept, report = filter_inter_regional_lines(
+        lines, buses, nuts3_shapes, overrides, transformers
+    )
 
     # The archive columns crash the clustering bus/line aggregation
     provenance = ["operator", "operator_clean", "tag_frequency"]

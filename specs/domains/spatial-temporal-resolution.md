@@ -7,7 +7,7 @@
 | [F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes) | AT10/AT35 × DE5/DE16 are selected by configuration and build and solve without code changes; every other country is one node. |
 | [F-SP-01-REQ-02](#f-sp-01-req-02--tests-and-documentation-of-the-clusterings) | Tests check the region set of each clustering, and the documentation states regions, splits and node codes as the code does. |
 | [F-SP-02-REQ-01](#f-sp-02-req-01--one-nuts-edition-per-run) | Shapes, statistics and codes of a run come from one pinned NUTS edition (2021), recorded in the run metadata; AT333 stays separate. |
-| [F-SP-03-REQ-01](#f-sp-03-req-01--island-and-mainland-splits) | Islands with their own synchronous area or bidding zone are separate nodes (DK, GB/NI, IT with Sicily and Sardinia), and the meaning of every split code is documented. |
+| [F-SP-03-REQ-01](#f-sp-03-req-01--island-and-mainland-splits) | Islands with their own synchronous area or bidding zone are separate nodes (DK, GB/NI, IT with Sicily and Sardinia, FR with Corsica), and the meaning of every split code is documented. |
 | [F-SP-04-REQ-01](#f-sp-04-req-01--temporal-resolutions-and-their-roles) | 365H for tests, 3H for the baseline and validation, 1460seg for regular runs, sweeps and validation each build and solve; 1H follows after the MVP. |
 | [F-SP-04-REQ-02](#f-sp-04-req-02--comparison-of-resolutions-on-every-release) | Every release gets a report that compares the Austrian results of its 3H run with the segmented run of the same commit; `1460seg` is accepted within 5 %. |
 | [F-SP-05-REQ-01](#f-sp-05-req-01--any-weather-year-with-a-cutout) | Any weather year with a registered cutout sets all weather inputs and solves; calibrations are not tied to 2013. |
@@ -264,10 +264,12 @@ where one node per country would join networks that are not connected in reality
 synchronous area, connection by HVDC or pipeline only), or where it reflects a bidding zone
 with limited transfer capacity; it is not extended for its own sake.
 
-The configuration names, per country, the island and mainland nodes. All three splits
-stay: Denmark (two synchronous areas), Great Britain (Great Britain and Northern Ireland) and
-Italy (mainland, Sicily, Sardinia); further splits (France, Spain) are possible by
-configuration.
+The configuration names, per country, the island and mainland nodes. All four splits
+stay: Denmark (two synchronous areas), Great Britain (Great Britain and Northern Ireland),
+Italy (mainland, Sicily, Sardinia) and France (mainland `FR0`, Corsica `FR1` = NUTS `FRM0`);
+a further split (Spain) is possible by configuration. Corsica has no cable to mainland France. It
+is connected to mainland Italy and Sardinia by the SACOI link; in one node with mainland France it
+would open a path between France and Italy that does not exist.
 Each split works with the OT zone table without code changes. The meaning of every node code
 is documented, in particular where it differs from a bidding-zone name.
 

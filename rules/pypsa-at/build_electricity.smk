@@ -401,6 +401,7 @@ rule filter_osm_lines_at:
     input:
         lines=osm_at_component("lines"),
         buses=osm_at_component("buses"),
+        transformers=osm_at_component("transformers"),
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         electricity_network_overrides="data/pypsa-at/electricity_network_overrides.csv",
         code_files=at_code(scripts("pypsa-at/filter_osm_lines_at.py")),

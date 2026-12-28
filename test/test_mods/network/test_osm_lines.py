@@ -69,6 +69,11 @@ def overrides_empty():
     )
 
 
+@pytest.fixture
+def no_transformers():
+    return pd.DataFrame(columns=["bus0", "bus1"])
+
+
 def test_assign_nuts3_regions_point_in_polygon(buses, nuts3_shapes):
     regions = assign_nuts3_regions(buses, nuts3_shapes)
 
@@ -108,11 +113,18 @@ def test_assign_nuts3_regions_ignores_foreign_buses(nuts3_shapes):
     assert "b_de" not in regions.index
 
 
-def test_regions_without_transmission(buses, nuts3_shapes):
+def test_regions_without_transmission(buses, nuts3_shapes, no_transformers):
     regions = assign_nuts3_regions(buses, nuts3_shapes)
 
     # R2 hosts a 380 kV bus, R1 only 110 kV.
-    assert regions_without_transmission(buses, regions) == {"AT_R1"}
+    assert regions_without_transmission(buses, regions, no_transformers) == {"AT_R1"}
+
+
+def test_transformer_across_the_border_gives_transmission_access(buses, nuts3_shapes):
+    regions = assign_nuts3_regions(buses, nuts3_shapes)
+    transformers = pd.DataFrame({"bus0": ["b_r2_hv"], "bus1": ["b_r1_a"]})
+
+    assert regions_without_transmission(buses, regions, transformers) == set()
 
 
 def test_validate_feed_overrides_raises_on_missing_line(buses, nuts3_shapes):
@@ -189,9 +201,9 @@ class TestFilterInterRegionalLines:
             ]
         )
 
-    def test_rules(self, lines, buses, nuts3_shapes, overrides_empty):
+    def test_rules(self, lines, buses, nuts3_shapes, overrides_empty, no_transformers):
         kept, report = filter_inter_regional_lines(
-            lines, buses, nuts3_shapes, overrides_empty
+            lines, buses, nuts3_shapes, overrides_empty, no_transformers
         )
 
         assert report.loc["l_hv", "rule"] == "R2 TRANSMISSION"
@@ -204,7 +216,7 @@ class TestFilterInterRegionalLines:
         assert not report.loc["l_feed", "active"]
         assert set(kept.index) == {"l_hv", "l_apg", "l_intra", "l_corridor"}
 
-    def test_override_redirects_feed(self, lines, buses, nuts3_shapes):
+    def test_override_redirects_feed(self, lines, buses, nuts3_shapes, no_transformers):
         overrides = pd.DataFrame(
             [
                 {
@@ -218,7 +230,7 @@ class TestFilterInterRegionalLines:
         )
 
         kept, report = filter_inter_regional_lines(
-            lines, buses, nuts3_shapes, overrides
+            lines, buses, nuts3_shapes, overrides, no_transformers
         )
 
         assert report.loc["l_feed", "rule"] == "R4 SOLE_FEED"
@@ -226,34 +238,40 @@ class TestFilterInterRegionalLines:
         assert set(kept.index) == {"l_hv", "l_apg", "l_intra", "l_feed"}
 
     def test_report_covers_every_line(
-        self, lines, buses, nuts3_shapes, overrides_empty
+        self, lines, buses, nuts3_shapes, overrides_empty, no_transformers
     ):
         _, report = filter_inter_regional_lines(
-            lines, buses, nuts3_shapes, overrides_empty
+            lines, buses, nuts3_shapes, overrides_empty, no_transformers
         )
 
         assert report.index.equals(lines.index)
         assert {"active", "rule", "reason", "region0", "region1"} <= set(report.columns)
 
-    def test_requires_operator_clean(self, buses, nuts3_shapes, overrides_empty):
+    def test_requires_operator_clean(
+        self, buses, nuts3_shapes, overrides_empty, no_transformers
+    ):
         bare = make_lines([("l1", "b_r1_a", "b_r1_b", 110.0, 2, 1000.0, None)]).drop(
             columns="operator_clean"
         )
 
         with pytest.raises(ValueError, match="operator_clean"):
-            filter_inter_regional_lines(bare, buses, nuts3_shapes, overrides_empty)
+            filter_inter_regional_lines(
+                bare, buses, nuts3_shapes, overrides_empty, no_transformers
+            )
 
     def test_rejects_unassigned_low_voltage_line(
-        self, buses, nuts3_shapes, overrides_empty
+        self, buses, nuts3_shapes, overrides_empty, no_transformers
     ):
         lines = make_lines([("l1", "b_r1_a", "b_unknown", 110.0, 2, 1000.0, None)])
 
         with pytest.raises(ValueError, match="outside the Austrian NUTS3"):
-            filter_inter_regional_lines(lines, buses, nuts3_shapes, overrides_empty)
+            filter_inter_regional_lines(
+                lines, buses, nuts3_shapes, overrides_empty, no_transformers
+            )
 
 
 def test_tso_cross_border_line_is_dropped_from_the_model(
-    buses, nuts3_shapes, overrides_empty
+    buses, nuts3_shapes, overrides_empty, no_transformers
 ):
     """
     An APG-operated 110 kV cross-border line is excluded from the model.
@@ -273,7 +291,7 @@ def test_tso_cross_border_line_is_dropped_from_the_model(
     )
 
     kept, report = filter_inter_regional_lines(
-        lines, buses, nuts3_shapes, overrides_empty
+        lines, buses, nuts3_shapes, overrides_empty, no_transformers
     )
 
     assert report.loc["l_xb_apg", "rule"] == "R1b CROSS_BORDER_TSO"

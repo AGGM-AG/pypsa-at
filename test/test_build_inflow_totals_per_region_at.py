@@ -78,11 +78,11 @@ def test_process_inflow_per_region_groups_nodes_by_location():
 
     expected_inflow_df = pd.DataFrame(
         {"ror": [3.0, 10.0], "hydro": [11.0, 30.0], "PHS": [15.0, 40.0]},
-        index=["DE", "FR"],
+        index=["DE", "FR0"],
     )
     expected_market_info_df = pd.DataFrame(
         {"Run of River - MW": [300, 300], "Pondage - MW": [3, 3]},
-        index=["DE", "FR"],
+        index=["DE", "FR0"],
     )
 
     pd.testing.assert_frame_equal(

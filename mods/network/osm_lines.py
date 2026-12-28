@@ -22,7 +22,7 @@ R2    keep            transmission level (voltage >= 220 kV)
 R2b   keep            operated by the TSO (APG), any voltage, domestic
 R3    keep            both endpoints in the same NUTS3 region
 R4    keep            documented feed of a region without a >=220 kV
-                      substation (``data/pypsa-at/electricity_network_overrides.csv``)
+                      substation or transformer (``data/pypsa-at/electricity_network_overrides.csv``)
 R5    drop            any remaining sub-220 kV line crossing a region border
 ===== =============== ======================================================
 
@@ -127,9 +127,14 @@ def assign_nuts3_regions(
 def regions_without_transmission(
     buses: pd.DataFrame,
     bus_regions: pd.Series,
+    transformers: pd.DataFrame,
 ) -> set[str]:
     """
-    Return NUTS3 regions that host no substation at or above 220 kV.
+    Return NUTS3 regions without a substation at or above 220 kV.
+
+    A region also has transmission access if a transformer from a substation at
+    or above 220 kV ends at one of its 110 kV substations. The high-voltage side
+    may lie across the region border, as at Mellach (AT221) and Werndorf (AT225).
 
     Parameters
     ----------
@@ -137,14 +142,18 @@ def regions_without_transmission(
         Buses DataFrame (index = ``bus_id``) with a ``voltage`` column.
     bus_regions
         Region id per Austrian bus, from :func:`assign_nuts3_regions`.
+    transformers
+        Transformers DataFrame with the columns ``bus0`` and ``bus1``.
 
     Returns
     -------
     :
-        Region ids without a transmission-level substation.
+        Region ids without transmission access.
     """
     hv_buses = buses.index[buses["voltage"] >= TRANSMISSION_KV]
-    hv_regions = set(bus_regions.reindex(hv_buses).dropna())
+    ends = transformers[["bus0", "bus1"]]
+    fed = ends[ends.isin(hv_buses).any(axis=1)].stack()
+    hv_regions = set(bus_regions.reindex(hv_buses.union(fed)).dropna())
     return set(bus_regions.dropna()) - hv_regions
 
 
@@ -253,6 +262,7 @@ def filter_inter_regional_lines(
     buses: pd.DataFrame,
     nuts3_shapes: gpd.GeoDataFrame,
     overrides: pd.DataFrame,
+    transformers: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Apply the corridor rules R2-R5 to the AT OSM lines.
@@ -270,6 +280,8 @@ def filter_inter_regional_lines(
     overrides
         The feed overrides table
         (``data/pypsa-at/electricity_network_overrides.csv``).
+    transformers
+        Transformers DataFrame with the columns ``bus0`` and ``bus1``.
 
     Returns
     -------
@@ -307,7 +319,7 @@ def filter_inter_regional_lines(
             "contain only domestic lines below the transmission level."
         )
 
-    feedless = regions_without_transmission(buses, bus_regions)
+    feedless = regions_without_transmission(buses, bus_regions, transformers)
     candidates = lines[~is_transmission & ~is_tso & ~is_intra]
     validate_feed_overrides(overrides, lines, regions0, regions1)
     feeds = designate_feeds(overrides, feedless, candidates, regions0, regions1)

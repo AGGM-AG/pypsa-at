@@ -44,6 +44,7 @@ clustering:
     AT: 3 # 10 regions if NUTS 2, 35 if NUTS 3
     DE: 3 # NUTS3 as a proxy for 5 regions
     DK: 1 # +1 Sjaelland
+    FR: 1 # +1 Corsica: only connected to Italy and Sardinia (SACOI)
     GB: 1 # +1 Northern Ireland
     IT: 1 # +2 Sicily, Sardinia
   cluster_network:

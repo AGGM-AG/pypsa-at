@@ -221,7 +221,10 @@ flows and Austrian imports. Low: a voltage check and an interconnector test on t
 transmission grid by the corridor that supplies it in reality, so that regional results at
 AT35 are not driven by 110 kV transit paths that do not exist.
 
-**Description.** A NUTS3 region without a substation at 220 kV or above is connected to the
+**Description.** A region has access to the transmission grid if it has a substation at 220 kV or
+above, or if a transformer from such a substation ends at one of its 110 kV substations: Mellach
+(AT221) feeds AT225 through its transformer in Werndorf. Every other NUTS3 region, called a region
+without a ≥ 220 kV substation in this requirement, is connected to the
 transmission grid by exactly one 110 kV corridor: the lines from the region to the one
 substation that feeds it in the distribution system operator's plan. A corridor may consist of
 several parallel lines or circuits into that substation. All 110 kV lines inside a region
