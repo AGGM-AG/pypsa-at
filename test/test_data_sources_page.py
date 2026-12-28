@@ -85,11 +85,16 @@ def test_supported_rows_of_a_dataset_agree() -> None:
 
 
 def test_requested_permission_allows_no_commercial_use() -> None:
-    """An unclear answer counts as not allowed (F-DA-09-REQ-04)."""
+    """An unclear answer counts as not allowed."""
     df = _registry().query("license == 'permission requested'")
     assert set(df["commercial_use"]) <= {"no"}
-    # AGGM archives nothing of it; a pinned mirror is allowed (F-DA-04-REQ-01)
-    assert set(df["archive_status"]) <= {"not archivable", "third-party archive"}
+    # AGGM archives nothing new of it; a pinned mirror and a file that was already
+    # in the repository are allowed
+    assert set(df["archive_status"]) <= {
+        "not archivable",
+        "third-party archive",
+        "repository",
+    }
 
 
 def test_page_lists_every_data_source_once() -> None:
