@@ -66,7 +66,6 @@ UPSTREAM_REGISTRY = ROOT / "data" / "versions.csv"
 UPSTREAM_STACK = ["config.default.yaml", "config.de.yaml"]
 # Datasets read from primary although the registry has an archive row, each with its reason.
 PRIMARY_EXCEPTIONS = {
-    "costs": "PyPSA-DE pins v0.14.0-2020-v2 for its cost calibration; that version has no archive row",
     "swiss_energy_balances": "upstream reads primary; the archive is a Wayback Machine snapshot that refused connections in CI",
     "bfs_gdp_and_population": "upstream reads primary; the archive is a Wayback Machine snapshot that refused connections in CI",
 }
