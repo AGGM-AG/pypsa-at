@@ -1,0 +1,37 @@
+name: Upstream Edits
+
+# Weekly check that every PyPSA-AT edit in upstream files is marked (F-EQ-08).
+# Not part of the pull request CI; run it by hand with the button in the
+# Actions tab or with `pixi run check-upstream-edits`.
+
+on:
+  schedule:
+  - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-edits:
+    name: Check upstream edits
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash -l {0}
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Setup Pixi
+      uses: prefix-dev/setup-pixi@v0.11.3
+      with:
+        cache: true
+        cache-write: false
+
+    - name: Check that upstream edits are marked
+      run: |
+        pixi run check-upstream-edits

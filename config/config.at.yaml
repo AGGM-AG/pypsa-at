@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-ht-02-heat-recalibration-365H
+  prefix: chore-pypsa-de-merge-20261228-365H
   name:
   - AT_KN2040
   scenarios:
@@ -69,10 +69,12 @@ first_technology_occurrence:
     H2 pipeline retrofitted: 2030
 
 costs:
+  # All cost files and the base dataset (data.costs) are in EUR2025. Change the
+  # currency year of all of them together.
   custom_cost_fn:  # applied in order, later files override earlier ones
-  - data/pypsa-de/custom_costs_nep_2023.csv
+  - data/pypsa-de/custom_costs_de.csv
   - data/custom_costs.csv
-  - data/pypsa-at/custom_costs.csv  # AT additions (methane pyrolysis plasma, CO2 dense phase compression)
+  - data/pypsa-at/custom_costs.csv  # AT additions (methane pyrolysis plasma, one discount rate)
 
 existing_capacities:
   threshold_capacity: 2 # reduce threshold capacity for all carriers to better support
@@ -121,7 +123,7 @@ sector:
     years_of_storage: 25
   co2_network: true
   # CO2 pipelines carry dense-phase CO2: compression costs and electricity are counted
-  # (cost entry "CO2 dense phase compression" in data/pypsa-at/custom_costs.csv until technology-data >= v0.15.0)
+  # (cost entry "CO2 dense phase compression" in technology-data)
   co2_network_liquefaction: true
   # Upstream green imports (import H2, NH3, methanol, oil, gas) and the PyPSA-DE
   # import limit are off (F-H2-01, F-SF-08): hydrogen enters only through the
@@ -206,6 +208,9 @@ data:
   version_files:
   - data/versions.csv
   - data/pypsa-at/versions.csv
+  costs:
+    source: archive
+    version: v0.16.0 # EUR2025, matches costs.custom_cost_fn
   powerplants:
     source: archive
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1

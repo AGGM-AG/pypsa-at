@@ -551,8 +551,8 @@ CA's). Cost values belong to TC (§4.16), which holds every cost record in 2025 
 ([F-TC-06-REQ-02](technology-costs.md#f-tc-06-req-02--all-cost-records-are-on-2025-)); SF checks that the implementation matches the source.
 
 Known items:
-- The PyPSA-DE overlay overrides the Fischer-Tropsch efficiency (`custom_costs_nep_2023.csv:32–38`,
-  0.653 in 2020 to 0.754 in 2050, "should be fixed in technology-data").
+- The Fischer-Tropsch efficiency comes from technology-data v0.16.0. PyPSA-DE dropped its own
+  override (0.653 in 2020 to 0.754 in 2050), because technology-data now has the right value.
 - The pyrolysis rows come from DEA sheet 104, a chapter that the DEA update of 02/2026 removed.
   TC re-checks the pyrolysis cost source ([F-TC-02-REQ-02](technology-costs.md#f-tc-02-req-02--methane-pyrolysis-costs-come-from-a-current-source)).
 - The electrobiofuels row has no investment cost in technology-data; upstream builds the Link's
