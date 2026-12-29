@@ -452,11 +452,15 @@ def add_national_co2_budgets(n, snakemake, national_co2_budgets, investment_year
     nhours = n.snapshot_weightings.generators.sum()
     nyears = nhours / 8760
 
-    sectors = determine_emission_sectors(n.config["sector"])
+    sectors = determine_emission_sectors(
+        n.config["sector"], n.params["co2_budget"]["international_bunkers"]
+    )
     energy_totals = pd.read_csv(snakemake.input.energy_totals, index_col=[0, 1])
 
     # convert MtCO2 to tCO2
-    co2_totals = 1e6 * pd.read_csv(snakemake.input.co2_totals_name, index_col=0)
+    co2_totals = 1e6 * pd.read_csv(
+        snakemake.input.co2_totals_name, index_col=[0, 1]
+    ).xs(1990, level=1)
 
     co2_total_totals = co2_totals[sectors].sum(axis=1) * nyears
 

@@ -4,7 +4,7 @@
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#run
 run:
-  prefix: 20261005_restructure_workflow
+  prefix: 20261207_upstream_2611
   name:
   - KN2045_Mix
   scenarios:
@@ -282,7 +282,7 @@ first_technology_occurrence:
   Bus:
     urban central water pits: 2035
 costs:
-  custom_cost_fn: data/pypsa-de/custom_costs_nep_2023_high_decentral_discount.csv
+  custom_cost_fn: data/pypsa-de/custom_costs_de.csv
   transmission: "overhead" # either overhead line ("overhead") or underground cable ("underground")
 
 
@@ -315,6 +315,7 @@ sector:
   #relax so no infeasibility in 2050 with no land transport demand
   min_part_load_fischer_tropsch: 0.
   regional_oil_demand: true  #set to true if regional CO2 constraints needed
+  waste_spatial: true
   regional_coal_demand: true  #set to true if regional CO2 constraints needed
   gas_network: false
   regional_co2_sequestration_potential:
@@ -356,6 +357,7 @@ sector:
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration.html#industry
 industry:
+  gas_compression_losses: 0.04
   steam_biomass_fraction: 0.4
   steam_hydrogen_fraction: 0.3
   steam_electricity_fraction: 0.3
@@ -498,15 +500,6 @@ solving:
             2040: 2.5
             2045: 2.5
             2050: 2.5
-        HVC to air:
-          DE:
-            2020: 0 # all HVC in Germany is either burned or recycled
-            2025: 0
-            2030: 0
-            2035: 0
-            2040: 0
-            2045: 0
-            2050: 0
     limits_capacity_min:
       Generator:
         onwind:
@@ -670,7 +663,7 @@ electricity:
   renewable_carriers: [solar, solar-hsat, onwind, offwind-ac, offwind-dc, hydro] # removed offwind-float
   powerplants_filter: (DateOut > 2025 or DateOut != DateOut) and not (Country == "DE" and Set == "CHP") and (DateIn < 2026 or DateIn != DateIn)
   custom_powerplants: true
-  custom_file: resources/german_chp.csv
+  custom_powerplants_fn: data/custom_powerplants.csv
   H2_plants:
     enable: EU # allowed values: false, DE, EU
     start: 2030 # should be < force
@@ -720,9 +713,6 @@ data:
   egon:
     source: archive
     version: latest
-  costs:
-    source: primary
-    version: v0.14.0-2020-v2 # PyPSA-DE cost calibration; was "latest" before PyPSA-Eur added v0.15/v0.16
   powerplants:
     source: primary
     version: latest

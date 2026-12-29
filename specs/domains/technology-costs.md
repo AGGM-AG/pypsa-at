@@ -865,9 +865,8 @@ into sunk and new and the valuation of fuels and net imports.
 **User story.** As an external researcher, I want to know how investment costs become annual
 costs, so that I can compare PyPSA-AT costs with other studies.
 
-**Description.** The annuity of a technology uses its own discount rate from the cost files
-(technology-data, with 7 % as fill value) and the decentral rates of the PyPSA-DE NEP file: 5 %
-for decentral heat and biomass boilers, 5.5 % for rooftop PV and home batteries. One technical
+**Description.** All technologies use one discount rate of 7 %. Cost files may set a different rate
+only with a named source and reason. One technical
 lifetime per technology sets the annuity period and, unless a domain states another rule, the
 retirement of the asset. The other retirement rules are: a sourced retirement date ([F-PP-10-REQ-03](powerplants.md#f-pp-10-req-03--existing-plants-retire-at-build-year-plus-vintage-lifetime-unless-a-sourced-date-applies)),
 the end of support of bioenergy CHPs ([F-BM-04-REQ-04](biomass.md#f-bm-04-req-04--existing-plants-retire-when-their-support-ends)), the PEMMDB fleet
@@ -883,7 +882,10 @@ extension, which PP applies to existing vintages and the fleet ([F-PP-10-REQ-05]
    lifetime at the technology's rate, plus FOM. [T]
 
 **Rationale and sources.** The social discount rate acts only in perfect foresight, which
-PyPSA-AT does not support (*Non-goals*). PyPSA-DE custom cost files (decentral discount rates).
+PyPSA-AT does not support (*Non-goals*). The model minimises total system cost; a lower rate for
+some technologies would favour them over their competitors like a hidden subsidy. 7 % is the
+PyPSA-Eur default. The PyPSA-DE and AT cost files repeat it for the technologies that
+technology-data lists at 4 % (old PyPSA cost assumptions).
 
 **Benefit / effort.** Medium: the test guards today's annuity calculation, and the sources make it traceable. Low: source notes and
 one test.
@@ -1131,7 +1133,7 @@ tests and solve-time measurements at 3H, likely with tuning to stay within the c
 |---|---|---|
 | PyPSA technology-data v0.15.0 (9 Jun 2026), release notes, https://technology-data.readthedocs.io/en/latest/release_notes.html. Currency year 2025 (`eur_year: 2025`); converts with the annual rates of Eurostat HICP `prc_hicp_aind`, row European Economic Area, compounded from the source currency year (`adjust_for_inflation`). Based mainly on the DEA catalogues, plus NREL ATB, ICCT, JRC, the European Hydrogen Backbone (2021), DIW (hydro) and others. No methane pyrolysis | [F-TC-01-REQ-01](#f-tc-01-req-01--one-chain-of-cost-files-with-the-at-file-on-top-covers-every-technology), [F-TC-01-REQ-02](#f-tc-01-req-02--grid-infrastructure-costs-are-given-per-km), [F-TC-06-REQ-01](#f-tc-06-req-01--the-base-cost-dataset-is-pinned-to-an-exact-version), [F-TC-06-REQ-02](#f-tc-06-req-02--all-cost-records-are-on-2025-), [F-TC-10-REQ-03](#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime) | 2026-10-30 |
 | Danish Energy Agency technology catalogues, https://ens.dk/en/analyses-and-statistics: generation and district heating (updated Aug 2026), individual heating plants (Apr 2026), renewable fuels (the methane pyrolysis chapter was removed in Feb 2026), energy storage, transport of energy. The pages state neither price year nor terms of use | [F-TC-02-REQ-02](#f-tc-02-req-02--methane-pyrolysis-costs-come-from-a-current-source), [F-TC-03-REQ-01](#f-tc-03-req-01--every-cost-change-passes-the-cost-update-gate), [F-TC-08-REQ-01](#f-tc-08-req-01--every-cost-value-is-traceable-to-a-named-source) | 2026-10-30 |
-| PyPSA-DE custom cost files, `data/pypsa-de/custom_costs_nep_2023*.csv`, https://github.com/PyPSA/pypsa-de: NEP 2023 grid costs, Ariadne fuel prices, KWW Halle *Technikkatalog Wärmeplanung* 08-2026 v1.1 (decentral heating), Fraunhofer ISE (renewables), decentral discount rates of 5 % (heat, biomass boilers) and 5.5 % (rooftop PV, home batteries) | [F-TC-01-REQ-01](#f-tc-01-req-01--one-chain-of-cost-files-with-the-at-file-on-top-covers-every-technology), [F-TC-06-REQ-02](#f-tc-06-req-02--all-cost-records-are-on-2025-), [F-TC-09-REQ-01](#f-tc-09-req-01--fuel-prices-per-horizon-are-sourced-with-domestic-production-and-imports-priced-separately), [F-TC-10-REQ-03](#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime) | 2026-10-30 |
+| PyPSA-DE custom cost files, `data/pypsa-de/custom_costs_de.csv` (EUR2025, PyPSA-DE `dfd0a3c25`), https://github.com/PyPSA/pypsa-de: NEP 2023 grid costs, Ariadne fuel prices, KWW Halle *Technikkatalog Wärmeplanung* 08-2026 v1.1 (decentral heating), Fraunhofer ISE (renewables), decentral discount rates of 7 % (heat, biomass boilers, rooftop PV, home batteries) | [F-TC-01-REQ-01](#f-tc-01-req-01--one-chain-of-cost-files-with-the-at-file-on-top-covers-every-technology), [F-TC-06-REQ-02](#f-tc-06-req-02--all-cost-records-are-on-2025-), [F-TC-09-REQ-01](#f-tc-09-req-01--fuel-prices-per-horizon-are-sourced-with-domestic-production-and-imports-priced-separately), [F-TC-10-REQ-03](#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime) | 2026-10-30 |
 | PyPSA v1.3.0 release notes (19 Aug 2026), https://docs.pypsa.org/latest/release-notes/: piecewise-linear capital and marginal costs. Endogenous learning is on the roadmap (https://pypsa.org/roadmap) without a version; PyPSA issue #1599 is open | *Non-goals* (progressive costs, learning curves) | 2026-10-30 |
 | Eurostat HICP `prc_hicp_aind`, https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_aind/default/table?lang=en | [F-TC-06-REQ-02](#f-tc-06-req-02--all-cost-records-are-on-2025-) | 2026-10-30 |
 | ACER Unit Investment Cost Indicators 2026, https://www.acer.europa.eu/sites/default/files/documents/Publications/ACER-2026-Unit-Investment-Cost-Indicators.pdf: electricity lines and substations, repurposed hydrogen pipelines; terrain type typically increases unit investment costs by a factor of 2 | [F-TC-07-REQ-01](#f-tc-07-req-01--technology-costs-are-global) | 2026-10-30 |

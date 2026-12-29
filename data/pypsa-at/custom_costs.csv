@@ -1,19 +1,19 @@
 planning_horizon,technology,parameter,value,unit,source,further description
-2030,methane pyrolysis plasma,investment,886.0,EUR/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
-2035,methane pyrolysis plasma,investment,850.5,EUR/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),
-2040,methane pyrolysis plasma,investment,815.0,EUR/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
-2045,methane pyrolysis plasma,investment,762.0,EUR/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),
-2050,methane pyrolysis plasma,investment,709.0,EUR/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
+2030,methane pyrolysis plasma,investment,1113.99,EUR2025/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
+2035,methane pyrolysis plasma,investment,1069.36,EUR2025/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),converted from EUR2020 with the technology-data factor 1.25733
+2040,methane pyrolysis plasma,investment,1024.72,EUR2025/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
+2045,methane pyrolysis plasma,investment,958.09,EUR2025/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),converted from EUR2020 with the technology-data factor 1.25733
+2050,methane pyrolysis plasma,investment,891.45,EUR2025/kW_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
 2030,methane pyrolysis plasma,FOM,3.0,%/year,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
 2035,methane pyrolysis plasma,FOM,3.0,%/year,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
 2040,methane pyrolysis plasma,FOM,3.0,%/year,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
 2045,methane pyrolysis plasma,FOM,3.0,%/year,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
 2050,methane pyrolysis plasma,FOM,3.0,%/year,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
-2030,methane pyrolysis plasma,VOM,4.25,EUR/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
-2035,methane pyrolysis plasma,VOM,4.04,EUR/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),
-2040,methane pyrolysis plasma,VOM,3.83,EUR/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
-2045,methane pyrolysis plasma,VOM,3.64,EUR/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),
-2050,methane pyrolysis plasma,VOM,3.45,EUR/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
+2030,methane pyrolysis plasma,VOM,5.34,EUR2025/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
+2035,methane pyrolysis plasma,VOM,5.08,EUR2025/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),converted from EUR2020 with the technology-data factor 1.25733
+2040,methane pyrolysis plasma,VOM,4.82,EUR2025/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
+2045,methane pyrolysis plasma,VOM,4.58,EUR2025/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),converted from EUR2020 with the technology-data factor 1.25733
+2050,methane pyrolysis plasma,VOM,4.34,EUR2025/MWh_H2,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,converted from EUR2020 with the technology-data factor 1.25733
 2030,methane pyrolysis plasma,lifetime,20.0,years,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
 2035,methane pyrolysis plasma,lifetime,22.5,years,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma (linearly interpolated),
 2040,methane pyrolysis plasma,lifetime,25.0,years,Danish Energy Agency Technology Data for Renewable Fuels (2024) sheet 104 Methane pyrolysis Plasma,
@@ -44,7 +44,4 @@ planning_horizon,technology,parameter,value,unit,source,further description
 2040,methane pyrolysis plasma,CO2 stored,0.3177,tCO2/MWh_H2,Stoichiometric derivation: LHV_Cblack=28MJ/kg -> 128.6kgC/MWh_Cblack; CO2/C=44/12; result=cblack_per_mwh_h2*0.47143,
 2045,methane pyrolysis plasma,CO2 stored,0.3194,tCO2/MWh_H2,Stoichiometric derivation: LHV_Cblack=28MJ/kg -> 128.6kgC/MWh_Cblack; CO2/C=44/12; result=cblack_per_mwh_h2*0.47143 (linearly interpolated),
 2050,methane pyrolysis plasma,CO2 stored,0.3210,tCO2/MWh_H2,Stoichiometric derivation: LHV_Cblack=28MJ/kg -> 128.6kgC/MWh_Cblack; CO2/C=44/12; result=cblack_per_mwh_h2*0.47143,
-all,CO2 dense phase compression,investment,27136.9,EUR/t_CO2/h,"technology-data v0.15.0 (PyPSA/technology-data#273): AIT CO2Netz study (2024) Table 4-5 + 4-6, operation point 15 (34120.2 EUR2025/(t_CO2/h)); converted to EUR2020 with the factor 1.25733 between technology-data v0.15.0 (EUR2025) and v0.14.0-2020-v2 (EUR2020)",Remove when technology-data >= v0.15.0 is used
-all,CO2 dense phase compression,FOM,5.0,%/year,technology-data v0.15.0 (PyPSA/technology-data#273): AIT CO2Netz study (2024) Table 4-11,Remove when technology-data >= v0.15.0 is used
-all,CO2 dense phase compression,lifetime,25.0,years,"technology-data v0.15.0 (PyPSA/technology-data#273): guesstimate, based on CH4 liquefaction",Remove when technology-data >= v0.15.0 is used
-all,CO2 dense phase compression,electricity-input,0.1051,MWh_el/t_CO2,technology-data v0.15.0 (PyPSA/technology-data#273): AIT CO2Netz study (2024) Table 4-10,Remove when technology-data >= v0.15.0 is used
+all,decentral CHP,discount rate,0.07,per unit,PyPSA-AT: one discount rate for all technologies,replaces 4 % of technology-data (old PyPSA cost assumptions)
