@@ -130,6 +130,12 @@ HEAT_DEMAND_DATASETS = {
     "WEM": {year: f"WEM_{year}.tif" for year in (2021, 2030, 2050)},
     "Transition": {year: f"Transition_{year}.tif" for year in (2030, 2050)},
 }
+DISTRICT_HEAT_AT = dataset_version("district-heat-at")
+# District-heat areas of the Austrian Heat Map (F-HT-03): 2050, 90 % connection
+# rate, distribution cost up to 55 EUR/MWh. {scenario: WFS layer}
+DISTRICT_HEAT_LAYERS = {
+    scenario: f"{scenario}_2050_90_55" for scenario in ("Transition", "WEM")
+}
 WIND_POWER_AT = dataset_version("wind-production-at")
 ENERGIEMOSAIK_AT = dataset_version("energiemosaik-at")
 TYNDP_2026 = dataset_version("tyndp_2026")

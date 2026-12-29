@@ -23,8 +23,6 @@ def recalibrate(nea, heat_demand, region_to_nuts2, base_year):
     )
 
 
-allocate = module.allocate_heat_demand
-redistribute = module.redistribute_central_heat
 main = module.main
 
 
@@ -77,107 +75,163 @@ def test_recalibrate_heat_demand_matches_nea_by_nuts2():
     pd.testing.assert_frame_equal(result.reset_index(drop=True), expected)
 
 
-def test_allocate_heat_demand_to_carriers():
-    demand = pd.DataFrame(
-        {
-            "year": [2025] * 4,
-            "region": ["AT111"] * 4,
-            "sector": ["households", "households", "services", "services"],
-            "heating": ["central", "decentral"] * 2,
-            "value": [10.0, 20.0, 30.0, 40.0],
-        }
-    )
-    urban_fraction = pd.DataFrame(
-        {
-            "year": [2025, 2025],
-            "region": ["AT111", "AT111"],
-            "sector": ["households", "services"],
-            "urban_fraction": [0.6, 0.6],
-        }
+def base_demand(rows):
+    """Base-year demand from (Bundesland, region, central, decentral) in MWh."""
+    return pd.DataFrame(
+        [
+            (2025, bl, region, "households", heating, value)
+            for bl, region, *values in rows
+            for heating, value in zip(("central", "decentral"), values)
+        ],
+        columns=["year", "NUTS-2 Code", "region", "sector", "heating", "value"],
     )
 
-    result = allocate(demand, urban_fraction, False)
 
-    expected = pd.DataFrame(
-        {
-            "year": [2025] * 5,
-            "region": ["AT111"] * 5,
-            "carrier": [
-                "residential rural heat",
-                "residential urban decentral heat",
-                "services rural heat",
-                "services urban decentral heat",
-                "urban central heat",
-            ],
-            "value": [8.0, 12.0, 16.0, 24.0, 40.0],
-        }
+def test_base_year_heat_follows_the_potential_and_keeps_the_nea_sum():
+    """F-HT-03-REQ-01 AC1/AC2: NEA per Bundesland; no potential, no district heat."""
+    demand = base_demand(
+        [
+            ("AT11", "AT111", 10.0, 90.0),
+            ("AT11", "AT112", 30.0, 270.0),
+            ("AT11", "AT113", 5.0, 95.0),
+            ("AT12", "AT121", 40.0, 60.0),
+        ]
     )
+    potential = pd.Series({"AT111": 0.6, "AT112": 0.2, "AT113": 0.0, "AT121": 0.9})
+    shares = module.base_year_shares(demand, potential, 2025)["households"]
+    # 45 MWh on the weights 100 x 0.6 and 300 x 0.2
+    assert shares.to_dict() == pytest.approx(
+        {"AT111": 0.225, "AT112": 0.075, "AT113": 0.0, "AT121": 0.4}
+    )
+    assert shares["AT111"] * 100 + shares["AT112"] * 300 == pytest.approx(45.0)
 
-    pd.testing.assert_frame_equal(result.reset_index(drop=True), expected)
+
+@pytest.mark.parametrize(
+    ("potential", "message"),
+    [
+        ({"AT111": 0.0, "AT112": 0.0}, "no region has a network"),
+        ({"AT111": 1.0, "AT112": 0.0}, "exceeds the heat demand"),
+    ],
+)
+def test_impossible_base_year_heat_fails(potential, message):
+    """F-HT-03-REQ-01 AC1: no fallback when the NEA sum cannot be met."""
+    demand = base_demand([("AT11", "AT111", 60.0, 40.0), ("AT11", "AT112", 60.0, 40.0)])
+    with pytest.raises(ValueError, match=message):
+        module.base_year_shares(demand, pd.Series(potential), 2025)
 
 
-def test_redistribute_central_heat_by_urban_weighted_demand():
-    demand = pd.DataFrame(
-        {
-            "year": [2025] * 8,
-            "NUTS-2 Code": ["AT11"] * 4 + ["AT12"] * 4,
-            "region": [
-                "AT111",
-                "AT111",
-                "AT112",
-                "AT112",
-                "AT121",
-                "AT121",
-                "AT122",
-                "AT122",
-            ],
-            "sector": ["households"] * 8,
-            "heating": ["central", "decentral"] * 4,
-            "value": [10.0, 90.0, 20.0, 80.0, 5.0, 95.0, 25.0, 175.0],
-        }
-    )
+PATH = {2030: 0.3, 2050: 0.4}
 
-    result, urban_fraction = redistribute(
-        demand,
-        pd.DataFrame(
-            {2025: [0.5, 0.0, 0.0, 0.0]},
-            index=["AT111", "AT112", "AT121", "AT122"],
-        ),
-        pd.Series(
-            {
-                "AT111": "AT11",
-                "AT112": "AT11",
-                "AT121": "AT12",
-                "AT122": "AT12",
-            }
-        ),
-    )
 
-    central = result.query("heating == 'central'").set_index("region")["value"]
-    pd.testing.assert_series_equal(
-        central,
-        pd.Series(
-            {"AT111": 30.0, "AT112": 0.0, "AT121": 10.0, "AT122": 20.0},
-            name="value",
-        ).rename_axis("region"),
+def test_national_shares_are_linear_between_the_source_years():
+    """F-HT-03-REQ-02 AC1, F-HT-02-REQ-04 AC2."""
+    years = [2025, 2030, 2035, 2040, 2045, 2050]
+    shares = module.national_shares(PATH, 2025, 0.2, years)
+    assert shares.to_list() == pytest.approx([0.2, 0.3, 0.325, 0.35, 0.375, 0.4])
+
+
+@pytest.mark.parametrize(
+    ("path", "base", "years", "message"),
+    [
+        (PATH, 0.2, [2055], "no value for"),
+        (PATH, 0.2, [2020], "no value for"),
+        (PATH, 0.35, [2030], "must not fall"),
+        ({2025: 0.2, 2050: 0.4}, 0.2, [2030], "must start after"),
+    ],
+)
+def test_national_path_fails(path, base, years, message):
+    """F-HT-03-REQ-02 AC1/AC3: no value outside the source years, no falling path."""
+    with pytest.raises(ValueError, match=message):
+        module.national_shares(path, 2025, base, years)
+
+
+TOTAL = pd.DataFrame(
+    {2025: [100.0, 300.0, 100.0], 2030: [90.0, 240.0, 95.0], 2050: [50.0, 210.0, 90.0]},
+    index=["AT111", "AT112", "AT113"],
+)
+BASE = pd.Series({"AT111": 0.5, "AT112": 0.1, "AT113": 0.0})
+POTENTIAL = pd.DataFrame(
+    {"potential_share": [0.8, 0.5, 0.0], "area_demand_share": [0.9, 0.6, 0.0]},
+    index=TOTAL.index,
+)
+
+
+def national(*shares):
+    start = (TOTAL[2025] * BASE).sum() / TOTAL[2025].sum()
+    return pd.Series([start, *shares], index=[2025, 2030, 2050])
+
+
+def test_regional_shares_add_up_and_never_fall():
+    """F-HT-03-REQ-02 AC1/AC3 and REQ-01 AC2: no potential, never district heat."""
+    path = national(0.25, 0.4)
+    shares = module.regional_shares(TOTAL, BASE, POTENTIAL, path)
+    pd.testing.assert_series_equal((shares * TOTAL).sum() / TOTAL.sum(), path)
+    pd.testing.assert_series_equal(shares[2025], BASE, check_names=False)
+    assert (shares.diff(axis=1).iloc[:, 1:] >= 0).all(axis=None)
+    assert shares.loc["AT113"].eq(0).all()
+    # every region covers the same part of the way to its potential
+    way = (shares[2050] - BASE) / (POTENTIAL["potential_share"] - BASE)
+    assert way["AT111"] == pytest.approx(way["AT112"])
+
+
+@pytest.mark.parametrize(
+    ("shares", "message"),
+    [((0.25, 0.7), "economic areas"), ((0.4, 0.3), "would fall")],
+)
+def test_impossible_regional_shares_fail(shares, message):
+    """F-HT-03-REQ-02 AC1/AC3: no silent cap and no falling share."""
+    with pytest.raises(ValueError, match=message):
+        module.regional_shares(TOTAL, BASE, POTENTIAL, national(*shares))
+
+
+def allocate(cluster_heat_buses):
+    """One region, district heat from 30 % to 50 %, urban fraction 0.6."""
+    total = pd.DataFrame(
+        [
+            (year, "AT111", sector, value * factor)
+            for year, factor in ((2025, 1.0), (2030, 0.5))
+            for sector, value in (("households", 100.0), ("services", 100.0))
+        ],
+        columns=["year", "region", "sector", "value"],
     )
-    expected_urban_fraction = pd.DataFrame(
-        {
-            "sector": ["households"] * 4,
-            "year": [2025] * 4,
-            "region": ["AT111", "AT112", "AT121", "AT122"],
-            "urban_fraction": [0.5, 0.0, 0.1, 0.1],
-        }
-    )
-    pd.testing.assert_frame_equal(
-        urban_fraction.reset_index(drop=True), expected_urban_fraction
-    )
-    assert result.groupby(["region", "sector"]).value.sum().to_dict() == {
-        ("AT111", "households"): 100.0,
-        ("AT112", "households"): 100.0,
-        ("AT121", "households"): 100.0,
-        ("AT122", "households"): 200.0,
+    region = pd.Index(["AT111"], name="region")
+    columns = pd.Index(["households", "services"], name="sector")
+    return module.allocate_heat_demand(
+        total,
+        pd.DataFrame([[0.1, 0.5]], index=region, columns=columns),
+        pd.DataFrame({2025: [0.3], 2030: [0.5]}, index=region),
+        pd.DataFrame({2025: [0.6], 2030: [0.6]}, index=region),
+        cluster_heat_buses,
+    ).pivot(index="carrier", columns="year", values="value")
+
+
+def test_heat_systems_follow_the_upstream_split():
+    """F-HT-03-REQ-01 AC3: rural 1 - urban, urban decentral urban - district."""
+    heat = allocate(cluster_heat_buses=True)
+    parts = {"urban central heat": 0.3, "urban decentral heat": 0.3, "rural heat": 0.4}
+    assert heat[2025].to_dict() == pytest.approx({k: 200 * v for k, v in parts.items()})
+
+
+def test_new_district_heat_replaces_decentral_heat_one_to_one():
+    """F-HT-03-REQ-02 AC2: the regional total is unchanged."""
+    heat = allocate(cluster_heat_buses=True)
+    assert heat.sum().to_dict() == pytest.approx({2025: 200.0, 2030: 100.0})
+    assert heat.at["urban central heat", 2030] == pytest.approx(50.0)
+    assert heat.at["rural heat", 2030] == pytest.approx(40.0)
+
+
+def test_sectors_keep_their_demand():
+    """F-HT-03-REQ-02 AC2: the sectors differ in district heat, their totals stay."""
+    heat = allocate(cluster_heat_buses=False)
+    assert set(heat.index) == {
+        "urban central heat",
+        *(f"{s} urban decentral heat" for s in ("residential", "services")),
+        *(f"{s} rural heat" for s in ("residential", "services")),
     }
+    decentral = heat[heat.index != "urban central heat"][2025]
+    assert decentral.filter(like="residential").sum() == pytest.approx(90.0)
+    assert decentral.filter(like="services").sum() == pytest.approx(50.0)
+    assert (heat >= 0).all(axis=None)
 
 
 def test_recalibrate_heat_demand_fails_without_nea_year():
@@ -225,13 +279,16 @@ def path_loads() -> pd.Series:
             "value_TWh": [0.1, 0.5, 0.05, 0.2],
         }
     )
-    urban_fraction = pd.DataFrame(
-        {2025: [0.6, 0.2], 2030: [0.65, 0.25], 2040: [0.7, 0.3]},
-        index=pd.Index(["AT111", "AT112"], name="region"),
-    )
     demand = recalibrate(nea, PATH_RASTER, region_to_nuts2, 2025)
-    demand, fractions = redistribute(demand, urban_fraction, region_to_nuts2)
-    demand = allocate(demand, fractions, cluster_heat_buses=True)
+    regions = pd.Index(["AT111", "AT112"], name="region")
+    sectors = module.base_year_shares(demand, pd.Series([0.8, 0.4], regions), 2025)
+    total = demand.groupby(["year", "region", "sector"], as_index=False)["value"].sum()
+    shares = pd.DataFrame(
+        {2025: [0.3, 0.1], 2030: [0.4, 0.2], 2040: [0.5, 0.3]}, index=regions
+    )
+    demand = module.allocate_heat_demand(
+        total, sectors, shares, shares + 0.2, cluster_heat_buses=True
+    )
     return demand.groupby(["year", "region"])["value"].sum()
 
 
@@ -482,6 +539,10 @@ def run_main(tmp_path):
             pd.DataFrame({"urban fraction": 0.5}, index=regions).to_csv(
                 tmp_path / f"urban_{year}.csv"
             )
+        pd.DataFrame(
+            {"potential_share": 0.6, "area_demand_share": 0.7, "has_network": True},
+            index=pd.Index(regions, name="region"),
+        ).to_csv(tmp_path / "potential.csv")
         uses = ("space", "water")
         totals = {
             f"total {s} {u}": 1.0 for s in ("residential", "services") for u in uses
@@ -514,10 +575,11 @@ def run_main(tmp_path):
                     heating_efficiencies=tmp_path / "efficiencies.csv",
                     energy_totals=tmp_path / "energy.csv",
                     heat_totals=tmp_path / "heat_totals.csv",
+                    district_heat_potential=tmp_path / "potential.csv",
                     urban_fraction=[tmp_path / f"urban_{y}.csv" for y in horizons],
                 ),
                 output=SimpleNamespace(
-                    heat_demand=output, urban_fraction_at=tmp_path / "fraction.csv"
+                    heat_demand=output, district_heat_share=tmp_path / "shares.csv"
                 ),
                 params=SimpleNamespace(
                     modify_nuts3_shapes=clustering,
@@ -527,6 +589,8 @@ def run_main(tmp_path):
                         "base_year": 2025,
                         "degree_days": {2013: 110.0, 2025: 100.0},
                         "agriculture_scenario": "WAM",
+                        "scenario": "Transition",
+                        "district_heat_share": {"Transition": {2030: 0.4, 2050: 0.5}},
                         **settings,
                     },
                     energy_totals_year=2023,
@@ -586,3 +650,23 @@ def test_same_weather_year_needs_no_correction(run_main):
     result = run_main(horizons=(2025,), snapshots="2025")
     central = result.query("carrier == 'urban central heat'")["value"].sum()
     assert central / 1e6 == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("clustering", ["AT10DE5", "AT35DE5"])
+def test_main_writes_the_shares_of_the_loads(run_main, tmp_path, clustering):
+    """F-HT-03-REQ-01 AC3, -REQ-02 AC1: the share table is the share of the Loads."""
+    heat = run_main(clustering, horizons=(2025, 2040))
+    heat = heat.query("carrier != 'agriculture heat'")
+    heat = heat.pivot_table(index=["region", "year"], columns="carrier", values="value")
+    shares = pd.read_csv(tmp_path / "shares.csv", index_col=["region", "year"])
+    total = heat.sum(axis=1)
+    loads = heat.div(total, axis=0)
+    assert loads["urban central heat"].to_dict() == pytest.approx(
+        shares["district"].to_dict()
+    )
+    assert loads["rural heat"].to_dict() == pytest.approx(
+        (1 - shares["urban"]).to_dict()
+    )
+    national = heat["urban central heat"].groupby("year").sum()
+    national /= total.groupby("year").sum()
+    assert national[2040] == pytest.approx(0.45)

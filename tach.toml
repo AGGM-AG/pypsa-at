@@ -41,6 +41,7 @@ from = ["mods"]
 expose = [
     "aggregate_by_cluster_and_country",
     "aggregate_energiemosaik",
+    "aggregate_heatmap",
     "AGRICULTURE_HEAT",
     "allocate_grid_projects",
     "apply_annual_demand_overrides",

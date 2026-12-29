@@ -177,6 +177,10 @@ use rule compose_network as compose_network_at with:
             config_provider("mods", "electricity_base_load", "enable"),
             then=resources("electricity_base_load_at.csv"),
         ),
+        district_heat_share_at=branch(
+            demand_update_enabled("update_heat_nea"),
+            then=resources("district_heat_share_at.csv"),
+        ),
         code_files=at_code(scripts("compose_network.py")),
     params:
         **rules.compose_network.params,
@@ -263,6 +267,7 @@ use rule compose_network as compose_network_at with:
         custom_clustering=custom_clustering_at,
         nea_at_version=config_provider("data", "nea-at", "version"),
         heat_map_version=config_provider("data", "heat_demand_at", "version"),
+        district_heat_version=config_provider("data", "district-heat-at", "version"),
         # read by mods (F-WF-07-REQ-02)
         mods=config_provider("mods"),
         biomass=config_provider("biomass"),
