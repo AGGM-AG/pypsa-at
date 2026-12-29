@@ -27,12 +27,14 @@ def areas(regions, shift):
 
 
 def test_area_across_a_border_is_split_by_surface(regions):
+    """F-HT-03-REQ-01: the regional key is the potential inside the region."""
     result = potential_per_region(areas(regions, 25), regions)
     assert result["dh_potGW"].to_list() == pytest.approx([6.75, 2.25, 0.0])
     assert result["demandGW"].to_list() == pytest.approx([7.5, 2.5, 0.0])
 
 
 def test_potential_outside_all_regions_fails(regions):
+    """F-HT-03-REQ-01: no potential gets lost between areas and regions."""
     with pytest.raises(ValueError, match="in no model region"):
         potential_per_region(areas(regions, 2050), regions)
 

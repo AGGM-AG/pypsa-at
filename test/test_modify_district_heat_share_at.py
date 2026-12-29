@@ -44,6 +44,7 @@ def test_austrian_shares_do_not_depend_on_upstream(upstream):
 
 
 def test_missing_region_fails():
+    """F-HT-03-REQ-01 AC3: no Austrian region keeps its upstream share."""
     with pytest.raises(ValueError, match="AT211"):
         replace_austrian_shares(table(), SHARES.query("region != 'AT211'"), 2025)
 
@@ -55,7 +56,11 @@ def test_stock_is_split_like_the_decentral_loads():
 
 
 def test_main_keeps_the_other_countries_of_each_table(tmp_path):
-    """The stock keeps the unmodified German rows, the Loads the modified ones."""
+    """
+    F-HT-03-REQ-01 AC3: only the Austrian rows of both tables change.
+
+    The stock keeps the unmodified German rows, the Loads the modified ones.
+    """
     table(0.1).to_csv(tmp_path / "loads.csv")
     table(0.2).to_csv(tmp_path / "stock.csv")
     SHARES.to_csv(tmp_path / "at.csv", index=False)

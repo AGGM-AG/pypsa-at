@@ -114,6 +114,7 @@ def test_base_year_heat_follows_the_potential_and_keeps_the_nea_sum():
     ],
 )
 def test_impossible_base_year_heat_fails(potential, message):
+    """F-HT-03-REQ-01 AC1: no fallback when the NEA sum cannot be met."""
     demand = base_demand([("AT11", "AT111", 60.0, 40.0), ("AT11", "AT112", 60.0, 40.0)])
     with pytest.raises(ValueError, match=message):
         module.base_year_shares(demand, pd.Series(potential), 2025)
@@ -139,6 +140,7 @@ def test_national_shares_are_linear_between_the_source_years():
     ],
 )
 def test_national_path_fails(path, base, years, message):
+    """F-HT-03-REQ-02 AC1/AC3: no value outside the source years, no falling path."""
     with pytest.raises(ValueError, match=message):
         module.national_shares(path, 2025, base, years)
 
@@ -177,6 +179,7 @@ def test_regional_shares_add_up_and_never_fall():
     [((0.25, 0.7), "economic areas"), ((0.4, 0.3), "would fall")],
 )
 def test_impossible_regional_shares_fail(shares, message):
+    """F-HT-03-REQ-02 AC1/AC3: no silent cap and no falling share."""
     with pytest.raises(ValueError, match=message):
         module.regional_shares(TOTAL, BASE, POTENTIAL, national(*shares))
 
@@ -218,7 +221,7 @@ def test_new_district_heat_replaces_decentral_heat_one_to_one():
 
 
 def test_sectors_keep_their_demand():
-    """The sectors differ in district heat, their totals stay."""
+    """F-HT-03-REQ-02 AC2: the sectors differ in district heat, their totals stay."""
     heat = allocate(cluster_heat_buses=False)
     assert set(heat.index) == {
         "urban central heat",

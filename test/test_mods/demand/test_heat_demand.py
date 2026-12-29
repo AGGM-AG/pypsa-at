@@ -194,7 +194,12 @@ def test_existing_boilers_are_split_like_the_decentral_loads(nc, run_resource):
 
 
 def test_district_heat_next_to_fgw(nc, run_resource, record_property):
-    """F-HT-03-REQ-01 AC4: energy next to dwellings; reported, never failing."""
+    """
+    F-HT-03-REQ-01 AC4: share of useful heat next to the share of dwellings.
+
+    The distance to FGW is reported and never fails; only the model share has to
+    be a share.
+    """
     _heat_config(nc)
     report = {"FGW 2024, share of dwellings": references.FGW_2024_DWELLINGS_SHARE}
     for year, network in nc.networks.items():
@@ -204,6 +209,7 @@ def test_district_heat_next_to_fgw(nc, run_resource, record_property):
         report[f"model {year}, share of useful heat"] = round(
             central / heat["value"].sum(), 3
         )
+        assert 0 < report[f"model {year}, share of useful heat"] < 1
     record_property("district_heat_vs_fgw", report)
     logger.info(f"Austrian district heat: {report}")
 
@@ -574,7 +580,7 @@ def test_load_without_demand_is_static(tmp_path):
     """
     The PyPSA-DE profile constraint divides by the peak of every hourly Load.
 
-    A region whose urban fraction equals its district-heat share has no urban
+    Technical check for F-HT-03-REQ-01 AC2, which allows such regions. A region whose urban fraction equals its district-heat share has no urban
     decentral heat, but may have boilers from an earlier horizon.
     """
     n = _heat_network(WEIGHTINGS["365H"], dict.fromkeys(SYSTEMS, 0.3))
