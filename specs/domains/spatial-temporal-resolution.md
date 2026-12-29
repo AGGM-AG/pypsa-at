@@ -102,6 +102,11 @@ of the regular runs follows from the tolerance VC sets on this report (5 % on th
 capacity per technology, net imports per carrier and system cost in every horizon,
 [F-VC-06-REQ-02](validation-calibration.md#f-vc-06-req-02--3h-and-1460seg-runs-give-the-same-austrian-results)).
 
+The same tool can compare any two runs; it then lists the differences in commit and configuration
+first ([F-VC-12-REQ-01](validation-calibration.md#f-vc-12-req-01--the-configuration-settings-of-two-runs-can-be-compared))
+and does not call the result a resolution comparison. It is started by hand only and is not part
+of the workflow, the CI or a pipeline.
+
 The report uses these definitions, all for Austria in total; [F-WF-15-REQ-01](workflow.md#f-wf-15-req-01--one-statistics-package-defines-what-the-store-holds) holds the first three as statistics:
 - **Demand** for peak load and residual load: the fixed electricity loads (households, services,
   industry, rail, agriculture) plus the electricity use of heat pumps and resistive heaters. Not

@@ -1235,8 +1235,12 @@ files and two manifest fields.
 
 ## Non-goals
 
-- **Comparing scenarios.** Reason: PyPSA-AT ends at the statistics store; `pypsa-at-views` reads
-  several stores and compares them.
+- **Comparing several scenarios, and charts of comparisons.** Reason: the workflow ends at the
+  statistics store; `pypsa-at-views` reads several stores and compares them. The only exceptions
+  are two tools for exactly two runs, both started by hand: the comparison report
+  ([F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release))
+  and the configuration diff
+  ([F-VC-12-REQ-01](validation-calibration.md#f-vc-12-req-01--the-configuration-settings-of-two-runs-can-be-compared)).
 - **Grouping or renaming carriers in the store.** Reason: raw carriers keep evaluations flexible
   ([F-WF-15-REQ-01](#f-wf-15-req-01--one-statistics-package-defines-what-the-store-holds)).
 - **New configuration keys outside `mods`, except `data`.** Reason: they would require changes
