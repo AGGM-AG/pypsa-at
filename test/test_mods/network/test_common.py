@@ -125,11 +125,13 @@ def test_one_vintage_asset_per_build_year(nc):
 # =============================================================================
 
 
-def _network_with_negative_loads() -> pypsa.Network:
-    """The 24H edge-case regions with one negative hour in a sectoral base Load each."""
+def _network_with_negative_loads(
+    regions: tuple[str, ...] = ("AT126", "FR1", "IT1", "IT2"),
+) -> pypsa.Network:
+    """The given regions (default: 24H edge cases) with one negative hour in a sectoral base Load each."""
     n = pypsa.Network()
     n.set_snapshots(pd.date_range("2013-01-01", periods=3, freq="h"))
-    for region in ("AT126", "IT1", "IT2"):
+    for region in regions:
         n.add("Bus", f"{region} low voltage", carrier="low voltage", location=region)
         n.add(
             "Load",
@@ -173,6 +175,23 @@ def test_clipping_skips_austrian_loads_with_base_load_override():
 def test_clipping_applies_to_austrian_loads_without_base_load_override():
     n = _network_with_negative_loads()
     clip_negative_loads_for_edge_cases(n, _clipping_snakemake(base_load_enabled=False))
+    assert (n.loads_t.p_set >= 0).all().all()
+
+
+@pytest.mark.parametrize(
+    ("averaging", "regions"),
+    [
+        ("3h", ("AL", "FR1", "IT1", "IT2")),
+        ("24h", ("FR1", "IT1", "IT2")),
+        ("120h", ("FR1", "IT1")),
+        ("365h", ("FR1", "IT1")),
+    ],
+)
+def test_clipping_covers_corsica_and_sicily(averaging, regions):
+    n = _network_with_negative_loads(regions)
+    clip_negative_loads_for_edge_cases(
+        n, _clipping_snakemake(base_load_enabled=True, averaging=averaging)
+    )
     assert (n.loads_t.p_set >= 0).all().all()
 
 
