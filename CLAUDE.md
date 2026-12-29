@@ -296,8 +296,8 @@ Which checks run when. A feature that adds a check to CI adds it here and in F-E
 
 | When | What runs |
 |---|---|
-| Pre-commit | Lint and format checks |
-| Every pull request and daily on `main` | Unit tests; AT10 test configuration (`config/test/config.at10.yaml`) solved with the AT tests on its networks. On a draft the AT10 run waits until the pull request is ready |
+| Pre-commit | Lint, format and docstring checks |
+| Every pull request and daily on `main` | Unit tests; cognitive complexity of changed functions (`pixi run check-complexity`); imports of `mods/` (`pixi run check-imports`); AT10 test configuration (`config/test/config.at10.yaml`) solved with the AT tests on its networks. On a draft the AT10 run waits until the pull request is ready |
 | Weekly and in every upstream update | `pixi run check-upstream-edits` |
 | Locally before a result-changing pull request | Default configuration at 365H with the baseline scenario `AT_KN2040`: `pixi run workflow` |
 | Before a release | 365H solve of the four clusterings; 3H run of the baseline |
@@ -415,7 +415,7 @@ function has a docstring, private functions included.
 - **Branches** (F-EQ-15): `main` is the only long-lived branch. `feat/`, `fix/`, `chore/` and
   `docs/` branches merge into it by pull request, upstream merges included
 - **Releases:** an annotated tag `vYYYY.0M.MICRO` on a commit of `main`, e.g. `v2027.03.0`. Check
-  it with `pixi run check-release <tag>`. F-EQ-15-REQ-03 lists what a release contains
+  it with `pixi run check-release <tag>`. `RELEASE.md` lists the steps
 - **Patch of an old release:** branch from the tag of that release, commit the fix, tag it with
   `MICRO` + 1 and port the fix to `main`, or state in the pull request why `main` does not need it
 - **Commit messages and pull-request titles** follow Conventional Commits 1.0.0:
