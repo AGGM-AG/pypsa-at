@@ -24,7 +24,7 @@ implementation detail, load-flow or hydraulic feasibility, security of supply (a
 replaces or constrains. PyPSA-Eur is the primary upstream and every PyPSA-Eur release is
 merged; the requirements assume PyPSA-Eur v2026.11.1. The PyPSA-DE layer (`scripts/pypsa-de/`,
 `rules/pypsa-de/`, `data/pypsa-de/`, `config/config.de.yaml`) is imported from a named PyPSA-DE
-commit on demand and before each release, baseline `f7c95cbe5` (2026-10-06), and counts as
+commit on demand and before each release, last import `dfd0a3c25` (2026-12-11), and counts as
 upstream. Every PyPSA-DE feature has a keep-or-drop record, keep by default; kept PyPSA-DE
 patches inside PyPSA-Eur files are AT-maintained, marked, and moved out of PyPSA-Eur code when
 large ([F-EQ-11](FEATURE-MAP.md#f-eq-11)). The
