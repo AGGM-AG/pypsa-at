@@ -326,8 +326,8 @@ A check of the last row skips itself on a coarser run
 
 **Acceptance criteria.**
 1. CI integration runs use the AT10 test configuration. [I]
-2. `CLAUDE.md` and the pull-request template name the AT10 test configuration for CI and the
-   default configuration at 365H with the baseline scenario for local checks. [I]
+2. `CLAUDE.md` names the AT10 test configuration for CI and the default configuration at 365H with
+   the baseline scenario for local checks. [I]
 3. The AT10 test configuration carries a PyPSA-AT licence header and owner. [I]
 4. A check of peaks, storage rates, dispatch or prices over time skips with the reason "resolution" on a run
    coarser than `1460seg` and runs at `1460seg` and 3H. [T]
