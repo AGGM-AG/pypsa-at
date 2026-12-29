@@ -16,6 +16,7 @@ from pypsa import NetworkCollection
 
 from mods.constants import AGRICULTURE_HEAT, DISTRICT_HEAT, INDUSTRY_HEAT
 from mods.demand.heat_demand import (
+    HOURS_PER_YEAR,
     apply_heat_demand,
     boiler_efficiencies,
     degree_day_ratio,
@@ -44,6 +45,11 @@ def _annual_heat(network: pypsa.Network, loss: float) -> pd.Series:
     return annual
 
 
+def _years(network: pypsa.Network) -> float:
+    """Length of the modelled period; the CI configuration covers one week."""
+    return network.snapshot_weightings["generators"].sum() / HOURS_PER_YEAR
+
+
 def _regions(network: pypsa.Network) -> pd.Series:
     return network.loads.bus.map(network.buses.location).fillna(network.loads.bus)
 
@@ -60,6 +66,7 @@ def _at_heat_loads(
         regions = _regions(network)
         heat = regions.str.startswith("AT") & network.loads.carrier.isin(carriers)
         annual = _annual_heat(network, network.meta["heat"]["district_heating_loss"])
+        annual /= _years(network)
         loads[int(year)] = annual[heat].groupby(regions[heat]).sum()
     return pd.concat(loads, names=["year", "region"])
 
@@ -74,7 +81,7 @@ def test_heat_loads_match_recalibrated_input(nc, run_resource):
             .groupby(["region", "carrier"])["value"]
             .sum()
         )
-        actual = _annual_heat(network, loss)
+        actual = _annual_heat(network, loss) / _years(network)
         actual = actual.groupby([_regions(network), network.loads.carrier]).sum()
         actual = actual.reindex(expected.index).fillna(0)
 
