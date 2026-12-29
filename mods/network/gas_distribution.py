@@ -28,17 +28,17 @@ from mods.constants import GAS_LOW_PRESSURE
 
 logger = getLogger(__name__)
 
+# Carrier of the supplying Links and their row in the technology data
 GAS_DISTRIBUTION_GRID = "gas distribution grid"
-"""Carrier of the supplying Links and their row in the technology data."""
 
+# Carrier of the feed-back Links and their row in the technology data
 GAS_DISTRIBUTION_COMPRESSOR = "gas distribution compressor"
-"""Carrier of the feed-back Links and their row in the technology data."""
 
+# Links that draw from the low-pressure grid. Upstream names micro-CHP per heat system
 _CONSUMERS = (
     "carrier in ['rural gas boiler', 'urban decentral gas boiler']"
     " | carrier.str.contains('micro gas')"
 )
-"""Links that draw from the low-pressure grid. Upstream names micro-CHP per heat system."""
 
 _BIOMETHANE = ["biogas to gas", "biogas to gas CC"]
 

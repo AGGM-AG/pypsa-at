@@ -171,8 +171,8 @@ AGRICULTURE_HEAT = "agriculture heat"
 INDUSTRY_HEAT = "low-temperature heat for industry"
 DISTRICT_HEAT = "urban central heat"
 
+# Carrier of the Austrian low-pressure gas buses (mods/network/gas_distribution.py)
 GAS_LOW_PRESSURE = "gas low pressure"
-"""Carrier of the Austrian low-pressure gas buses (mods/network/gas_distribution.py)."""
 
+# Carriers of the buses that hold methane of either pressure level
 GAS_BUS_CARRIERS = ["gas", GAS_LOW_PRESSURE]
-"""Carriers of the buses that hold methane of either pressure level."""
