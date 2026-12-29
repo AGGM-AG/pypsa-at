@@ -64,11 +64,10 @@ def get_compose_inputs_pypsa_de(w):
         onshore_regions=resources("onshore_regions.geojson"),
         regions_offshore=resources("offshore_regions.geojson"),
         offshore_connection_points="data/pypsa-de/offshore_connection_points.csv",
-        wkn=(
-            rules.cluster_wasserstoff_kernnetz.output.clustered_h2_network
-            if config_provider("wasserstoff_kernnetz", "enable")(w)
-            else []
-        ),
+        wkn=branch(
+            config_provider("wasserstoff_kernnetz", "enable"),
+            then=rules.cluster_wasserstoff_kernnetz.output.clustered_h2_network,
+        )(w),
     )
     inputs["code_dependencies"] = inputs["code_dependencies"] + [
         "scripts/pypsa-de/modify_prenetwork.py"

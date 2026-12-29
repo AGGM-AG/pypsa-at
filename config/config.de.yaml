@@ -741,9 +741,10 @@ data:
   ariadne_database_internal:
     source: primary
     version: latest
-  ariadne_template:
-    source: archive
-    version: latest
+  # --- START: Block Maintained by PyPSA-AT ---
+  # ariadne_template is left out: only PyPSA-DE's reporting uses it, which PyPSA-AT
+  # does not import, and data/versions.csv does not register it
+  # --- END: Block Maintained by PyPSA-AT ---
   open_mastr:
     source: archive
     version: latest

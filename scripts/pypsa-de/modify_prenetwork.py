@@ -6,14 +6,16 @@ import pandas as pd
 import pypsa
 from shapely.geometry import Point
 
-# --- START: Block Maintained by PyPSA-AT ---
-# PyPSA-DE patches these into PyPSA-Eur files, which PyPSA-AT keeps unpatched
-from mods import lossy_bidirectional_links, mean_load_power, scale_loads
-
-# --- END: Block Maintained by PyPSA-AT ---
 from scripts._helpers import (
     sanitize_custom_columns,
 )
+
+# --- START: Block Maintained by PyPSA-AT ---
+# PyPSA-DE patches these into PyPSA-Eur files, which PyPSA-AT keeps unpatched
+# isort: split
+from mods import lossy_bidirectional_links, mean_load_power, scale_loads
+
+# --- END: Block Maintained by PyPSA-AT ---
 
 logger = logging.getLogger(__name__)
 
