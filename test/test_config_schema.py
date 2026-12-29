@@ -275,6 +275,7 @@ class TestFindInvalidEntries:
         }
 
     # --- START: Block Maintained by PyPSA-AT ---
+    # AT and PyPSA-DE test configurations carry the xfail marks above
     @pytest.mark.parametrize("test_config", _TEST_CONFIGS, ids=str)
     # --- END: Block Maintained by PyPSA-AT ---
     def test_passes_valid_config(self, test_config):

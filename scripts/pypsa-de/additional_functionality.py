@@ -27,7 +27,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                     f"Adding constraint on {c.name} {carrier} capacity in {ct} to be {sense} {limit} {units}"
                 )
 
-                # --- START: Block Maintained by PyPSA-AT ----------
+                # --- START: Block Maintained by PyPSA-AT ---
                 # extension to support regions in constraints
                 if ct in n.meta["snakemake_config"]["countries"]:
                     location_mask = c.static.index.str[:2] == ct
@@ -41,7 +41,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                     & (c.static.carrier.str[: len(carrier)] == carrier)
                     & ~c.static.carrier.str.contains("thermal")
                 )  # exclude solar thermal
-                # --- END: Block Maintained by PyPSA-AT ----------
+                # --- END: Block Maintained by PyPSA-AT ---
 
                 existing_index = c.static.index[
                     valid_components & ~c.static[attr + "_nom_extendable"]
@@ -303,14 +303,15 @@ def h2_import_limits(n, investment_year, limits_volume_max):
             & (n.links.bus1.str[:2] != ct)
         ]
 
-        # --- START: Block Maintained by PyPSA-AT ----------
+        # --- START: Block Maintained by PyPSA-AT ---
+        # AT regions without H2 pipelines in a year: no import or export limit
         if incoming.empty and outgoing.empty:
             logger.warning(
                 f"Skipping H2 import and export constraints "
                 f"because no pipelines exist in country {ct} and year {investment_year}."
             )
             return
-        # --- END: Block Maintained by PyPSA-AT ----------
+        # --- END: Block Maintained by PyPSA-AT ---
 
         incoming_p = (
             n.model["Link-p"].loc[:, incoming] * n.snapshot_weightings.generators
@@ -829,13 +830,14 @@ def adapt_nuclear_output(n):
         (n.links.carrier == "nuclear") & (n.links.index.str[:2] == "DE")
     ]
 
-    # --- START: Block Maintained by PyPSA-AT ----------
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Reduced country sets without German nuclear links
     if nuclear_de_index.empty:
         logger.info(
             "No German nuclear links found in network — skipping nuclear output constraint."
         )
         return
-    # --- END: Block Maintained by PyPSA-AT ----------
+    # --- END: Block Maintained by PyPSA-AT ---
 
     nuclear_gen = (
         n.model["Link-p"].loc[:, nuclear_de_index]
@@ -981,17 +983,17 @@ def additional_functionality(n, snapshots, snakemake):
 
         electricity_import_limits(n, investment_year, constraints["limits_volume_max"])
 
-    # --- START: Block Maintained by PyPSA-AT ----------
+    # --- START: Block Maintained by PyPSA-AT ---
     # PyPSA-AT keeps the EU-wide oil/methanol/gas buses (unravel_carbonaceous_fuels
     # and unravel_gasbus are disabled in modify_prenetwork), so the
     # "EU ... -> DE ..." links this constraint indexes do not exist.
     # add_h2_derivate_limit(n, investment_year, constraints["limits_volume_max"])
-    # --- END: Block Maintained by PyPSA-AT ----------
+    # --- END: Block Maintained by PyPSA-AT ---
 
     # force_boiler_profiles_existing_per_load(n)
     force_boiler_profiles_existing_per_boiler(n)
 
-    # --- START: Block Maintained by PyPSA-AT ----------
+    # --- START: Block Maintained by PyPSA-AT ---
     # National CO2 budgets are enforced by mods.constraint_national_co2_budgets
     # (scripts/pypsa-at/additional_functionality.py). The PyPSA-DE version
     # indexes German-only links ("EU industry methanol", ...) absent in PyPSA-AT.
@@ -1004,7 +1006,7 @@ def additional_functionality(n, snapshots, snakemake):
     #     )
     # else:
     #     logger.warning("No national CO2 budget specified!")
-    # --- END: Block Maintained by PyPSA-AT ----------
+    # --- END: Block Maintained by PyPSA-AT ---
 
     if isinstance(constraints.get("decentral_heat_budgets"), dict):
         add_decentral_heat_budgets(

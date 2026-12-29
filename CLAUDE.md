@@ -39,6 +39,10 @@ Edits in upstream files encapsulate PyPSA-AT code with inline comments:
 # --- END: Block Maintained by PyPSA-AT ---
 ```
 
+Every block starts with a reason line (F-EQ-08-REQ-01). Adding or rewording the reason
+line of an existing block is allowed in upstream files. `pixi run check-upstream-edits`
+finds unmarked edits; it runs in every upstream update and weekly, not in PR CI.
+
 ## Specs and Code Stay in Sync
 
 `specs/` describes the target state of PyPSA-AT: features in `specs/FEATURE-MAP.md`, requirements
