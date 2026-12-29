@@ -48,6 +48,10 @@ Population path behind the Heat Map (AC4, inspection)
 
 PJ_TO_TWH = 1 / 3.6
 
+# Austrian Heat Map, assessment report 2024, Table 3 p. 35: useful heat of
+# households (55.6 TWh) and services (16.4 TWh) in 2021 (F-HT-02-REQ-06 AC3)
+HEAT_MAP_2021_USEFUL_HEAT_TWH = 72.0
+
 # UBA REP-0995 Tab. 14 p. 56, final energy of the sector Gebäude, PJ
 UBA_REP0995_BUILDINGS_PJ: dict[str, dict[int, float]] = {
     "WEM": {2023: 374.0, 2030: 369.0, 2040: 364.0, 2050: 361.0},

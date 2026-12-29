@@ -62,15 +62,16 @@ discrepancy).
    Heat Map rasters (`WEM_2021` and `{scenario}_2030`, `{scenario}_2050`) per NUTS2 or NUTS3
    region, linearly interpolated to the planning horizons.
 2. Recalibration to the NEA (`recalibrate_heat_demand_at.py`): per Bundesland and heat sector,
-   the NEA source-year value (2024 for 2025) sets a factor that scales the Heat Map in every
-   horizon. Fernwärme is central heat, every other carrier decentral. Central heat is spread by
+   the useful heat derived from the NEA of the configured base year sets a factor that scales the
+   Heat Map in every horizon. Fernwärme is central heat, every other carrier decentral. Central heat is spread by
    heat demand × urban fraction; decentral heat splits into `urban decentral` and `rural` by the
    urban fraction.
 3. DH share (`modify_district_heat_share_at.py`): replaces the urban fraction on AT rows and sets
    a DH share only where the upstream urban fraction is 0 (Kärnten).
 4. Apply to the network (`mods/demand/heat_demand.py:apply_heat_demand`, inside
    `modify_prenetwork` after the PyPSA-DE modifications): rescales every AT `urban central`,
-   `urban decentral` and `rural heat` Load to the target and keeps its profile.
+   `urban decentral` and `rural heat` Load to the target and keeps its profile; the `urban central`
+   Load includes the network losses.
 5. Existing heating fleet (upstream `build_existing_heating_distribution.py`, no AT step): the AT
    row of a 2012 EU study, split by population layout and urban fraction; no existing DH plants;
    lifetime 20 years.
@@ -190,7 +191,8 @@ datasets.
 temporal resolution and Austrian clustering, so that 2035, 2045 or a standalone 2045 study does
 not crash or silently fall back.
 
-**Description.** A first horizon missing from `demand.source_years` raises a `KeyError`.
+**Description.** The base year of the recalibration is a setting of its own, so any horizon can be
+the first one.
 The Heat Map has rasters for 2021, 2030 and 2050 only, so 2035, 2040 and 2045 are interpolated.
 Where upstream has no district heat, for example in Kärnten, the upstream profile is zero and the
 AT layer falls back to a flat one, which hides the winter peak. New district heat Loads get their
@@ -207,10 +209,11 @@ outdoor temperature, hot water by its daily pattern, weighted by the region's de
 3. The chain runs for AT10 and AT35 clusterings and for 365H, 3H and 1H. [T]
 4. No AT heat Load or new boiler profile contains NaN, also where the upstream profile is all
    zero. [T]
-5. Every AT heat block in `config.at.yaml` carries an `enable` key ([F-WF-02](../FEATURE-MAP.md#f-wf-02)); switching it off
-   restores the upstream behaviour, with graph and code switched together as
+5. All settings of the Austrian heat demand are in the block `mods.demand.update_heat_nea` in
+   `config.at.yaml`, with an `enable` key ([F-WF-02](../FEATURE-MAP.md#f-wf-02)); no configuration file in `config/` sets a
+   retired key; switching the block off restores the upstream behaviour, with graph and code switched together as
    [F-WF-02-REQ-02](workflow.md#f-wf-02-req-02--a-toggle-switches-the-graph-and-the-code-together) requires. [T]
-6. No AT heat Load has a flat profile. The profile of a district heat Load in a region without
+6. No AT heat Load of households, services or agriculture has a flat profile. The profile of a district heat Load in a region without
    upstream district heat equals the result of the calculation used for regions with an existing
    network, applied to that region's temperature and demand; a test covers Kärnten. [T]
 
@@ -313,26 +316,28 @@ efficiency per carrier:
 | NEA carrier | Useful heat |
 |---|---|
 | Electricity (without cooling), ambient heat, solar, district heat | 1:1 |
-| Gas, oil incl. LPG, biomass | × efficiency of the existing boiler of that carrier (technology-data / DEA individual heating, at the base-year build years of [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution)) |
+| Gas, oil incl. LPG, biomass | × efficiency of the existing Austrian boiler of that carrier (JRC-IDEES space-heating efficiency, the value the existing boilers have in the model) |
 | Coal | as oil |
 
 A heat pump delivers its electricity plus its ambient heat, so both count 1:1 and no split between
 heat pumps and direct heaters is needed. The cooling electricity of
-[F-ED-05-REQ-01](electricity-demand.md#f-ed-05-req-01--cooling-electricity-enters-as-a-temperature-driven-load) is deducted from the NEA category first. Today the final energy itself is the Load: the 2025 Loads equal the NEA 2024 final energy over
-all carriers (84.81 TWh), incl. 11.86 TWh electricity and 8.82 TWh ambient heat. The technologies
-then add their conversion on top. The Heat Map reports 72.0 TWh of useful heat for 2021
+[F-ED-05-REQ-01](electricity-demand.md#f-ed-05-req-01--cooling-electricity-enters-as-a-temperature-driven-load) is deducted from the electricity of the NEA category first, because it is no heat
+demand. The Heat Map reports 72.0 TWh of useful heat for 2021
 (residential 55.6, services 16.4); it serves as a check, not as the source.
 
 The NEA describes the weather of its source year, the run may use another one. The space-heating
 part is therefore multiplied by the Austrian heating degree days of the run's weather year divided
-by those of the source year (Eurostat `nrg_chdd_a`; 2013: 3,706, 2024: 3,088, so +20 % for a 2013
-run on 2024 data). Hot water stays unchanged. The NEA reports both as one category; they are split
+by those of the source year (Eurostat `nrg_chdd_a`; 2013: 3,706, 2025: 3,339, so +11 % for a 2013
+run on 2025 data). Both values are configuration, because the upstream degree days (`country_hdd`)
+end in 2023; the two sources define degree days differently and are never combined in one ratio.
+Hot water stays unchanged. The NEA reports both as one category; they are split
 with the upstream shares of the hourly profile. The 2025 fuel use per
 carrier that results from these Loads and the calibrated stock is checked by
 [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics).
 
 **Acceptance criteria.**
-1. The 2025 heat Load per Bundesland and heat system equals the NEA source-year final energy per
+1. The 2025 heat Load per Bundesland and heat system, for district heat net of the network losses
+   ([F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses)), equals the NEA source-year final energy per
    carrier × the factor of the table, summed over carriers, after deduction of the cooling
    electricity, with the space-heating part multiplied by the degree-day ratio. [T]
 2. Each boiler efficiency is that of the model's existing-stock technology and cites its source. [I]
@@ -355,9 +360,7 @@ water, so that process heat and cooling are neither double counted nor lost.
 
 **Description.** Process heat of households and services (NEA 2024: services 5.57 TWh, of which
 4.78 TWh electricity; households none) is not heat demand, regardless of temperature. Its
-electricity stays in the ED base load. Cooling is ED's Load ([F-ED-05](../FEATURE-MAP.md#f-ed-05)). Today process heat is
-excluded only by a label mismatch: two process-heat labels never match the data, while
-the documentation says process heat is included.
+electricity stays in the ED base load. Cooling is ED's Load ([F-ED-05](../FEATURE-MAP.md#f-ed-05)).
 
 **Acceptance criteria.**
 1. The AT heat Loads contain only the NEA category *Raumklima und Warmwasser* of households and
@@ -378,16 +381,18 @@ by rule, not by a label mismatch. Low: an explicit category list and its test.
 **User story.** As an AGGM stakeholder (management), I want district heat production to include
 what the networks lose, so that gas and biomass use in DH plants is not underestimated.
 
-**Description.** Upstream adds a 15 % network loss; the AT overwrite drops it, so DH supply equals
-the delivered heat. The Austrian loss rate is the Eurostat `nrg_bal_c` distribution loss
-of the source year (13.7 % in 2024) and stays constant over all horizons. The Heat Map assessment gives about
+**Description.** As upstream, the DH Loads carry the network losses: each Load is the delivered heat
+divided by one minus the loss rate. The Austrian loss rate replaces the upstream 15 %. It is the
+Eurostat `nrg_bal_c` distribution loss of the source year as a share of DH supply (13.9 % in 2025)
+and stays constant over all horizons. A comparison with a statistic of delivered heat multiplies
+the Load by one minus the loss rate, which the run records. The Heat Map assessment gives about
 20 % on average over 2005–2022. The loss adds fuel to every DH plant in every horizon. Storage
 losses are researched with the pits ([F-HT-09-REQ-02](#f-ht-09-req-02--heat-storage-has-two-classes-sourced-start-years-and-plausible-cycling)). The 2025 loss is checked by
 [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics).
 
 **Acceptance criteria.**
-1. Austrian DH supply times one minus the loss rate equals the DH Loads (buildings and
-   low-temperature heat for industry) in every horizon; the loss rate is the share of DH supply lost
+1. The Austrian DH Loads (buildings, and low-temperature heat for industry on a DH bus) times one
+   minus the loss rate equal the delivered heat in every horizon; the loss rate is the share of DH supply lost
    in the network (Eurostat `nrg_bal_c`, source year).
    [T]
 2. The loss rate and its source year are configuration and recorded in `n.meta`. [I]
@@ -408,7 +413,8 @@ so that rural heat demand and rural biogas heat match.
 The
 Austrian `agriculture heat` Load on `rural heat` is useful heat, derived from the NEA final energy
 (3.11 TWh in 2024: 2.66 TWh *Raumklima und Warmwasser*, 0.45 TWh process heat) by the rule of
-[F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea). Its electricity is not in the ED base load
+[F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea), incl. the degree-day ratio for the space-heating part of *Raumklima und
+Warmwasser*. It follows the hourly profile of the rural heat Load on its bus. Its electricity is not in the ED base load
 ([F-ED-02-REQ-04](electricity-demand.md#f-ed-02-req-04--the-2025-austrian-base-load-equals-the-nea-per-carrier-and-bundesland)). After 2025 the Load changes in proportion to the UBA scenario, as
 the machinery energy of [F-ED-10-REQ-01](electricity-demand.md#f-ed-10-req-01--austrian-agriculture-machinery-energy-starts-at-the-nea-base-year-and-follows-sourced-paths) does. Rural biogas CHPs use heat on
 site without reporting it (about 400 GWh per year, Kompost & Biogas Verband, secondary); that heat
@@ -424,8 +430,9 @@ counts against this Load through [F-BM-04-REQ-02](biomass.md#f-bm-04-req-02--bio
    agriculture emissions ([F-CA-01-REQ-12](carbon-accounting.md#f-ca-01-req-12--agricultural-emissions-match-the-uba-agriculture-sector)).
    [T]
 
-**Depends on.** Research check: the agriculture energy demand per horizon of the UBA scenarios
-(REP-0995), done before implementation.
+**Rationale and sources.** UBA REP-0995 Tab. 16 (agriculture without offroad), scenario WAM:
+13 PJ in 2023, then 11 / 12 / 13 PJ in 2030 / 2040 / 2050. The 2025 value is interpolated linearly
+between 2023 and 2030. UBA publishes whole PJ only, so the ratio is uncertain by about ±4 %.
 
 **Benefit / effort.** Low: about 3 TWh of Austrian heat, below the threshold of a High rating.
 Low: one Load and one path.
@@ -446,7 +453,7 @@ fallback is not passed to the heating fleet: the existing-heating distribution s
 unmodified share.
 
 **Acceptance criteria.**
-1. The 2025 DH Load per Bundesland equals the NEA source-year Fernwärme of households and
+1. The 2025 DH Load per Bundesland, net of network losses, equals the NEA source-year Fernwärme of households and
    services (as useful heat per [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea)). [T]
 2. Every Austrian region with a DH network in the Austrian Heat Map network list
    (`FW-Netze.csv`, 1,879 networks, retrieved 2026-10-28) has an `urban central heat` bus,
@@ -741,8 +748,9 @@ receives heat from CHPs, industrial waste heat and conversion waste heat.
 **Acceptance criteria.**
 1. Low-temperature heat for industry is one Load on the heat bus of its region and is not part of
    the building heat Loads. [T]
-2. Austrian DH supply per horizon balances the building DH Load, the low-temperature heat for
-   industry on the DH bus, network losses, storage losses and vented heat, without remainder. [M]
+2. Austrian DH supply per horizon balances the building DH Load and the low-temperature heat for
+   industry on the DH bus, both incl. network losses ([F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses)), storage losses and vented heat,
+   without remainder. [M]
 3. Industrial waste heat that RE accounts as a source ([F-RE-01-REQ-05](renewables.md#f-re-01-req-05--austrian-excess-and-waste-heat-recovery-limits)) and heat sold by
    industrial autoproducer CHPs ([F-IN-13-REQ-01](industry.md#f-in-13-req-01--industrial-waste-heat-is-tied-to-the-site-and-counted-once)) enter the DH bus once. [T]
 
@@ -1049,6 +1057,12 @@ projections. Low: reporting against collected UBA values.
   heat of services is in no Load ([F-HT-02-REQ-07](#f-ht-02-req-07--heat-demand-is-space-heat-and-hot-water-only) crit. 2). A process-heat Load for services would
   remove it.
 
+- **Cooling electricity in no Load.** Cooling is deducted from the heat demand
+  ([F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea)), but is in no other Load until ED adds it: 0.26 TWh (JRC-IDEES 2023, services
+  0.255 and households 0.007 TWh). [F-ED-05](../FEATURE-MAP.md#f-ed-05) removes it.
+- **Coarse agriculture path.** UBA gives the agriculture energy demand in whole PJ
+  ([F-HT-02-REQ-09](#f-ht-02-req-09--agriculture-heat-has-a-stated-source-and-owner)), so the Load after 2025 is uncertain by about ±4 % (0.1 TWh).
+
 ## Candidates
 
 | Candidate | Source | Owner |
@@ -1077,7 +1091,7 @@ projections. Low: reporting against collected UBA values.
 | Statistik Austria, Bevölkerungsprognose 2025, Hauptszenario: 9.21 / 9.33 / 9.41 / 9.38 million in 2025 / 2030 / 2040 / 2050; a new forecast is due on 2026-11-25 | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition) | 2026-10-27 |
 | Austrian Heat Map, https://www.austrian-heatmap.gv.at/ergebnisse/ (dataset `heat_demand_at`). Rasters for 2021, WEM 2030/2050 and Transition 2030/2050; no 2040 raster. 2024 assessment report (e-think / TU Wien, Table 3, p. 35): useful heat residential 55.6 TWh (2021) → 54.2 (WEM 2050) or 40.3 (Transition 2050); services 16.4 → 14.4 or 8.6; economic DH potential in 2050 20–45 %; DH loss about 20 % on average over 2005–2022. | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition), [F-HT-01-REQ-02](#f-ht-01-req-02--one-austrian-path-in-useful-heat-with-no-upstream-reduction-on-top), [F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows), [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea), [F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses), [F-HT-03-REQ-02](#f-ht-03-req-02--district-heat-expands-along-an-exogenous-sourced-path) | 2026-10-27 |
 | Austrian Heat Map network list `FW-Netze.csv`: 1,879 networks, 12,168 MW connected load, 2,926 MW biomass boilers, 5,913 MW other generators, no build years | [F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus), [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) | 2026-10-28 |
-| Eurostat `nrg_bal_c` and `nrg_bal_peh`, Austria 2024 (dataset updated 2026-08-27). District heat output 81,499 TJ: bioenergy 55.5 %, gas 30.6 %, non-renewable waste 7.7 %, oil 3.3 %, geothermal 667 TJ, heat pumps 387 TJ, solar 138 TJ. Distribution losses 11,141 TJ (13.7 %). Final use of district heat: households 38,202, services 22,935, industry 8,686, agriculture 533 TJ. | [F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
+| Eurostat `nrg_bal_c` and `nrg_bal_peh`, Austria 2024 (dataset updated 2026-08-27). District heat output 81,499 TJ: bioenergy 55.5 %, gas 30.6 %, non-renewable waste 7.7 %, oil 3.3 %, geothermal 667 TJ, heat pumps 387 TJ, solar 138 TJ. Distribution losses 11,141 TJ (13.7 %). 2025 (dataset updated 2026-12-17, retrieved 2026-12-28): losses 3,325.8 GWh, final use 20,576.1 GWh, so 13.9 % of supply. Final use of district heat: households 38,202, services 22,935, industry 8,686, agriculture 533 TJ. | [F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
 | FGW, *Gas und Fernwärme in Österreich – Zahlenspiegel 2025* (August 2025). 29 % of dwellings (1.205 million) on district heat; sales households 45 %, services 40.9 %, industry 14 %; CHP share 58.5 %; network about 6,200 km (2024), planned about 7,400 km by 2034. Not found: number of networks, connected load, temperatures. | [F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus), [F-HT-03-REQ-02](#f-ht-03-req-02--district-heat-expands-along-an-exogenous-sourced-path), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics) | 2026-10-27 |
 | BMIMI, *Innovative Energietechnologien in Österreich – Marktentwicklung 2024* (Schriftenreihe 23/2025). Heat pumps in operation 536,963 (407,637 for space heating); Tab. 59: 10,791 GWh heat, 3,497 GWh electricity, 7,294 GWh ambient heat (caption says 2023, text 2024). Solar thermal 4.35 million m², 3,048 MW_th, 1,950 GWh. Biomass boilers about 735,900 in operation. | [F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows), [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier), [F-HT-04-REQ-02](#f-ht-04-req-02--the-base-year-is-calibrated-by-fixed-vintages-never-by-costs), [F-HT-04-REQ-04](#f-ht-04-req-04--existing-austrian-heat-pumps-and-direct-electric-heaters-do-not-depend-on-jrc-idees), [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics) | 2026-10-27 |
 | BMIMI Marktstatistik build-year series: heat-pump sales per year and type 2000–2024 with the stock at a 20-year lifetime (Tab. 50, 51; 1975–1999 in the 2022 edition); biomass boilers up to 100 kW per type 2012–2024 (Tab. 16; LK NÖ series back to 1980 for wood chips, 1997 for pellets, 2001 for logs; an older stock of about 350,000 boilers is estimated); biomass boilers above 100 kW 2013–2024 and cumulative since 1980 (Tab. 17: 14,844 units / 4,086 MW at 101–1000 kW, 1,397 units / 3,888 MW above 1 MW); solar collectors per year since 2000 (earlier editions from 1975), at a 25-year lifetime | [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution), [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) | 2026-10-28 |
@@ -1085,11 +1099,11 @@ projections. Low: reporting against collected UBA values.
 | energie.gv.at, *Wie wichtig ist der Gebäudesektor für unser Energiesystem* (sources UBA, Statistik Austria): main-residence shares 2023/24 district heat 32 %, gas 20 %, biomass 15 %, solar and heat pumps 14 %, oil 11 %; changes of final energy per carrier 2013–2018 and 2018–2023. No counts and no build years. | [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier) | 2026-10-28 |
 | AEE INTEC, *Großwärmespeicher* (Schriftenreihe 2024-17h). 776 networks with storage, 206,820 m³, about 8.4 GWh; largest tanks Theiß 50,000 m³, Linz 34,500 m³, Salzburg 30,000 m³, Timelkam 20,000 m³, Wien Simmering 2 × 5,500 m³. | [F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows), [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025), [F-HT-09-REQ-02](#f-ht-09-req-02--heat-storage-has-two-classes-sourced-start-years-and-plausible-cycling), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics) | 2026-10-27 |
 | BMK, *Integrierter österreichischer Netzinfrastrukturplan* (ÖNIP), April 2024. Final energy households 89 → 73 → 61 TWh and services 30 → 26 → 23 TWh (2021 / 2030 / 2040); gas in buildings 0 by 2040; no DH path. Optional comparison only: where ÖNIP and the Heat Map differ, the Heat Map applies. | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
-| Umweltbundesamt REP-0995 (2025), WEM / WAM. Building final energy 374 PJ (2023) → 361 PJ (WEM 2050) or 337 PJ (WAM 2050); building gas 63 PJ → 25 PJ (WEM) or 0 (WAM); district heat to buildings 58 → 76 / 80 PJ. | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition), [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
+| Umweltbundesamt REP-0995 (2025), WEM / WAM. Building final energy 374 PJ (2023) → 361 PJ (WEM 2050) or 337 PJ (WAM 2050); building gas 63 PJ → 25 PJ (WEM) or 0 (WAM); district heat to buildings 58 → 76 / 80 PJ. Agriculture without offroad (Tab. 16): 13 PJ (2023), WAM 11 / 12 / 13 and WEM 12 / 12 / 12 PJ (2030 / 2040 / 2050). | [F-HT-02-REQ-09](#f-ht-02-req-09--agriculture-heat-has-a-stated-source-and-owner), [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition), [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
 | Erneuerbare-Wärme-Gesetz (EWG), BGBl. I Nr. 8/2024, RIS Gesetzesnummer 20012541. § 3 (1) bans heating systems for fossil fuels and connections to non-quality-assured district heat in new buildings from 2024; no duties for existing systems; § 6 (1) repealed the 2019 Ölkesseleinbauverbotsgesetz. No *Fernwärmeausbaugesetz* exists. The Klimagesetz went into consultation on 2026-09-18. | [F-HT-05-REQ-01](#f-ht-05-req-01--building-law-sets-no-bound-in-the-baseline) | 2026-10-27 |
 | Heat Roadmap Europe 4, Country Roadmap Austria (Aalborg University, 2018): about 40 % district heat by 2050, against 24 % in 2015 | [F-HT-03-REQ-02](#f-ht-03-req-02--district-heat-expands-along-an-exogenous-sourced-path) | 2026-10-27 |
 | Wien Energie / Stadt Wien [secondary]: deep geothermal Aspern about 20 MW_th, commissioning early 2029, programme up to 200 MW; district cooling 250 MW (2026), 370 MW planned by 2030 | [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025); candidate district cooling | 2026-10-27 |
 | Kompost & Biogas Verband (2023 presentation) [secondary]: about 260 plants, about 80 MW_el, about 400 GWh of heat used per year | [F-HT-02-REQ-09](#f-ht-02-req-09--agriculture-heat-has-a-stated-source-and-owner) | 2026-10-27 |
-| JRC-IDEES 2023 via `energy_totals` (agriculture heat 3.75 TWh; Austrian electric residential space heating 7.21 TWh) | [F-HT-02-REQ-05](#f-ht-02-req-05--documentation-matches-the-model-and-the-sources), [F-HT-02-REQ-09](#f-ht-02-req-09--agriculture-heat-has-a-stated-source-and-owner), [F-HT-04-REQ-04](#f-ht-04-req-04--existing-austrian-heat-pumps-and-direct-electric-heaters-do-not-depend-on-jrc-idees) | — |
+| JRC-IDEES 2023 via `energy_totals` (agriculture heat 3.75 TWh; Austrian electric residential space heating 7.21 TWh); space-heating efficiencies of existing Austrian residential boilers: gas 0.766, oil 0.659, biomass 0.772; space cooling electricity: services 0.255, households 0.007 TWh | [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea), [F-HT-02-REQ-05](#f-ht-02-req-05--documentation-matches-the-model-and-the-sources), [F-HT-02-REQ-09](#f-ht-02-req-09--agriculture-heat-has-a-stated-source-and-owner), [F-HT-04-REQ-04](#f-ht-04-req-04--existing-austrian-heat-pumps-and-direct-electric-heaters-do-not-depend-on-jrc-idees) | — |
 | Danish Energy Agency technology data (individual heating, generation of electricity and district heating, energy storage) and PyPSA `technology-data`: cited only; values are TC's | [F-HT-08-REQ-04](#f-ht-08-req-04--central-and-decentral-heat-technologies-carry-their-own-costs), [F-HT-09-REQ-02](#f-ht-09-req-02--heat-storage-has-two-classes-sourced-start-years-and-plausible-cycling) | 2026-10-27 |
-| Eurostat, *Cooling and heating degree days by country – annual data* (`nrg_chdd_a`, updated 2026-05-08), https://ec.europa.eu/eurostat/databrowser/view/nrg_chdd_a/default/table | [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea) | 2026-12-15 |
+| Eurostat, *Cooling and heating degree days by country – annual data* (`nrg_chdd_a`, updated 2026-05-08), https://ec.europa.eu/eurostat/databrowser/view/nrg_chdd_a/default/table. Heating degree days, Austria: 3,705.82 (2013), 3,087.92 (2024), 3,339.18 (2025) | [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea) | 2026-12-28 |

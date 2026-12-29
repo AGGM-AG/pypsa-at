@@ -9,8 +9,8 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
+from mods.constants import NEA_BASE_LOAD_SECTORS
 from mods.demand.electricity import (
-    NEA_BASE_LOAD_SECTORS,
     aggregate_energiemosaik,
     build_base_load_table,
     district_regions,

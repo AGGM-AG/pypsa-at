@@ -125,3 +125,46 @@ PROJECT_BOUND_EVERY_HORIZON: tuple[tuple[str, str], ...] = (
 # Corridors the register never bounds (F-SC-06-REQ-03 criterion 5): Austrian
 # electrolysis expands freely above its floor (F-H2-05-REQ-01).
 PROJECT_UNBOUNDED: tuple[tuple[str, str], ...] = (("H2 Electrolysis", "AT"),)
+
+#: Carriers of the Loads the electricity base load is split into.
+BASE_LOAD_CARRIERS = (
+    "electricity for residential",
+    "electricity for services",
+    "electricity for road",
+    "electricity for rail",
+    "agriculture electricity",
+)
+
+#: NEA energy carrier label for electricity.
+NEA_ELECTRICITY = "Elektrische Energie"
+
+#: NEA useful energy category holding space heating, hot water and cooling.
+NEA_HEAT_USE = "Raumklima und Warmwasser"
+
+#: NEA useful energy categories for process heat.
+NEA_PROCESS_HEAT_USES = ("Prozesswärme <200 °C", "Prozesswärme >200 °C")
+
+#: NEA useful energy categories without heat.
+NEA_OTHER_USES = (
+    "Beleuchtung und EDV",
+    "Elektrochemie",
+    "Standmotoren",
+    "Verkehr",
+)
+
+#: NEA sectors ("Bereich") mapped onto the base-load carriers. Industry
+#: belongs to the industry override, "Sonstiger Landverkehr" to the road
+#: transport override and "Transport in Rohrfernleitungen" is endogenous
+#: gas pipeline compression.
+NEA_BASE_LOAD_SECTORS = {
+    "electricity for residential": "Private Haushalte",
+    "electricity for services": "Offentliche und Private Dienstleistungen",
+    "agriculture electricity": "Landwirtschaft",
+    "electricity for rail": "Eisenbahn",
+}
+
+# Load carriers of the Austrian heat demand; the district-heat Load is named
+# like its bus carrier.
+AGRICULTURE_HEAT = "agriculture heat"
+INDUSTRY_HEAT = "low-temperature heat for industry"
+DISTRICT_HEAT = "urban central heat"
