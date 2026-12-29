@@ -24,7 +24,7 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constraints.project_register import (
+from mods import (
     build_register,
     empty_register,
     project_corridor_rows,

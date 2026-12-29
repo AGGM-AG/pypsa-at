@@ -1,3 +1,5 @@
+"""Hydro power: capacities, storage volumes, inflows and run-of-river vintages."""
+
 from logging import getLogger
 from pathlib import Path
 
@@ -19,7 +21,7 @@ ROR_VINTAGE_LIFETIME = 100
 
 def process_hydro(n: Network, snakemake: Snakemake, costs: pd.DataFrame):
     """
-    Entry point for all hydro related mods
+    Entry point for all hydro related mods.
 
     Parameters
     ----------
@@ -468,6 +470,38 @@ def _modify_inflow_snapshots(n: Network, inflow: xr.DataArray) -> xr.DataArray:
     return inflow
 
 
+def _fill_headroom(
+    series: pd.Series, total: float, lower: float, upper: float, eps: float
+) -> pd.Series:
+    """
+    Raise a clipped series to its original total within its limits.
+
+    Parameters
+    ----------
+    series
+        The series, already clipped to the limits.
+    total
+        The sum to reach.
+    lower
+        The lower limit.
+    upper
+        The upper limit.
+    eps
+        Residual at which the filling stops.
+
+    Returns
+    -------
+    :
+        The filled series.
+    """
+    residual = total - series.sum()
+    while residual > eps:
+        headroom = upper - series
+        series = (series + residual * headroom / headroom.sum()).clip(lower, upper)
+        residual = total - series.sum()
+    return series
+
+
 def _redistribute_peaks(
     df: pd.DataFrame,
     upper: float = 1,
@@ -476,7 +510,7 @@ def _redistribute_peaks(
     max_iter: int = 500,
 ) -> pd.DataFrame:
     """
-    Redistribute peak values (column-wise) in a dataframe
+    Redistribute peak values (column-wise) in a dataframe.
 
     Values above ``upper`` are clipped and their surplus re-added
     proportionally to the column profile until the residual falls below
@@ -484,7 +518,7 @@ def _redistribute_peaks(
     A column whose sum reaches ``upper * len(df)`` (annual energy at or
     above p_nom x hours) can never absorb the surplus without spillage.
     That should not happen for a correctly calibrated fleet — upstream
-    inflow-total calibration (``build_hydro_inflow_targets``, including its
+    inflow-total calibration (``build_hydro_inflow_targets_at``, including its
     diversion-plant overrides for inter-catchment schemes) is responsible
     for keeping every region's target energy within its p_nom x hours
     envelope. A column violating this bound therefore indicates a data
@@ -534,7 +568,7 @@ def _redistribute_peaks(
             f"spillage: surplus per column {_surplus.to_dict()}. This "
             "indicates a capacity/energy mismatch upstream (missing plant "
             "capacity, a missing diversion override in "
-            "scripts/pypsa-at/build_hydro_inflow_targets.py, or a mis-scaled "
+            "scripts/pypsa-at/build_hydro_inflow_targets_at.py, or a mis-scaled "
             "inflow total) — fix the underlying data rather than suppressing "
             "this error."
         )
@@ -557,13 +591,7 @@ def _redistribute_peaks(
             # feasible maximum (nearly every hour saturated); fall back to
             # an energy-conserving waterfill of the remaining headroom
             waterfilled.append(column)
-            residual = total - series.sum()
-            while residual > eps:
-                headroom = upper - series
-                series = (series + residual * headroom / headroom.sum()).clip(
-                    lower, upper
-                )
-                residual = total - series.sum()
+            series = _fill_headroom(series, total, lower, upper, eps)
         df[column] = series
     if waterfilled:
         logger.info(

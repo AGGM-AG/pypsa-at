@@ -66,6 +66,7 @@ def _select_ch_generators(n: pypsa.Network, carrier: str) -> pd.Index:
 def assert_upstream_ch_exemption(n: pypsa.Network) -> None:
     """
     Fail if upstream no longer exempts Switzerland from the biomass phase-in.
+
     Once PyPSA-Eur changes something about the biomass data source or finds another
     workaround for Switzerland, this fix should be removed.
 

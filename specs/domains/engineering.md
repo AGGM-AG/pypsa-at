@@ -1511,18 +1511,21 @@ exceeds 10.
 orchestrators, so that I can restructure the inside of `mods/` without breaking scripts.
 
 **Description.** Code outside `mods/` imports only the names listed in `mods.__all__`; the tests
-in `test/` are exempt, because they test the internals. `mods/` depends only on libraries and
-its own subpackages and imports nothing from `scripts/` or `evals/`. For the MVP only `mods`
-has a declared boundary. A `tach` check enforces the boundaries in CI.
+in `test/` are exempt, because they test the internals. `mods/` depends only on libraries, its
+own subpackages and the upstream functions in `scripts/` that the `tach` configuration lists; it
+imports nothing from `scripts/pypsa-at/` or `evals/`. For the MVP only `mods` has a declared
+boundary. A `tach` check enforces the boundaries in CI.
 
 **Acceptance criteria.**
 1. A `tach` configuration in the repository declares `mods` with `mods.__all__` as its public
    interface and exempts `test/`. [I]
 2. An import from outside `mods/` and `test/` of a name not in `mods.__all__` fails a required
    check. [T]
-3. An import of `scripts/` or `evals/` code inside `mods/` fails a required check. [T]
+3. An import inside `mods/` of `scripts/pypsa-at/` or `evals/` code, or of an upstream module of
+   `scripts/` that the `tach` configuration does not list, fails a required check. [T]
 
-**Rationale and sources.** tach documentation, https://docs.gauge.sh/.
+**Rationale and sources.** Upstream functions are imported instead of copied, so that
+upstream fixes reach PyPSA-AT. tach documentation, https://docs.gauge.sh/.
 
 **Benefit / effort.** Low: stable module boundaries; results do not change. Low: one `tach` configuration.
 

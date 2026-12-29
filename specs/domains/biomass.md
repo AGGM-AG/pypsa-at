@@ -312,7 +312,7 @@ import ([F-PP-01](../FEATURE-MAP.md#f-pp-01), [F-PP-05](../FEATURE-MAP.md#f-pp-0
 powerplantmatching `Bioenergy` to carriers. Biogas, sewage gas (Klärgas) and landfill gas
 (Deponiegas) are biogas. Solid biomass includes wood gas CHPs (Holzgas-KWK), which the register
 books under "Biomasse fest"; they have no carrier of their own. Waste goes to RE ([F-RE-01-REQ-07](renewables.md#f-re-01-req-07--austrian-waste-to-energy-resource-and-expansion-limits)). Today only biogas, Klärgas and
-Deponiegas are read from the register (`overwrite_powerplants.py:188`); solid biomass comes from
+Deponiegas are read from the register (`overwrite_powerplants_at.py:188`); solid biomass comes from
 7 powerplantmatching plants with 132 MW, and the 308 register plants "Biomasse fest"
 (1,103 MW) are not modelled.
 
@@ -440,7 +440,7 @@ Each plant has a commissioning year and retires when its support ends. The regis
 commissioning dates; they come from the start of the plant's OeMAG or E-Control support
 contract, and where no contract is found, from a build-year distribution per carrier from the
 E-Control Ökostromberichte. Today every biogas plant gets build year 2003
-and a 25-year lifetime, so the fleet is gone by 2030 (`overwrite_powerplants.py:201`);
+and a 25-year lifetime, so the fleet is gone by 2030 (`overwrite_powerplants_at.py:201`);
 solid biomass plants take the powerplantmatching `DateIn` plus about 30 years and retire
 2036–2050.
 

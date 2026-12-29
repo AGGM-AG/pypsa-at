@@ -628,8 +628,9 @@ def _add_hydrogen_production_constraint(
     green_fuel_carriers: list[str],
 ) -> bool:
     """
-    Require domestic green H2 production >= share x H2 consumed for
-    electricity-bound pathways.
+    Require domestic green H2 for electricity-bound pathways.
+
+    Domestic green H2 production >= share x H2 consumed for these pathways.
 
     LHS: links where name starts with country, bus1 in AT H2 buses, and
     ``bus0`` carrier in the configured ``h2_sources`` allowlist.  By default,
@@ -797,7 +798,9 @@ def _add_methanol_production_constraint(
     n: pypsa.Network, country: str, share: float, start_year: int
 ) -> bool:
     """
-    Require domestic green methanol production >= share x methanol consumed for
+    Require domestic green methanol for electricity.
+
+    Domestic green methanol production >= share x methanol consumed for
     electricity.
 
     LHS: links where name starts with country, bus1 in AT methanol buses, and

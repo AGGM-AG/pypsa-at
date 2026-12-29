@@ -19,8 +19,7 @@ from pathlib import Path
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import NUTS2_CODES, TJ_PER_TWH
-from mods.utils import check_complete, edition_year
+from mods import NUTS2_CODES, TJ_PER_TWH, check_complete, edition_year
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

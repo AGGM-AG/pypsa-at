@@ -80,12 +80,14 @@ def get_relevant_links_and_lines(
     n: pypsa.Network, zones: pd.DataFrame
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-
+    Select the active Links and Lines that cross a TYNDP border.
 
     Parameters
     ----------
-    n : pypsa.Network
+    n
         PyPSA network containing the grid topology.
+    zones
+        TYNDP zone table that maps the model locations to TYNDP locations.
 
     Returns
     -------
@@ -146,8 +148,11 @@ def sanity_check_links_and_lines(relevant_links, relevant_lines, tyndp_transmiss
     Parameters
     ----------
     relevant_links
+        Links that cross a TYNDP border, with ``bus0_tyndp`` and ``bus1_tyndp``.
     relevant_lines
+        Lines that cross a TYNDP border, with ``bus0_tyndp`` and ``bus1_tyndp``.
     tyndp_transmission
+        TYNDP transmission capacities per border.
 
     Returns
     -------

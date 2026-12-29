@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from pypsa.geo import haversine_pts
 
-from mods.clustering.utils import map_at_nuts3_to_nuts2
+from mods import map_at_nuts3_to_nuts2
 from scripts._helpers import configure_logging
 from scripts.cluster_gas_network import (
     aggregate_parallel_pipes,

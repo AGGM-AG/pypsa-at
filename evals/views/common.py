@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Building blocks shared by the views."""
+
 from pathlib import Path
 
 import pandas as pd

@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+#
+# Import boundary of mods/ (F-EQ-20-REQ-07). Check it with `pixi run check-imports`.
+# Code outside mods/ imports only the names of mods.__all__; test/ is exempt.
+
+source_roots = ["."]
+exact = false
+exclude = ["test", "data", "resources", "results", "notebooks", ".pixi", ".snakemake"]
+
+[[modules]]
+path = "mods"
+# The only upstream modules mods/ may import. Never add scripts/pypsa-at or evals.
+depends_on = [
+    "scripts._helpers",
+    "scripts.add_electricity",
+    "scripts.prepare_sector_network",
+]
+
+[[modules]]
+path = "scripts._helpers"
+
+[[modules]]
+path = "scripts.add_electricity"
+
+[[modules]]
+path = "scripts.prepare_sector_network"
+
+[[modules]]
+path = "scripts"
+
+[[modules]]
+path = "evals"
+
+[[modules]]
+path = "utils"
+
+[[interfaces]]
+from = ["mods"]
+expose = [
+    "aggregate_by_cluster_and_country",
+    "aggregate_energiemosaik",
+    "AGRICULTURE_HEAT",
+    "allocate_grid_projects",
+    "apply_annual_demand_overrides",
+    "apply_custom_clustering",
+    "apply_electricity_base_load",
+    "apply_industrial_demand_profiles",
+    "apply_overrides",
+    "boiler_efficiencies",
+    "build_base_load_table",
+    "build_register",
+    "check_complete",
+    "check_corridors",
+    "concat_registers",
+    "constraint_corridors",
+    "constraint_domestic_fuels",
+    "constraint_national_co2_budgets",
+    "constraint_ntc_flow_limits",
+    "constraint_renewable_balance",
+    "corridor_rows",
+    "degree_day_ratio",
+    "DISTRICT_HEAT",
+    "district_regions",
+    "edition_year",
+    "empty_register",
+    "filter_inter_regional_lines",
+    "filter_transmission_projects",
+    "get_relevant_links_and_lines",
+    "HYDRO_CARRIER_MAPPING",
+    "included_statuses",
+    "KEY_COLUMNS",
+    "map_at_nuts3_to_nuts2",
+    "modify_prenetwork",
+    "municipality_regions",
+    "NEA_BASE_LOAD_SECTORS",
+    "nea_base_load_targets",
+    "NEA_ELECTRICITY",
+    "NEA_HEAT_USE",
+    "NEA_OTHER_USES",
+    "NEA_PROCESS_HEAT_USES",
+    "NUCLEAR",
+    "NUTS2_CODES",
+    "ORIGIN",
+    "prepare_sector_network",
+    "prepare_solve",
+    "PROJECT_REGISTER_COLUMNS",
+    "project_corridor_rows",
+    "PROJECT_STATUS_MAP",
+    "projects_in_grid_snapshot",
+    "read_energiemosaik",
+    "read_register",
+    "read_tyndp_zones",
+    "regulatory_rows",
+    "require_110_kv",
+    "resolve_tyndp_locations",
+    "result_licence",
+    "round_grid_projects",
+    "sanity_check_links_and_lines",
+    "select_tyndp",
+    "split_overrides",
+    "state_table",
+    "TJ_PER_TWH",
+    "TRANSMISSION_KV",
+    "TYNDP_NO_SCENARIO",
+    "TYNDP_PREFIX",
+    "tyndp_proxies",
+    "UNITS",
+]

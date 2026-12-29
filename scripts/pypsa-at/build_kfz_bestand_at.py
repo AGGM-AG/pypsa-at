@@ -103,7 +103,7 @@ def build_district_weights(
     district_mapping: pd.DataFrame, clustering: str
 ) -> pd.DataFrame:
     """
-    Build weights for the mapping of vehicle registration districts to model regions given a clustering
+    Build weights for the mapping of vehicle registration districts to model regions given a clustering.
 
     Parameters
     ----------
@@ -166,7 +166,7 @@ def transform_transport_data(
     weighted_data: pd.DataFrame, transport_data_in: str, energy_totals_year: int
 ) -> pd.DataFrame:
     """
-    Transform and apply the calculated AT car stock numbers to the existing transport data
+    Transform and apply the calculated AT car stock numbers to the existing transport data.
 
     Parameters
     ----------

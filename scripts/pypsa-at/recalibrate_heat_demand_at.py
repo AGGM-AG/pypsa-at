@@ -20,15 +20,16 @@ import numpy as np
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import (
+from mods import (
     AGRICULTURE_HEAT,
     DISTRICT_HEAT,
     NEA_ELECTRICITY,  # noqa: F401  (used in a query)
     NEA_HEAT_USE,
     NEA_OTHER_USES,
     NEA_PROCESS_HEAT_USES,
+    boiler_efficiencies,
+    degree_day_ratio,
 )
-from mods.demand.heat_demand import boiler_efficiencies, degree_day_ratio
 from scripts._helpers import configure_logging, get_snapshots
 
 logger = logging.getLogger(__name__)

@@ -67,6 +67,13 @@ sync-locks = """
 # offline so no GitHub token is needed.
 zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
 check-upstream-edits = "python utils/check_upstream_edits.py"
+
+# Coding conventions (F-EQ-20): complexity of changed functions, imports of mods/
+check-complexity = "python utils/check_complexity.py"
+check-imports = "tach check"
+
+# Release tag and version information (F-EQ-15), e.g. pixi run check-release v2027.03.0
+check-release = "python utils/check_release.py"
 # --- END: Block Maintained by PyPSA-AT ----------
 
 [dependencies]
@@ -156,6 +163,10 @@ pre-commit = ">=4.3.0"
 pylint = ">=4.0.2"
 ruff = ">=0.14.3"
 zizmor = ">=1.31"
+complexipy = ">=9.0.0"
+
+[feature.dev.pypi-dependencies]
+tach = ">=0.35.3"  # conda-forge builds it for Python 3.11 only
 
 [feature.doc.tasks.build-docs]
 cmd = "mkdocs build -d public/html"

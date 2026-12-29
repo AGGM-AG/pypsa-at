@@ -36,11 +36,12 @@ Outputs
 import logging
 
 import pandas as pd
+from pandas.api.typing import SeriesGroupBy
 from snakemake.script import Snakemake
 
-from mods.constants import PROJECT_STATUS_MAP
-from mods.constraints.project_register import (
-    COLUMNS,
+from mods import (
+    PROJECT_REGISTER_COLUMNS,
+    PROJECT_STATUS_MAP,
     TYNDP_PREFIX,
     apply_overrides,
     split_overrides,
@@ -213,6 +214,34 @@ def ntc_increases(projects: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=NTC_COLUMNS)
 
 
+def _line_technology(elements: SeriesGroupBy, pid: str) -> tuple[str, str]:
+    """
+    Return the technology and the component of a project's line.
+
+    Parameters
+    ----------
+    elements
+        Element types of the main investments, grouped by project ID.
+    pid
+        The project ID.
+
+    Returns
+    -------
+    :
+        Technology and PyPSA component.
+
+    Raises
+    ------
+    ValueError
+        If the elements hold no line or both AC and DC lines.
+    """
+    found = set(elements.get_group(pid)) if pid in elements.groups else set()
+    technologies = {ELEMENTS[e] for e in found if e in ELEMENTS}
+    if len(technologies) != 1:
+        raise ValueError(f"{pid}: no single AC or DC line among {sorted(found)}.")
+    return technologies.pop()
+
+
 def register_records(
     projects: pd.DataFrame,
     investments: pd.DataFrame,
@@ -274,11 +303,7 @@ def register_records(
         if outside := {end[:2] for end in ends} - set(countries):
             logger.info(f"{pid} left out: {sorted(outside)} not in the run.")
             continue
-        found = set(elements.get_group(pid)) if pid in elements.groups else set()
-        technologies = {ELEMENTS[e] for e in found if e in ELEMENTS}
-        if len(technologies) != 1:
-            raise ValueError(f"{pid}: no single AC or DC line among {sorted(found)}.")
-        technology, component = technologies.pop()
+        technology, component = _line_technology(elements, pid)
         increase = float(border[["direct", "indirect"]].max(axis=None))
         records.append(
             {
@@ -298,7 +323,7 @@ def register_records(
                 "source_status": project["source_status"],
             }
         )
-    return pd.DataFrame(records, columns=COLUMNS)
+    return pd.DataFrame(records, columns=PROJECT_REGISTER_COLUMNS)
 
 
 def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:

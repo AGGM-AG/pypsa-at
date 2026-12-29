@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Tests for scripts/pypsa-at/overwrite_powerplants.py function build_biogas_plants_AT
+Tests for scripts/pypsa-at/overwrite_powerplants_at.py function build_biogas_plants_AT
 and the resulting ``biogas CHP`` Links in solved networks.
 """
 
@@ -12,7 +12,7 @@ import textwrap
 
 import pandas as pd
 import pytest
-from overwrite_powerplants import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
+from overwrite_powerplants_at import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
 
 from mods.utils import network_config
 from test.conftest import require_config, run_resource_path

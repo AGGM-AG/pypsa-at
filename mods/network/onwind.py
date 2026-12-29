@@ -1,3 +1,5 @@
+"""Existing onshore wind fleet in Austria."""
+
 import numpy as np
 import pandas as pd
 import pypsa
@@ -6,7 +8,7 @@ from snakemake.iocontainers import Snakemake
 
 def _check_extendable(df: pd.DataFrame, expected: bool) -> None:
     """
-    Checks that all rows is the DataFrame have the expected extendability
+    Checks that all rows is the DataFrame have the expected extendability.
 
     Parameters
     ----------
@@ -35,7 +37,7 @@ def _add_missing_components(
     capital_cost: float,
 ) -> None:
     """
-    Add missing brownfield components to the network
+    Add missing brownfield components to the network.
 
     Parameters
     ----------

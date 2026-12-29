@@ -8,7 +8,7 @@ Tests for the Austrian gas brownfield calibration.
 Covers the Anlagenregister gas deduplication in
 ``scripts/pypsa-at/build_anlagenregister_at.py``, the curated overrides, the
 E-Control calibration and the regional register deviations in
-``scripts/pypsa-at/overwrite_powerplants.py``, and the full load hours of the
+``scripts/pypsa-at/overwrite_powerplants_at.py``, and the full load hours of the
 solved networks.
 """
 
@@ -28,7 +28,7 @@ from build_anlagenregister_at import (
     drop_shared_capacity_gas_registrations,
     normalise_techcode,
 )
-from overwrite_powerplants import (
+from overwrite_powerplants_at import (
     GAS_CALIBRATION_BASE_YEAR,
     GAS_DEVIATION_COLUMNS,
     GAS_FULL_LOAD_HOUR_BAND,
@@ -370,7 +370,7 @@ class TestFeatureToggle:
 
     @staticmethod
     def _run(enabled, ppl, overrides_file):
-        import overwrite_powerplants as module
+        import overwrite_powerplants_at as module
 
         return module.gas_powerplants_AT(
             ppl,

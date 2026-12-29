@@ -10,7 +10,7 @@ import pytest
 
 from mods.constants import PROJECT_STATUS_MAP
 from mods.constraints.project_register import (
-    COLUMNS,
+    PROJECT_REGISTER_COLUMNS,
     apply_overrides,
     build_register,
     project_corridor_rows,
@@ -43,7 +43,7 @@ def record(**overrides) -> dict:
 
 
 def records(*rows) -> pd.DataFrame:
-    return pd.DataFrame(list(rows), columns=COLUMNS)
+    return pd.DataFrame(list(rows), columns=PROJECT_REGISTER_COLUMNS)
 
 
 def register(*rows, overrides=NO_OVERRIDES) -> pd.DataFrame:

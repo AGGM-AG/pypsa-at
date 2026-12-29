@@ -1315,7 +1315,7 @@ def get_grid_projects_built(n: pypsa.Network) -> pd.DataFrame:
         One row per grid project of the register with the columns of the
         register plus ``asset`` and ``built`` (MW, 0 if not yet due).
     """
-    from mods.network.grid_projects import allocate_grid_projects, state_table
+    from mods import allocate_grid_projects, state_table
 
     projects = pd.DataFrame.from_dict(
         n.meta["resources"]["grid_projects"], orient="tight"

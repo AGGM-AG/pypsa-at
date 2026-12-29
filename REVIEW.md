@@ -14,13 +14,26 @@ For Snakemake changes, verify inputs, outputs, parameters, wildcards, resources,
 
 Do not duplicate logic available within the PR, `mods/`, `scripts/_helpers.py`, `evals/`, `scripts/pypsa-at`, `rules/pypsa-at`, upstream PyPSA-Eur, or dependencies.
 
-Prefer shared helpers, clear pandas vectorization, and `pypsa.statistics` where they provide the required behavior. Do not sacrifice correctness or readability solely for reuse or vectorization.
+Prefer shared helpers and clear pandas vectorization. Do not sacrifice correctness or readability solely for reuse or vectorization.
+
+New and changed PyPSA-AT code follows the *Coding Conventions* section of `CLAUDE.md`. Flag:
+
+- row filters with `.loc[mask]` that `DataFrame.query` can express, for example `ppl.query("capacity >= 10")`,
+- network quantities aggregated by hand where `n.statistics` provides them, also in notebooks and scripts,
+- constraints built from model variables where `n.optimize.expressions` provides the quantity,
+- configuration values read with a `.get()` default, and tests that read `n.meta` with `.get()`.
+
+Do not ask for a retrofit of code the pull request leaves unchanged.
 
 ## 3. Keep code maintainable
 
-Code must be concise and easy to follow. If a function has multiple responsibilities, propose a split and name the responsibilities.
+Code must be concise and easy to follow. If a function has multiple responsibilities, propose a split and name the responsibilities. CI enforces the complexity limit and the import boundary of `mods/`; do not repeat its findings.
 
-Functions must have typed parameters and return values. Public or non-obvious functions need short NumPy-style docstrings with parameter descriptions, no type information (types come from the signature), and the bare-colon `Returns` layout described in the *Docstrings* section of `CLAUDE.md`.
+Inline comments state why the code does something, not what the next line does.
+
+Functions must have typed parameters and return values. Every module and function needs a short NumPy-style docstring with parameter descriptions, no type information (types come from the signature), and the bare-colon `Returns` layout described in the *Docstrings* section of `CLAUDE.md`.
+
+A script in `scripts/pypsa-at/` has the name of the rule that runs it. Its module docstring documents that rule in the sections `Rule`, `Input`, `Params`, `Wildcards`, `Output` and `See Also`. For new scripts and changed rules, compare these entries with the rule: none missing, none left over, producing and reading rules named. Entries there do carry a type.
 
 ## 4. Keep project documentation current
 

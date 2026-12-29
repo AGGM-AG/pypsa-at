@@ -2,3 +2,4 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Constraints of the PyPSA-AT optimisation problem."""

@@ -18,8 +18,7 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-from mods import filter_inter_regional_lines
-from mods.network.osm_lines import require_110_kv
+from mods import filter_inter_regional_lines, require_110_kv
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(Path(__file__).stem)

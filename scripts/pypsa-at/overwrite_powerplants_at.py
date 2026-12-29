@@ -19,7 +19,7 @@ model them as solid biomass CHPs.
 
 import logging
 
-import build_hydro_inflow_targets as bhit
+import build_hydro_inflow_targets_at as bhit
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -33,7 +33,7 @@ from build_anlagenregister_at import (
     normalise_techcode,
 )
 
-from mods.clustering.utils import map_at_nuts3_to_nuts2
+from mods import map_at_nuts3_to_nuts2
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -269,6 +269,7 @@ def build_biogas_plants_AT(
 ) -> pd.DataFrame:
     """
     Prepare Austrian biogas powerplants from the E-Control Anlagenregister.
+
     Geographical mapping file from European Commission (https://gisco-services.ec.europa.eu/tercet/NUTS-2024/pc2025_AT_NUTS-2024_v1.0.zip).
 
     Parameters
@@ -1409,6 +1410,9 @@ def reclassify_hydro_technologies_at(
         (nameplate capacity in MW) and ``bus_new`` / ``lat_new`` /
         ``lon_new`` (relocation of a plant powerplantmatching geocoded to
         the wrong place, e.g. a same-named village).
+    clustering
+        Name of the AT custom clustering; the ``bus`` values of the CSV are
+        mapped to NUTS2 for ``AT10`` clusterings.
 
     Returns
     -------

@@ -22,9 +22,9 @@ import logging
 import pandas as pd
 import pypsa
 
-from mods.constraints.project_register import included_statuses
-from mods.utils import (
+from mods import (
     get_relevant_links_and_lines,
+    included_statuses,
     read_tyndp_zones,
     resolve_tyndp_locations,
     sanity_check_links_and_lines,

@@ -507,6 +507,9 @@ class ESMStatistics(StatisticsAccessor):
         comps
             The network components to consider, defaults to all
             pypsa.Networks.branch_components.
+        groupby
+            The groupers of the statistic, defaults to bus0, bus1, carrier
+            and bus_carrier.
         bus_carrier
             The bus carrier to consider.
         carrier
