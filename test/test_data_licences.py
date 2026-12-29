@@ -56,6 +56,7 @@ MODELLING_DECISIONS = {
     "hydro_duplicate_plants_AT.csv",
     "hydro_technology_reclassification_AT.csv",
     "missing_hydro_plants_AT.csv",
+    "osm_transformer_exceptions.csv",
     "pemmdb_technology_map.csv",
     "project_overrides.csv",
     "projects.csv",
@@ -145,10 +146,14 @@ def _repository_files() -> dict[str, dict[str, str]]:
 
 def test_every_at_file_is_registered_or_a_modelling_decision() -> None:
     decisions = {DATA_AT + name for name in MODELLING_DECISIONS}
-    # Registries and tool settings, not data: the dataset registry and the
-    # recorded upstream commits of the upstream-edit check (F-EQ-08-REQ-02).
-    registry = {DATA_AT + "versions.csv", DATA_AT + "upstream/upstream.yaml"}
-    assert _tracked(DATA_AT) == decisions | registry | set(_repository_files())
+    # the registry, the documentation of an archive and the recorded upstream
+    # commits of the upstream-edit check (F-EQ-08-REQ-02) hold no third-party data
+    own = {
+        DATA_AT + "versions.csv",
+        DATA_AT + "osm_at_archive.md",
+        DATA_AT + "upstream/upstream.yaml",
+    }
+    assert _tracked(DATA_AT) == decisions | own | set(_repository_files())
 
 
 # --- licence of the result ---------------------------------------------------

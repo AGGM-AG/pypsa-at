@@ -42,6 +42,7 @@ BUSES = {"IT0", "IT1", "DE5", "NL"}
 def test_landing_buses_follow_the_clustering():
     assert landing_buses({"DE": 3, "IT": 1}) == {"DE": "DE5", "IT": "IT1"}
     assert landing_buses({"DE": 1, "IT": 0}) == {"DE": "DE9"}
+    assert landing_buses({"FR": 1}) == {"FR": "FR0"}
 
 
 def test_build_h2_imports_selects_the_horizon_and_maps_the_landing_bus():

@@ -70,7 +70,18 @@ def build_target_heat_demand(
     -------
     :
         Long-form heat demand with region, year, and value columns.
+
+    Raises
+    ------
+    ValueError
+        If a target year is outside the source years.
     """
+    first, last = source_demands.columns.min(), source_demands.columns.max()
+    if outside := [year for year in target_years if not first <= year <= last]:
+        raise ValueError(
+            f"The Austrian Heat Map has no heat demand for {outside}; "
+            f"its rasters cover {first} to {last}."
+        )
     demands = source_demands.reindex(
         columns=sorted({*source_demands.columns, *target_years})
     )
@@ -107,7 +118,14 @@ def main(snakemake: Snakemake) -> None:
         }
     )
     result = build_target_heat_demand(
-        source_demands, [int(year) for year in snakemake.params.planning_horizons]
+        source_demands,
+        # the recalibration needs the base year also when it is no horizon
+        sorted(
+            {
+                int(snakemake.params.base_year),
+                *(int(year) for year in snakemake.params.planning_horizons),
+            }
+        ),
     )
     result.to_csv(snakemake.output.heat_demand, index=False)
     logger.info("Wrote %d regional annual heat demand values", len(result))

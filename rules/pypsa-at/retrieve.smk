@@ -456,3 +456,68 @@ rule retrieve_tyndp_projects_at:
         "Retrieving the TYNDP transmission project list"
     run:
         copy2(input[0], output[0])
+
+
+# OSM grid archive (F-EG-01). The archive is the prebuilt PyPSA-Eur network of this
+# version plus the Austrian grid below 220 kV.
+OSM_BASE = dataset_version("osm", source="archive", version="0.8")
+OSM_COMPONENTS_AT = ["buses", "lines", "links", "converters", "transformers"]
+OSM_RAW_FEATURES_AT = [
+    "cables_way",
+    "lines_way",
+    "routes_relation",
+    "substations_way",
+    "substations_relation",
+]
+# The upstream OSM scripts fail without a complete HVDC link in the raw data, and
+# Austria has none. Denmark brings one (Storebaelt); build_osm_network_at drops
+# every Danish asset of the 110 kV build.
+OSM_RAW_COUNTRIES_AT = ["AT", "DK"]
+OSM_RAW_ZIP_AT = "osm_raw_at.zip"
+# The build row has a url once its raw files are published. Without one, for a new
+# version, the upstream rule retrieve_osm_data_raw queries the Overpass API and
+# writes to the dataset folder.
+OSM_RAW_FOLDER_AT = OSM_DATASET["folder"] + ("/raw" if OSM_DATASET["url"] else "")
+
+if OSM_DATASET["source"] == "build":
+
+    # retrieve_osm_archive_incumbent of upstream writes the same files if its
+    # version, by default the latest one, is the base version.
+    if OSM_BASE["folder"] != OSM_DATASET_INCUMBENT["folder"]:
+
+        rule retrieve_osm_base_at:
+            input:
+                **{
+                    name: storage(f"{OSM_BASE['url']}/{name}.csv")
+                    for name in OSM_COMPONENTS_AT
+                },
+            output:
+                **{
+                    name: f"{OSM_BASE['folder']}/{name}.csv"
+                    for name in OSM_COMPONENTS_AT
+                },
+            log:
+                logs_shared("retrieve_osm_base_at.log"),
+            message:
+                "Retrieving the prebuilt PyPSA-Eur OSM network below the AT OSM archive"
+            run:
+                for name in OSM_COMPONENTS_AT:
+                    copy2(input[name], output[name])
+
+    if OSM_DATASET["url"]:
+
+        rule retrieve_osm_raw_at:
+            input:
+                storage(f"{OSM_DATASET['url']}/{OSM_RAW_ZIP_AT}"),
+            output:
+                expand(
+                    f"{OSM_RAW_FOLDER_AT}/{{country}}/{{feature}}.json",
+                    country=OSM_RAW_COUNTRIES_AT,
+                    feature=OSM_RAW_FEATURES_AT,
+                ),
+            log:
+                logs_shared("retrieve_osm_raw_at.log"),
+            message:
+                "Retrieving the raw OSM files of the AT OSM archive from Zenodo"
+            run:
+                unpack_archive(input[0], OSM_RAW_FOLDER_AT, "zip")
