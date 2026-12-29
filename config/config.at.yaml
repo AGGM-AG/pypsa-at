@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: chore-pypsa-de-merge-20261228-365H
+  prefix: feat-f-ht-03-district-heat-shares-365H
   name:
   - AT_KN2040
   scenarios:
@@ -244,6 +244,9 @@ data:
     source: archive
     version: "2025"
   heat_demand_at:
+    source: primary
+    version: unknown
+  district-heat-at:
     source: primary
     version: unknown
   # Upstream datasets that config.default.yaml reads from primary although an archive
@@ -626,6 +629,18 @@ mods:
       # 2025). The district-heat Loads include it: Load x (1 - loss) is the
       # delivered heat, e.g. to compare with the NEA.
       district_heating_loss: 0.139
+      # Share of district heat in the Austrian useful heat of households and
+      # services after the base year, per Heat Map scenario; linear in between. The
+      # base year follows the NEA. Economic potential of the Austrian Heat Map (90 %
+      # connection rate, distribution cost up to 55 EUR/MWh, retrieved 2026-12-29):
+      # sum of the areas divided by the heat demand of the raster.
+      district_heat_share:
+        Transition:
+          2030: 0.268
+          2050: 0.401
+        WEM:
+          2030: 0.276
+          2050: 0.430
       # Heating degree days of Austria (Eurostat nrg_chdd_a, updated 2026-05-08).
       # A run needs the base year and its weather year. Do not mix in other sources.
       degree_days:

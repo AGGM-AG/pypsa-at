@@ -50,6 +50,7 @@ def _reads_tyndp_projects(config: dict) -> bool:
 # source without a condition counts as read, so none is missed.
 READ_CONDITIONS: dict[str, Callable[[dict], bool]] = {
     "energiemosaik-at": _reads_energiemosaik,
+    "district-heat-at": _reads_heat_map,
     "heat_demand_at": _reads_heat_map,
     "tyndp-projects": _reads_tyndp_projects,
 }

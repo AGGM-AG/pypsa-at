@@ -19,6 +19,7 @@ from typing import Any
 _SUBMODULES = {
     "aggregate_by_cluster_and_country": "mods.network.pemmdb",
     "aggregate_energiemosaik": "mods.demand.electricity",
+    "aggregate_heatmap": "mods.demand.heat_map",
     "AGRICULTURE_HEAT": "mods.constants",
     "allocate_grid_projects": "mods.network.grid_projects",
     "apply_annual_demand_overrides": "mods.demand.annual",

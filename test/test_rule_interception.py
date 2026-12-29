@@ -35,7 +35,8 @@ AT_RULE_DIR = "rules/pypsa-at"
 
 USE_RULE = re.compile(r"^\s*use rule (\w+) as (\w+)", re.MULTILINE)
 RULE_DEF = re.compile(r"^\s*(?:rule|checkpoint) (\w+)\s*:", re.MULTILINE)
-RULEORDER = re.compile(r"^\s*ruleorder:\s*([\w\s>]+?)\s*(?:#.*)?$", re.MULTILINE)
+# snakefmt wraps long chains over several lines
+RULEORDER = re.compile(r"^\s*ruleorder:\s*(\w+(?:\s*>\s*\w+)+)", re.MULTILINE)
 INCLUDE = re.compile(r'^\s*include:\s*"([^"]+)"', re.MULTILINE)
 
 # Overrides of rules that only PyPSA-DE defines (no PyPSA-Eur root rule). They
@@ -96,6 +97,14 @@ REQUIRED_AT_RULES: list[tuple[str, list[str], Callable[[dict[str, Any]], bool]]]
     ("build_wasserstoff_kernnetz_at", ["build_wasserstoff_kernnetz"], _kernnetz),
     ("build_transmission_projects_at", ["build_transmission_projects"], _always),
     ("filter_transmission_projects_at", ["build_transmission_projects"], _always),
+    (
+        "build_existing_heating_distribution_at",
+        [
+            "build_existing_heating_distribution_de",
+            "build_existing_heating_distribution",
+        ],
+        _always,
+    ),
     ("compose_network_at", ["compose_network_de", "compose_network"], _always),
     ("solve_network_at", ["solve_network_de", "solve_network"], _always),
 ]
