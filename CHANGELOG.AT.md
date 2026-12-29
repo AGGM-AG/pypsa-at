@@ -14,10 +14,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `patch_powerplants_set_at` rule restoring `Set="PP"` on the large German lignite condensing units
 
 ### Fixed
+- HVDC links with ends below 220 kV are back in the electricity grid: Estlink 1 (350 MW), the East-West Interconnector (500 MW), SACOI (300 MW) and Gotland (260 MW)
 - `retrieve_co2_prices` writes `date` as the first CSV column, so `build_co2_prices` no longer fails with `KeyError: 'price'` after the Instrat API reordered its fields
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
+- Corsica is its own node: `FR1`; mainland France is now `FR0`. The SACOI link no longer connects mainland France with Italy. Region AT225 is fed by the 380 kV station Mellach instead of a 110 kV line
+- New electricity grid archive `osm 0.4-at` (F-EG-01): the prebuilt PyPSA-Eur network 0.8 plus the Austrian 110 kV grid from an OSM extract of 2026-12-28. Content and rebuild: `data/pypsa-at/osm_at_archive.md`. The build fails without 110 kV in `electricity.voltages`
 - Default `run.prefix` is `upstream-merge-v2026p11p1-365H`. The reduced CI test network sets the new switch `mods.full_network.enable: false` instead of relying on the prefix
 - Austrian building heat demand follows the Heat Map **Transition** path by default (`mods.demand.update_heat_nea.scenario: Transition`); WEM stays available as a sensitivity. The 2040 Austrian heat Loads are about 0.80 of the 2025 level instead of about 0.95
 - Austrian heat Loads are useful heat (F-HT-02): NEA 2025 final energy times the efficiency of the existing boilers, without cooling, with space heating corrected to the weather year by heating degree days. District-heat Loads include 13.9% network losses. Agriculture heat follows the NEA and the UBA path instead of a flat JRC-IDEES Load, and its electricity left the base load. All heat Loads have an hourly profile. All settings are in `mods.demand.update_heat_nea`; `mods.demand.enable` switches all demand updates in this group off; renamed keys, the old ones are no longer read: `demand.heat.apply_at_demand` → `mods.demand.update_heat_nea.enable`, `sector.heat_demand_scenario` → `mods.demand.update_heat_nea.scenario`

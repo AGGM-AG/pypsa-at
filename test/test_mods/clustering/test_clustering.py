@@ -117,20 +117,20 @@ def test_custom_clustering(nc, reduced_network_relaxed):
         locations_at = [loc for loc in locations if loc.startswith("AT")]
         locations_de = [loc for loc in locations if loc.startswith("DE")]
         if clustering == "AT10DE5":
-            # 34 countries, + 9 AT, + 4 DE, + 2 IT, + 1 DK-GB, +1 EU (FR and ES merged)
-            assert len(locations) == 52
+            # 34 countries, + 9 AT, + 4 DE, + 2 IT, + 1 each DK, GB, FR, + 1 EU (ES merged)
+            assert len(locations) == 53
             assert len(locations_at) == 10
             assert len(locations_de) == 5
         elif clustering == "AT10DE16":
-            assert len(locations) == 63
+            assert len(locations) == 64
             assert len(locations_at) == 10
             assert len(locations_de) == 16
         elif clustering == "AT35DE5":
-            assert len(locations) == 77
+            assert len(locations) == 78
             assert len(locations_at) == 35
             assert len(locations_de) == 5
         elif clustering == "AT35DE16":
-            assert len(locations) == 88
+            assert len(locations) == 89
             assert len(locations_at) == 35
             assert len(locations_de) == 16
         else:
@@ -139,5 +139,5 @@ def test_custom_clustering(nc, reduced_network_relaxed):
         assert len([loc for loc in locations if loc.startswith("IT")]) == 3
         assert len([loc for loc in locations if loc.startswith("DK")]) == 2
         assert len([loc for loc in locations if loc.startswith("GB")]) == 2
-        assert len([loc for loc in locations if loc.startswith("FR")]) == 1
+        assert len([loc for loc in locations if loc.startswith("FR")]) == 2
         assert len([loc for loc in locations if loc.startswith("ES")]) == 1

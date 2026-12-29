@@ -1,0 +1,32 @@
+name,countries,capacity_mw,link_ids,deviation,source
+ALEGrO,BE-DE,1000,relation/8193755,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Nemo Link,BE-GB,1000,relation/8185487,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+IFA,FR-GB,2000,relation/2127794,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+IFA2 and ElecLink,FR-GB,2000,relation/10377412;relation/15772117,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+BritNed,GB-NL,1000,relation/14126301,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Viking Link,DK-GB,1400,relation/15781671,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+North Sea Link,GB-NO,1400,relation/13295785,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+East-West Interconnector,GB-IE,500,relation/8184641,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Greenlink,GB-IE,500,relation/15775507,"not in PyPSA-Eur 0.8, although OSM has it; in operation since 2025-01-29, after the 2024 edition of the grid map",https://en.wikipedia.org/wiki/Greenlink
+NordLink,DE-NO,1400,relation/16213216,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+NorNed,NL-NO,700,relation/9965201,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+COBRAcable,DK-NL,700,relation/8185420,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Skagerrak 1-3,DK-NO,940,relation/3391931,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Skagerrak 4,DK-NO,700,relation/8184632,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Konti-Skan 1-2,DK-SE,715,relation/8184629,,https://www.svk.se/en/grid-development/grid-projects/konti-skan-connect/
+Kontek,DK-DE,600,relation/2505320,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Kriegers Flak Combined Grid Solution,DK-DE,400,,"AC sea cables with a back-to-back converter at Bentwisch, so OSM has no DC line; not in PyPSA-Eur 0.8",https://www.hitachienergy.com/case-studies/kriegers-flak-combined-grid-solutions--kf-cgs--hvdc
+Baltic Cable,DE-SE,600,relation/3918230,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+SwePol,PL-SE,600,relation/3392010,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+NordBalt,LT-SE,700,relation/8185455,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+LitPol Link,LT-PL,500,,"back-to-back converter at Alytus without a DC line, switched to AC in 2025; not a DC link in OSM",https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Estlink 1,EE-FI,350,relation/8184630,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Estlink 2,EE-FI,650,relation/6886400,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Fenno-Skan 1,FI-SE,500,relation/8184631,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Fenno-Skan 2,FI-SE,800,relation/3391954,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+INELFE,ES-FR,2000,relation/9934065;relation/9934066,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+Piedmont-Savoy,FR-IT,1200,relation/12474509;relation/9306311,"not in PyPSA-Eur 0.8, although OSM has both circuits with 600 MW each",https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+SACOI Sardinia-Corsica,FR-IT,300,relation/3391794,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+SACOI Corsica-Italy,FR-IT,300,relation/9982798,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630
+MONITA,IT-ME,1200,relation/8185767,,https://www.ansa.it/nuova_europa/en/news/sections/business/2019/11/15/ternamattarella-inaugurated-electric-bridge-with-montenegro_f65a6bb5-8986-4701-9d86-2c6f872324ab.html
+GRITA,GR-IT,500,relation/8185664,,https://en.wikipedia.org/w/index.php?title=List_of_HVDC_projects&oldid=1391270630

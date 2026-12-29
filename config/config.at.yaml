@@ -44,6 +44,7 @@ clustering:
     AT: 3 # 10 regions if NUTS 2, 35 if NUTS 3
     DE: 3 # NUTS3 as a proxy for 5 regions
     DK: 1 # +1 Sjaelland
+    FR: 1 # +1 Corsica: only connected to Italy and Sardinia (SACOI)
     GB: 1 # +1 Northern Ireland
     IT: 1 # +2 Sicily, Sardinia
   cluster_network:
@@ -210,7 +211,7 @@ data:
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
-    version: 0.3-at
+    version: 0.4-at
   klien_potentials:
     source: archive
     version: 2026-v4

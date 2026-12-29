@@ -1,0 +1,4 @@
+bus_id,name,reason
+way/123658237-220,Umspannwerk Hütte Süd,"220/110 kV station of voestalpine Stahl in Linz; not in the prebuilt PyPSA-Eur network 0.8, where the 220 kV line passes without a station"
+way/236771754-380,Umspannwerk Matrei,"380/110 kV station of APG and TINETZ in Osttirol; not in the prebuilt PyPSA-Eur network 0.8, where the 380 kV line Tauern - Lienz passes without a station"
+way/93370554-220,Umspannwerk Pichling,"220/110 kV station of APG and Linz Netz; not in the prebuilt PyPSA-Eur network 0.8, where the 220 kV line passes without a station"
