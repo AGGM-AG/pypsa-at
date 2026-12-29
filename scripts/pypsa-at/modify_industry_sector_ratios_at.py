@@ -13,6 +13,28 @@ sectors) entirely with biomass. PyPSA-DE splits the useful steam energy by
 This step was formerly a PyPSA-DE patch of ``build_industry_sector_ratios.py``.
 It now post-processes the upstream ``industry_sector_ratios.csv``: for every
 steam term it removes the upstream biomass contribution and adds the split.
+
+Rule
+----
+``modify_industry_sector_ratios_at``
+
+Input
+-----
+industry_sector_ratios : csv
+    Energy use per tonne and sector, from ``build_industry_sector_ratios``.
+idees : directory
+    JRC-IDEES sector tables, from ``retrieve_jrc_idees``.
+
+Params
+------
+industry : dict
+    Reference year and steam fractions of the ``industry`` configuration.
+
+Output
+------
+industry_sector_ratios : csv
+    Ratios with the split steam supply, read by
+    ``build_industry_sector_ratios_intermediate_at``.
 """
 
 import logging
@@ -131,6 +153,13 @@ def steam_energy(term: SteamTerm, idees: dict) -> tuple[float, float]:
     """
     Return the steam energy of one term in MWh per unit of output.
 
+    Parameters
+    ----------
+    term
+        The steam process.
+    idees
+        JRC-IDEES sheets of its sector.
+
     Returns
     -------
     upstream_biomass
@@ -181,6 +210,11 @@ def apply_steam_split(
     -------
     :
         A modified copy of ``ratios``.
+
+    Raises
+    ------
+    ValueError
+        If the fractions do not sum to one.
     """
     if not np.isclose(sum(fractions.values()), 1):
         raise ValueError(
@@ -202,6 +236,18 @@ def apply_steam_split(
 def build_steam_terms(idees_dir: str, year: int) -> pd.DataFrame:
     """
     Compute the steam terms of all light industry sectors from JRC IDEES.
+
+    Parameters
+    ----------
+    idees_dir
+        Folder of the JRC-IDEES tables.
+    year
+        Reference year.
+
+    Returns
+    -------
+    :
+        One row per steam process.
     """
     idees = {}
     rows = []
@@ -227,7 +273,7 @@ if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
 
-        snakemake = mock_snakemake("modify_industry_sector_ratios")
+        snakemake = mock_snakemake("modify_industry_sector_ratios_at")
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 

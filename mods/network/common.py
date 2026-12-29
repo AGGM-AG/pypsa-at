@@ -41,6 +41,7 @@ from mods.network.gas import (
     unravel_gas_import_and_production,
 )
 from mods.network.gas_distribution import add_gas_distribution_grid
+from mods.network.german_chp import add_german_chp_plants
 from mods.network.grid_projects import add_register_grid_projects
 from mods.network.h2 import (
     add_h2_for_industry_bus,
@@ -56,6 +57,7 @@ from mods.network.potentials import (
     raise_potentials_to_minimum,
 )
 from mods.network.projects import add_fid_vintages
+from mods.network.pypsa_de import add_onight_cost_columns, drop_onight_cost_columns
 from mods.utils import attach_tyndp_to_network_meta
 
 logger = getLogger(__name__)
@@ -162,6 +164,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     costs = load_costs(snakemake.input.tech_costs)
 
+    add_german_chp_plants(n, snakemake, costs)
     _apply_pypsa_de_modifications(n, snakemake, costs)
 
     # AT potentials overwrite p_nom_max after upstream deducted the existing
@@ -264,6 +267,7 @@ def _apply_pypsa_de_modifications(
         logger.info(
             f"PyPSA-AT: skipping PyPSA-DE functions {SKIPPED_PYPSA_DE_FUNCTIONS}."
         )
+        add_onight_cost_columns(n)
         pypsa_de_module.main(
             n,
             snakemake.input,
@@ -271,6 +275,7 @@ def _apply_pypsa_de_modifications(
             costs,
             int(snakemake.wildcards.horizon),
         )
+        drop_onight_cost_columns(n)
 
 
 def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -> None:
