@@ -1,6 +1,8 @@
-# SPDX-FileCopyrightText: Contributors to PyPSA-DE <https://github.com/pypsa/pypsa-eur>
+# SPDX-FileCopyrightText: 2025-2026 Austrian Gas Grid Management AG
+# SPDX-FileCopyrightText: Contributors to PyPSA-DE <https://github.com/pypsa/pypsa-de>
 #
-# SPDX-License-Identifier: CC0-1.0
+# SPDX-License-Identifier: MIT
+# For license information, see the LICENSE.txt file in the project root.
 
 run:
   prefix: "test-sector-myopic-at10-24H"
