@@ -87,7 +87,7 @@ def degree_day_ratio(
     weather_years = [int(year) for year in weather_years]
     if missing := sorted({base_year, *weather_years} - set(degree_days)):
         raise ValueError(
-            f"mods.heat_demand.degree_days has no value for {missing}. Add the "
+            f"mods.demand.update_heat_nea.degree_days has no value for {missing}. Add the "
             "Austrian heating degree days of Eurostat nrg_chdd_a."
         )
     weather = sum(degree_days[year] for year in weather_years) / len(weather_years)
@@ -194,7 +194,8 @@ def add_district_heating_losses(
     """
     if not 0 <= loss < 1:
         raise ValueError(
-            f"mods.heat_demand.district_heating_loss is {loss}, not in [0, 1)."
+            f"mods.demand.update_heat_nea.district_heating_loss is {loss}, "
+            "not in [0, 1)."
         )
     loads = (
         n.loads.assign(
@@ -223,10 +224,7 @@ def attach_heat_to_network_meta(n: pypsa.Network, snakemake: Snakemake) -> None:
         The Snakemake workflow object providing inputs and params.
     """
     params = snakemake.params
-    settings = params.mods["heat_demand"]
-    if not settings["enable"]:
-        n.meta["heat"] = {"enable": False}
-        return
+    settings = params.mods["demand"]["update_heat_nea"]
     efficiencies = pd.read_csv(
         snakemake.input.heating_efficiencies, index_col=[1, 0]
     ).loc[(int(params.energy_totals_year), "AT")]
@@ -276,10 +274,12 @@ def apply_heat_demand(n: pypsa.Network, snakemake: Snakemake) -> None:
     ValueError
         If the network lacks a Load for a demand above zero.
     """
-    attach_heat_to_network_meta(n, snakemake)
-    settings = snakemake.params.mods["heat_demand"]
-    if not settings["enable"]:
+    updates = snakemake.params.mods["demand"]
+    settings = updates["update_heat_nea"]
+    if not (updates["enable"] and settings["enable"]):
+        n.meta["heat"] = {"enable": False}
         return
+    attach_heat_to_network_meta(n, snakemake)
     year = int(snakemake.wildcards.horizon)
     demand = pd.read_csv(snakemake.input.heat_demand_nea_at)
     demand = demand.query("year == @year")

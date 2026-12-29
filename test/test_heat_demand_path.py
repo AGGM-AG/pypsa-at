@@ -5,10 +5,10 @@
 """
 The scenario names the Austrian heat-demand path (F-HT-01-REQ-01 AC1).
 
-``mods.heat_demand.scenario`` selects the Heat Map rasters that
+``mods.demand.update_heat_nea.scenario`` selects the Heat Map rasters that
 ``build_heat_demand_at`` reads. The default stack uses Transition, and a
 configuration that sets ``WEM`` runs the WEM sensitivity, e.g.
-``snakemake --config 'mods={heat_demand: {scenario: WEM}}'``. Both are checked
+``snakemake --config 'mods={demand: {update_heat_nea: {scenario: WEM}}}'``. Both are checked
 on the ``all_at`` job graph, so the test proves the rasters each run reads.
 """
 
@@ -53,15 +53,17 @@ def test_default_reads_transition_rasters() -> None:
 
 def test_wem_setting_reads_wem_rasters(tmp_path: Path) -> None:
     wem = tmp_path / "heat_demand_wem.yaml"
-    wem.write_text(yaml.safe_dump({"mods": {"heat_demand": {"scenario": "WEM"}}}))
+    wem.write_text(
+        yaml.safe_dump({"mods": {"demand": {"update_heat_nea": {"scenario": "WEM"}}}})
+    )
     for output, rasters in _rasters(*CONFIGS["default"], str(wem)).items():
         assert rasters == EXPECTED["WEM"], output
 
 
-# Keys that moved into mods.heat_demand: {retired path: new key}
+# Keys that moved into mods.demand.update_heat_nea: {retired path: new key}
 RETIRED_KEYS = {
-    ("demand", "heat"): "mods.heat_demand.enable",
-    ("sector", "heat_demand_scenario"): "mods.heat_demand.scenario",
+    ("demand", "heat"): "mods.demand.update_heat_nea.enable",
+    ("sector", "heat_demand_scenario"): "mods.demand.update_heat_nea.scenario",
 }
 CONFIG_FILES = sorted((ROOT / "config").rglob("*.yaml"))
 

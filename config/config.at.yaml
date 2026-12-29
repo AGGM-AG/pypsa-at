@@ -601,25 +601,29 @@ mods:
         under_discussion: false
         grid_freeze: false
 
-  # Austrian heat Loads of households, services and agriculture as useful heat
-  # derived from the NEA; the horizons follow the Austrian Heat Map.
-  # enable: false: the upstream heat Loads apply.
-  heat_demand:
+  # Updates of the Austrian demand from national statistics. One block per
+  # update; enable: false here switches all of them off.
+  demand:
     enable: true
-    # Heat Map path: Transition (baseline) or WEM (sensitivity). Run it with:
-    # snakemake --config 'mods={heat_demand: {scenario: WEM}}'
-    scenario: Transition
-    base_year: 2025  # NEA source year
-    # Share of the district-heat supply lost in the network (Eurostat nrg_bal_c,
-    # 2025). The district-heat Loads include it: Load x (1 - loss) is the
-    # delivered heat, e.g. to compare with the NEA.
-    district_heating_loss: 0.139
-    # Heating degree days of Austria (Eurostat nrg_chdd_a, updated 2026-05-08).
-    # A run needs the base year and its weather year. Do not mix in other sources.
-    degree_days:
-      2013: 3705.82
-      2025: 3339.18
-    agriculture_scenario: WAM  # UBA REP-0995 path of agriculture heat: WAM or WEM
+    # Austrian heat Loads of households, services and agriculture as useful heat
+    # derived from the NEA; the horizons follow the Austrian Heat Map.
+    # enable: false: the upstream heat Loads apply.
+    update_heat_nea:
+      enable: true
+      # Heat Map path: Transition (baseline) or WEM (sensitivity). Run it with:
+      # snakemake --config 'mods={demand: {update_heat_nea: {scenario: WEM}}}'
+      scenario: Transition
+      base_year: 2025  # NEA source year
+      # Share of the district-heat supply lost in the network (Eurostat nrg_bal_c,
+      # 2025). The district-heat Loads include it: Load x (1 - loss) is the
+      # delivered heat, e.g. to compare with the NEA.
+      district_heating_loss: 0.139
+      # Heating degree days of Austria (Eurostat nrg_chdd_a, updated 2026-05-08).
+      # A run needs the base year and its weather year. Do not mix in other sources.
+      degree_days:
+        2013: 3705.82
+        2025: 3339.18
+      agriculture_scenario: WAM  # UBA REP-0995 path of agriculture heat: WAM or WEM
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to

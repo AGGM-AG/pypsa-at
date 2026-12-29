@@ -210,8 +210,9 @@ def model_loads(n: pypsa.Network) -> pd.Series:
     nyears = n.snapshot_weightings.generators.sum() / 8760
     energy = annual_energy(n)[austria] / nyears
     # low-temperature heat on a district-heat bus includes the network losses
-    heat = network_config(n)["mods"].get("heat_demand", {"enable": False})
-    if heat["enable"]:
+    updates = network_config(n)["mods"].get("demand", {"enable": False})
+    if updates["enable"] and updates["update_heat_nea"]["enable"]:
+        heat = updates["update_heat_nea"]
         central = n.loads.bus[austria].map(n.buses.carrier).eq("urban central heat")
         energy[central] *= 1 - heat["district_heating_loss"]
     parent = regions[austria].map(lambda r: "AT33" if r == "AT333" else r[:4])

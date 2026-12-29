@@ -28,8 +28,9 @@ BASE_YEAR = 2025
 
 
 def _heat_config(nc: NetworkCollection) -> dict:
-    """The ``mods.heat_demand`` block; xfails when the feature is off."""
-    return require_config(nc, "mods", "heat_demand", enable=False)
+    """The heat block of ``mods.demand``; xfails when the feature is off."""
+    require_config(nc, "mods", "demand", enable=False)
+    return require_config(nc, "mods", "demand", "update_heat_nea", enable=False)
 
 
 def _annual_heat(network: pypsa.Network, loss: float) -> pd.Series:
@@ -288,7 +289,9 @@ TARGETS = {
 }
 
 
-def _apply(n: pypsa.Network, tmp_path, enable: bool = True, targets=TARGETS) -> None:
+def _apply(
+    n: pypsa.Network, tmp_path, enable: bool = True, targets=TARGETS, group: bool = True
+) -> None:
     table = pd.DataFrame(
         {"year": 2030, "region": "AT211", "carrier": targets, "value": targets}
     )
@@ -315,7 +318,7 @@ def _apply(n: pypsa.Network, tmp_path, enable: bool = True, targets=TARGETS) -> 
         n,
         SimpleNamespace(
             params=SimpleNamespace(
-                mods={"heat_demand": settings},
+                mods={"demand": {"enable": group, "update_heat_nea": settings}},
                 sector={"cluster_heat_buses": True},
                 energy_totals_year=2023,
                 nea_at_version="2025-v1",
@@ -418,11 +421,14 @@ def test_part_of_a_year_gets_its_share(tmp_path):
     assert _energy(n)["rural heat"] == pytest.approx(20.0 / 5)
 
 
-def test_disabled_block_keeps_the_upstream_loads(tmp_path):
-    """F-HT-02-REQ-04 AC5."""
+@pytest.mark.parametrize(
+    ("group", "enable"), [(True, False), (False, True)], ids=["update", "group"]
+)
+def test_disabled_block_keeps_the_upstream_loads(tmp_path, group, enable):
+    """F-HT-02-REQ-04 AC5, F-WF-02-REQ-01 AC5: either toggle switches it off."""
     n = _heat_network(WEIGHTINGS["365H"], KAERNTEN)
     before = n.copy()
-    _apply(n, tmp_path, enable=False)
+    _apply(n, tmp_path, enable=enable, group=group)
     pd.testing.assert_frame_equal(n.loads_t.p_set, before.loads_t.p_set)
     pd.testing.assert_series_equal(n.loads.p_set, before.loads.p_set)
     assert n.meta["heat"] == {"enable": False}

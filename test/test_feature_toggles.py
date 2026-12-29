@@ -65,15 +65,23 @@ REGISTRY_TOGGLES: dict[str, str] = {
     "mods.constraints.regulatory.REGISTER_FLOORS": "regulatory_rows",
 }
 
-# Blocks whose TYNDP data also need mods.tyndp: the effective toggle is
-# ``mods.tyndp.enable and mods.<block>.enable`` (F-OT-02-REQ-06).
-TYNDP_GATED = {
-    "PEMMDB_corridors",
-    "tyndp_lower_bounds",
-    "tyndp_cross_border_flow_limits",
-    "tyndp_h2_imports",
-    "projects",
-}
+# Blocks under ``mods`` that group feature blocks: next to ``enable`` they hold
+# one block per feature (F-WF-02-REQ-01 AC5).
+GROUPS = ("demand",)
+
+# Blocks that also need the toggle of another block: {block: other block}. The
+# effective toggle is the conjunction of both. TYNDP data need mods.tyndp
+# (F-OT-02-REQ-06), the members of a group need the group.
+GATED_BY = dict.fromkeys(
+    (
+        "PEMMDB_corridors",
+        "tyndp_lower_bounds",
+        "tyndp_cross_border_flow_limits",
+        "tyndp_h2_imports",
+        "projects",
+    ),
+    "tyndp",
+)
 
 
 @cache
@@ -93,10 +101,10 @@ def _registry_blocks() -> dict[str, str]:
 FEATURE_RULES: dict[str, set[str]] = {
     "build_electricity_base_load_at": {"electricity_base_load"},
     "retrieve_energiemosaik_at": {"electricity_base_load"},
-    "build_heat_demand_at": {"heat_demand"},
-    "modify_district_heat_share_at": {"heat_demand"},
-    "recalibrate_heat_demand_at": {"heat_demand"},
-    "retrieve_heat_demand_at": {"heat_demand"},
+    "build_heat_demand_at": {"update_heat_nea"},
+    "modify_district_heat_share_at": {"update_heat_nea"},
+    "recalibrate_heat_demand_at": {"update_heat_nea"},
+    "retrieve_heat_demand_at": {"update_heat_nea"},
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
     "build_energiebilanz_at": {"annual_demand_overrides"},
     "retrieve_energiebilanz_at": {"annual_demand_overrides"},
@@ -125,13 +133,13 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_klien_ror_corridor_at": {"update_hydro_capacities_AT"},
     "build_nea_at": {
         "annual_demand_overrides",
-        "heat_demand",
+        "update_heat_nea",
         "electricity_base_load",
         "use_nea_demand",
     },
     "retrieve_nea_at": {
         "annual_demand_overrides",
-        "heat_demand",
+        "update_heat_nea",
         "electricity_base_load",
         "use_nea_demand",
     },
@@ -149,7 +157,7 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "nuts3_ground"): "klien_potential_limits",
     ("compose_network_at", "nuts3_wind"): "klien_potential_limits",
     ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
-    ("compose_network_at", "heat_demand_nea_at"): "heat_demand",
+    ("compose_network_at", "heat_demand_nea_at"): "update_heat_nea",
     ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
     (
         "solve_network_at",
@@ -267,7 +275,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "mods/demand/heat_demand.py",
         "apply_heat_demand",
         "heat_demand_nea_at",
-        "heat_demand",
+        "update_heat_nea",
     ),
     (
         "mods/demand/electricity.py",
@@ -312,14 +320,31 @@ def _at_config() -> dict[str, Any]:
     return yaml.safe_load(AT_CONFIG.read_text())
 
 
+def _block_paths() -> dict[str, tuple[str, ...]]:
+    """Every block under ``mods``, the members of groups included: {name: path}."""
+    mods = _at_config()["mods"]
+    paths = {name: ("mods", name) for name in mods}
+    for group in GROUPS:
+        for name in mods[group]:
+            if name != "enable":
+                paths[name] = ("mods", group, name)
+    return paths
+
+
 def _mods() -> dict[str, Any]:
-    return _at_config()["mods"]
+    """Every block under ``mods``, the members of groups included: {name: block}."""
+    blocks = {}
+    for name, path in _block_paths().items():
+        blocks[name] = _at_config()
+        for key in path:
+            blocks[name] = blocks[name][key]
+    return blocks
 
 
 def _toggles() -> dict[str, tuple[str, ...]]:
     """Every toggle: {name: config path}."""
     toggles = {
-        name: ("mods", name, "enable")
+        name: (*_block_paths()[name], "enable")
         for name, block in _mods().items()
         if isinstance(block, dict) and name not in NO_FEATURE
     }
@@ -466,6 +491,13 @@ def test_mods_block_starts_with_enable(block: str) -> None:
     assert isinstance(value["enable"], bool), f"mods.{block}.enable is no boolean"
 
 
+def test_groups_hold_only_feature_blocks() -> None:
+    """A group has no settings of its own besides ``enable`` (F-WF-02-REQ-01 AC5)."""
+    for group in GROUPS:
+        members = {k: v for k, v in _mods()[group].items() if k != "enable"}
+        assert members and all(isinstance(v, dict) for v in members.values())
+
+
 def test_no_scalar_under_mods() -> None:
     scalars = [k for k, v in _mods().items() if not isinstance(v, dict)]
     assert not scalars, f"Scalars directly under mods: {scalars}"
@@ -473,7 +505,9 @@ def test_no_scalar_under_mods() -> None:
 
 @pytest.mark.parametrize("block", list(_mods()))
 def test_enable_is_read_by_its_feature(block: str) -> None:
-    by_param = [p for p in _bound_params(("mods", block, "enable")) if _reads_param(p)]
+    by_param = [
+        p for p in _bound_params((*_block_paths()[block], "enable")) if _reads_param(p)
+    ]
     by_function = [
         f"{path.relative_to(ROOT)}:{node.name}"
         for path, node, text in _functions()
@@ -628,14 +662,18 @@ def _mode_values(mode: str) -> dict[str, bool]:
         values = dict.fromkeys(names, True)
     elif mode == "all_off":
         values = dict.fromkeys(names, False)
+    elif mode == "groups_off":  # the group toggle alone switches its members off
+        values = {name: name not in GROUPS for name in names}
     else:  # mixed: every second toggle off, in alphabetical order
         values = {name: i % 2 == 0 for i, name in enumerate(names)}
     return values | dict.fromkeys(ALWAYS_ON, True)
 
 
 def _effective(values: dict[str, bool], toggle: str) -> bool:
-    """A toggle's effective value: a TYNDP-gated block also needs mods.tyndp."""
-    return values[toggle] and (toggle not in TYNDP_GATED or values["tyndp"])
+    """A toggle's effective value: a gated block also needs the other toggle."""
+    gate = GATED_BY.get(toggle)
+    group = _toggles()[toggle][1] if len(_toggles()[toggle]) == 4 else None
+    return values[toggle] and all(values[t] for t in (gate, group) if t)
 
 
 def _overlay(values: dict[str, bool]) -> dict[str, Any]:
@@ -686,7 +724,7 @@ def summarise(workflow: Any) -> dict[str, Any]:
     }
 
 
-MODES = ["all_on", "all_off", "mixed"]
+MODES = ["all_on", "all_off", "mixed", "groups_off"]
 
 
 def test_default_config_enables_every_toggle() -> None:
@@ -782,7 +820,8 @@ def test_restricted_sources_follow_their_toggle(
 
 def test_modes_switch_every_toggle() -> None:
     on, off, mixed = (
-        {k: v for k, v in _mode_values(m).items() if k not in ALWAYS_ON} for m in MODES
+        {k: v for k, v in _mode_values(m).items() if k not in ALWAYS_ON}
+        for m in ("all_on", "all_off", "mixed")
     )
     assert all(on.values()) and not any(off.values())
     assert any(mixed.values()) and not all(mixed.values())

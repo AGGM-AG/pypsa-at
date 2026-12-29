@@ -73,7 +73,7 @@ solving:
     options: highs-default
 
 mods:
-  heat_demand:
+  demand:
     enable: false
   modify_nuts3_shapes:
     clustering: AT10DE5

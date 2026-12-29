@@ -209,8 +209,8 @@ outdoor temperature, hot water by its daily pattern, weighted by the region's de
 3. The chain runs for AT10 and AT35 clusterings and for 365H, 3H and 1H. [T]
 4. No AT heat Load or new boiler profile contains NaN, also where the upstream profile is all
    zero. [T]
-5. All settings of the Austrian heat demand are in one block under `mods` in `config.at.yaml`, with
-   an `enable` key ([F-WF-02](../FEATURE-MAP.md#f-wf-02)); no configuration file in `config/` sets a
+5. All settings of the Austrian heat demand are in the block `mods.demand.update_heat_nea` in
+   `config.at.yaml`, with an `enable` key ([F-WF-02](../FEATURE-MAP.md#f-wf-02)); no configuration file in `config/` sets a
    retired key; switching the block off restores the upstream behaviour, with graph and code switched together as
    [F-WF-02-REQ-02](workflow.md#f-wf-02-req-02--a-toggle-switches-the-graph-and-the-code-together) requires. [T]
 6. No AT heat Load of households, services or agriculture has a flat profile. The profile of a district heat Load in a region without

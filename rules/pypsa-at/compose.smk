@@ -62,7 +62,7 @@ use rule compose_network_de as compose_network_at with:
             otherwise=upstream_compose_input("dsm_profile"),
         ),
         district_heat_share=branch(
-            config_provider("mods", "heat_demand", "enable"),
+            demand_update_enabled("update_heat_nea"),
             then=resources("district_heat_share_{horizon}-modified_at.csv"),
             otherwise=upstream_compose_input("district_heat_share"),
         ),
@@ -117,7 +117,7 @@ use rule compose_network_de as compose_network_at with:
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
         heat_demand_nea_at=branch(
-            config_provider("mods", "heat_demand", "enable"),
+            demand_update_enabled("update_heat_nea"),
             then=resources("heat_demand_nea_at.csv"),
         ),
         electricity_base_load_at=branch(

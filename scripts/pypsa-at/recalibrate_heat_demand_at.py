@@ -232,7 +232,7 @@ def agriculture_path(scenario: str, base_year: int, years: list[int]) -> pd.Seri
     """
     if scenario not in UBA_AGRICULTURE_PJ:
         raise ValueError(
-            f"Unknown mods.heat_demand.agriculture_scenario {scenario!r}; "
+            f"Unknown mods.demand.update_heat_nea.agriculture_scenario {scenario!r}; "
             f"use one of {sorted(UBA_AGRICULTURE_PJ)}."
         )
     path = pd.Series(UBA_AGRICULTURE_PJ[scenario])
