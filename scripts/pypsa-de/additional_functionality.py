@@ -112,7 +112,7 @@ def add_capacity_limits(n, investment_year, limits_capacity, sense="maximum"):
                         carrier_attribute="",
                     )
                 else:
-                    logger.error(f"sense {sense} not recognised")
+                    logger.error("sense {sense} not recognised")
                     sys.exit()
 
 
@@ -774,7 +774,7 @@ def add_h2_derivate_limit(n, investment_year, limits_volume_max):
             [
                 "DE renewable oil -> EU oil",
                 "DE methanol -> EU methanol",
-                # "DE renewable gas -> EU gas",
+                "DE renewable gas -> EU gas",
             ]
         ].index
 

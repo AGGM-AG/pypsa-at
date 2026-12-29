@@ -7018,6 +7018,11 @@
               "description": "Whether to integrate the German network development plan dataset.",
               "type": "boolean"
             },
+            "nep_pypsa_de": {
+              "default": false,
+              "description": "Whether to integrate the projects of the German network development plan that PyPSA-DE adds (PyPSA-AT).",
+              "type": "boolean"
+            },
             "manual": {
               "default": true,
               "description": "Whether to integrate the manually added transmission projects. They are taken from the previously existing links_tyndp.csv file.",
@@ -8909,6 +8914,11 @@
         "nep": {
           "default": true,
           "description": "Whether to integrate the German network development plan dataset.",
+          "type": "boolean"
+        },
+        "nep_pypsa_de": {
+          "default": false,
+          "description": "Whether to integrate the projects of the German network development plan that PyPSA-DE adds (PyPSA-AT).",
           "type": "boolean"
         },
         "manual": {
@@ -12915,6 +12925,11 @@
             "nep": {
               "default": true,
               "description": "Whether to integrate the German network development plan dataset.",
+              "type": "boolean"
+            },
+            "nep_pypsa_de": {
+              "default": false,
+              "description": "Whether to integrate the projects of the German network development plan that PyPSA-DE adds (PyPSA-AT).",
               "type": "boolean"
             },
             "manual": {

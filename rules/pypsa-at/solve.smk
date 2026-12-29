@@ -20,9 +20,12 @@ def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
     return at_code(scripts("solve_network.py"), *([extra] if extra else []))
 
 
-use rule solve_network_de as solve_network_at with:
+use rule solve_network as solve_network_at with:
     input:
-        **rules.solve_network_de.input,
+        **rules.solve_network.input,
+        # PyPSA-DE patches these inputs and params into rules/solve.smk
+        energy_totals=resources("energy_totals.csv"),
+        co2_totals_name=resources("co2_totals.csv"),
         tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_transmission_trajectories=branch(
             tyndp_enabled("tyndp_cross_border_flow_limits"),
@@ -36,7 +39,9 @@ use rule solve_network_de as solve_network_at with:
         grid_projects=resources("projects.csv"),
         code_files=solve_code_at,
     params:
-        **rules.solve_network_de.params,
+        **rules.solve_network.params,
+        n_clusters=config_provider("clustering", "cluster_network", "n_clusters"),
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
         corridors=config_provider("mods", "corridors"),
         report_tables=lambda wildcards, input: {
             key: input[key] for key in REPORT_TABLES
@@ -49,7 +54,7 @@ use rule solve_network_de as solve_network_at with:
         mods=config_provider("mods"),
 
 
-ruleorder: solve_network_at > solve_network_de > solve_network
+ruleorder: solve_network_at > solve_network
 
 
 rule check_corridors_at:
