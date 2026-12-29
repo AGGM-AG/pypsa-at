@@ -369,7 +369,7 @@ splitting heuristics of upstream ([F-SP-06](../FEATURE-MAP.md#f-sp-06)), not cli
 negative `H2 for industry` Loads, caused by chlorine by-product hydrogen above the regional
 demand ([F-IN-03](../FEATURE-MAP.md#f-in-03)), are clipped to zero in every horizon and logged
 ([F-H2-04-REQ-01](h2.md#f-h2-04-req-01--existing-hydrogen-production-in-the-brownfield) criterion 3). The requirement applies to every region
-(the current clip list also covers IT1, IT2 and AL), so root causes outside Austria are fixed
+(the current clip list also covers IT1, IT2, AL and Corsica, FR1), so root causes outside Austria are fixed
 too.
 
 **Acceptance criteria.**

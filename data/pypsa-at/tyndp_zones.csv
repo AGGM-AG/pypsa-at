@@ -41,8 +41,8 @@ ESC1_OFF,electricity,ES,ES0,full,offshore node
 ESG1_OFF,electricity,ES,ES0,full,offshore node
 ESG2_OFF,electricity,ES,ES0,full,offshore node
 FI00,electricity,FI,FI,full,
-FR00,electricity,FR,FR,full,
-FR15,electricity,,,,"Corsica, not modelled"
+FR00,electricity,FR,FR0,full,
+FR15,electricity,FR,FR1,full,Corsica
 GR00,electricity,GR,GR,full,
 GR03,electricity,GR,GR,full,"Crete, not separated in PyPSA-AT"
 HR00,electricity,HR,HR,full,
@@ -52,7 +52,7 @@ IL00,electricity,IL,IL,full,
 IS00,electricity,IS,IS,full,
 ITCA,electricity,IT,IT0,full,"Calabria, continental peninsula"
 ITCN,electricity,IT,IT0,full,
-ITCO,electricity,,,,"Corsica, not modelled"
+ITCO,electricity,FR,FR1,full,"Corsica, Italian side of the SACOI link"
 ITCS,electricity,IT,IT0,full,
 ITN1,electricity,IT,IT0,full,
 ITS1,electricity,IT,IT0,full,

@@ -43,8 +43,8 @@ def apply_custom_clustering(
     Validates configuration consistency and reassigns NUTS region codes in
     ``nuts3_regions`` so that PyPSA-Eur's clustering pipeline produces the
     requested spatial resolution for Austria, Germany, Italy, Denmark, Great
-    Britain, and Spain. France is modelled at NUTS level 0 (single country
-    region) — Corsica has no OSM transmission buses.
+    Britain, France and Spain. ``FR0`` is mainland France and ``FR1`` Corsica
+    (NUTS ``FRM0``), which is only connected to Italy and Sardinia.
 
     Supported configurations:
 

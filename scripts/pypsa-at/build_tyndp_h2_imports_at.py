@@ -53,6 +53,8 @@ def landing_buses(admin_levels: dict) -> dict[str, str]:
         mapping["DE"] = "DE5"  # custom clustering, North Germany
     if admin_levels.get("IT") == 1:
         mapping["IT"] = "IT1"  # Sicily
+    if admin_levels.get("FR") == 1:
+        mapping["FR"] = "FR0"  # mainland France
     return mapping
 
 
