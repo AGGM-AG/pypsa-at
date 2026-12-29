@@ -56,7 +56,8 @@ def temporal_resolution_label(temporal: dict) -> str:
     Raises
     ------
     ValueError
-        If more than one method is active, or for representative snapshots,
+        If more than one method is active, for averaging over calendar offsets
+        without a fixed length (``1MS``), or for representative snapshots,
         which PyPSA-AT does not use.
     """
     active = {method: value for method, value in temporal.items() if value}
@@ -66,7 +67,15 @@ def temporal_resolution_label(temporal: dict) -> str:
         raise ValueError(f"No resolution label for clustering.temporal: {active}.")
     if "segmentation" in active:
         return f"{active['segmentation']}seg"
-    hours = pd.Timedelta(active["averaging"]) / pd.Timedelta(hours=1)
+    offset = pd.tseries.frequencies.to_offset(active["averaging"])
+    if isinstance(offset, pd.offsets.Week):
+        hours = offset.n * 168
+    elif isinstance(offset, pd.offsets.Day):
+        hours = offset.n * 24
+    elif isinstance(offset, pd.offsets.Tick):
+        hours = pd.Timedelta(offset) / pd.Timedelta(hours=1)
+    else:  # calendar offsets, e.g. months, have no fixed length
+        raise ValueError(f"No resolution label for clustering.temporal: {active}.")
     return f"{hours:g}H"
 
 

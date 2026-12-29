@@ -994,6 +994,7 @@ model region:
 | Trade | neighbouring region, carrier, bus carrier | MWh/a (CO2: t/a): import positive, export positive, net = import − export |
 | Curtailment | carrier | MWh/a, positive |
 | Losses of lines, links and storage | carrier, bus carrier | MWh/a, positive |
+| Storage dispatch: energy discharged | carrier, bus carrier | MWh/a, positive |
 | Pumped storage split into natural inflow and pumped energy | carrier | MWh/a |
 | Remaining potential and technical potential | carrier | MW |
 | Final energy per sector | sector, carrier, energy carrier | MWh/a, positive |
@@ -1051,8 +1052,7 @@ from the store.
 **Description.** Segmented resolutions have snapshots of different length. Every statistic in
 the statistics store weights its snapshots with the snapshot weightings of the network, for
 equidistant and segmented runs alike, and the store names the temporal resolution of the run
-(for example `3H`, `365H`, `1460seg`). Today `evals/fileio.py` reads only
-`clustering.temporal.averaging` and labels a segmented run `False`.
+(for example `3H`, `365H`, `1460seg`).
 
 **Acceptance criteria.**
 1. Every yearly statistic in the store of a segmented run equals the sum of its per-snapshot

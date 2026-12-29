@@ -8,8 +8,8 @@ SPDX-License-Identifier: CC-BY-4.0
 Copy this list into the release issue or pull request and tick off each step. The linked
 requirement says what the step asks for. A feature that adds a release step adds it here.
 
-A patch release that changes no result needs no new 3H run
-([F-EQ-15-REQ-01](specs/domains/engineering.md#f-eq-15-req-01--one-main-branch-release-tags-and-patch-branches)).
+Patch releases follow
+[F-EQ-15-REQ-01](specs/domains/engineering.md#f-eq-15-req-01--one-main-branch-release-tags-and-patch-branches).
 
 ## Prepare
 
@@ -26,7 +26,8 @@ All runs use the commit that is tagged.
 
 - [ ] 365H: all four clusterings build and solve
   ([F-EQ-01-REQ-01](specs/domains/engineering.md#f-eq-01-req-01--which-tests-run-when))
-- [ ] 3H: the baseline builds and solves in every horizon
+- [ ] 3H: the baseline builds and solves in every horizon. Not needed for a patch release that
+  changes no result; its release notes link the run of the patched release instead
   ([F-SP-04-REQ-01](specs/domains/spatial-temporal-resolution.md#f-sp-04-req-01--temporal-resolutions-and-their-roles))
 - [ ] `1460seg`: the baseline builds and solves in every horizon
   ([F-SP-04-REQ-01](specs/domains/spatial-temporal-resolution.md#f-sp-04-req-01--temporal-resolutions-and-their-roles))

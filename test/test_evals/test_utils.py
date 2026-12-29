@@ -1244,7 +1244,8 @@ def test_time_series_styler_style_axes_and_layout(minimal_ts_cfg):
     [
         ({"averaging": "365h", "segmentation": False}, "365H"),
         ({"averaging": "3h"}, "3H"),
-        ({"averaging": "1d"}, "24H"),
+        ({"averaging": "1D"}, "24H"),
+        ({"averaging": "1W"}, "168H"),
         ({"averaging": False, "segmentation": 1460}, "1460seg"),
         ({"averaging": False, "segmentation": False}, "1H"),
     ],
@@ -1255,7 +1256,12 @@ def test_temporal_resolution_label(temporal, expected):
 
 @pytest.mark.parametrize(
     "temporal",
-    [{"averaging": "365h", "segmentation": 1460}, {"representative": 3}],
+    [
+        {"averaging": "365h", "segmentation": 1460},
+        {"averaging": "1ME"},
+        {"averaging": "1MS"},
+        {"representative": 3},
+    ],
 )
 def test_temporal_resolution_label_rejects_unsupported_settings(temporal):
     with pytest.raises(ValueError, match="No resolution label"):
