@@ -20,6 +20,7 @@ import pypsa
 import pytest
 
 from evals.utils import get_energy_totals_domestic_share
+from mods import prepare_solve
 from mods.utils import (
     REPO_ROOT,
     REPORT_TABLE_READERS,
@@ -148,8 +149,8 @@ def test_provenance_fails_without_origin_remote(repo):
         code_provenance(repo)
 
 
-def test_provenance_is_attached_before_the_solve():
-    """The provenance call precedes every solve and the export of the network."""
+def test_prepare_solve_runs_before_the_solve():
+    """The AT steps precede every solve and the export of the network."""
     tree = ast.parse(SOLVE_SCRIPT.read_text())
     lines: dict[str, list[int]] = {}
     for node in ast.walk(tree):
@@ -157,10 +158,34 @@ def test_provenance_is_attached_before_the_solve():
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else func.id
             lines.setdefault(name, []).append(node.lineno)
-    (attach,) = lines["attach_provenance_to_network_meta"]
+    (attach,) = lines["prepare_solve"]
     solve_lines = [line for call in SOLVE_CALLS for line in lines.get(call, [])]
     assert solve_lines
     assert attach < min(solve_lines)
+
+
+def _solve_snakemake(rounding: bool = False) -> SimpleNamespace:
+    """A Snakemake stand-in with the params ``prepare_solve`` reads."""
+    snakemake = _snakemake({})
+    snakemake.params |= {
+        "mods": {"projects": {"enable": True, "rounding": {"enable": rounding}}},
+        "solving": {"options": {"post_discretization": {"enable": True}}},
+        "result_licence": {"licence": "CC-BY-4.0"},
+    }
+    return snakemake
+
+
+def test_prepare_solve_attaches_the_metadata():
+    n = pypsa.Network()
+    prepare_solve(n, _solve_snakemake())
+    assert n.meta["provenance"]["commit"]
+    assert n.meta["licence"] == {"licence": "CC-BY-4.0"}
+    assert n.name == "PyPSA-AT Network 2030"
+
+
+def test_prepare_solve_rejects_two_rounding_steps():
+    with pytest.raises(ValueError, match="post_discretization"):
+        prepare_solve(pypsa.Network(), _solve_snakemake(rounding=True))
 
 
 # --- AC3, AC4: the tables reports read, and only those ---

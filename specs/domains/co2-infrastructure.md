@@ -262,7 +262,7 @@ ETS registry data aggregated per region and subsector.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT | MUST | [T] | [F-CC-02](../FEATURE-MAP.md#f-cc-02), [F-CC-02-REQ-05](#f-cc-02-req-05--co2-pipelines-take-the-common-length-of-their-node-pair), [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors), [F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) |
+| AT | MUST | [T] | [F-CC-02](../FEATURE-MAP.md#f-cc-02), [F-CC-02-REQ-05](#f-cc-02-req-05--co2-pipelines-take-the-common-length-of-their-node-pair), [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors), [F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor) |
 
 **User story.** As an AGGM stakeholder, I want Austrian CO2 pipelines in the near term only where
 projects are planned, so that the model does not build a network that nobody plans.
@@ -293,7 +293,7 @@ CO2Netz routes follow gas corridors (East–West Lower–Upper Austria, North–
 Austria–Carinthia via Styria). Today pipelines are extendable from 2025 without first year
 (`add_co2_network`, `prepare_sector_network.py:888-975`).
 
-**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register); [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components); [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors); [F-CC-08-REQ-02](#f-cc-08-req-02--cc-datasets-are-pinned).
+**Depends on.** [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register); [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets); [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors); [F-CC-08-REQ-02](#f-cc-08-req-02--cc-datasets-are-pinned).
 
 **Benefit / effort.** High: decides where Austrian CO2 flows up to the last restricted year. Medium: register rows from CO2Netz and the length and cost rule.
 
@@ -696,7 +696,7 @@ use the same length rule and terrain factor as free expansion and, without a pub
 1. Every CO2 pipeline, free-expansion candidate or project row without a published plan cost,
    has a cost equal to the TC per-km cost times its length times its terrain factor and the country
    price level of [F-TC-07-REQ-01](technology-costs.md#f-tc-07-req-01--technology-costs-are-global); a project row with a published plan cost carries that cost
-   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components) criterion 8). [T]
+   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets) criterion 8). [T]
 2. The terrain rule names its source and its regional resolution. [I]
 
 **Rationale and sources.** New. The terrain factor applies EU-wide. It is a carrier-specific
@@ -1000,7 +1000,7 @@ new columns of the carbon-flow table.
 | SMR CC hosts; gas and hydrogen stores in the same regions ([F-H2-08-REQ-01](h2.md#f-h2-08-req-01--underground-storage-sites-and-potentials)) | H2 §4.11 | none: shared reservoir volumes are a Known shortcoming and a CC candidate |
 | Methane pipeline retrofit priority ([F-GG-08-REQ-02](gasgrid.md#f-gg-08-req-02--hydrogen-repurposing-coupled-to-methane-capacity)) | GG §4.10 | non-goal: no methane-to-CO2 retrofit |
 | Gas CHP CC and Allam hosts | PP §4.5 | capture options at PP hosts |
-| Project register, per-sector switch and last restricted year ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors)); net-flow rows ([F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor)) | SC §4.18 | CO2 project rows and CO2 last restricted year ([F-CC-02-REQ-01](#f-cc-02-req-01--up-to-the-last-restricted-year-austrian-co2-pipelines-come-only-from-the-project-list)) |
+| Project register, per-sector switch and last restricted year ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), [F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets), [F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors)); net-flow rows ([F-SC-02-REQ-03](solve-constraints.md#f-sc-02-req-03--constraint-expressions-from-the-statistics-accessor)) | SC §4.18 | CO2 project rows and CO2 last restricted year ([F-CC-02-REQ-01](#f-cc-02-req-01--up-to-the-last-restricted-year-austrian-co2-pipelines-come-only-from-the-project-list)) |
 | Project-register mechanics: row attributes ([F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register) crit. 1) and the rule that a commissioning year between solved horizons takes effect from the first solved horizon at or after it ([F-SC-06-REQ-03](solve-constraints.md#f-sc-06-req-03--non-grid-projects-as-technology-corridors) crit. 2) | SC §4.18 | none: applies to CO2 project rows ([F-CC-02-REQ-01](#f-cc-02-req-01--up-to-the-last-restricted-year-austrian-co2-pipelines-come-only-from-the-project-list)) |
 | Cost values, per-km rule, terrain rule ([F-TC-01](../FEATURE-MAP.md#f-tc-01), [F-TC-06](../FEATURE-MAP.md#f-tc-06), [F-TC-07-REQ-01](technology-costs.md#f-tc-07-req-01--technology-costs-are-global) with its CO2 exception); a common terrain model for all carriers is a TC/EG/SC candidate | TC §4.16 | requires the carrier-specific terrain factor for CO2 ([F-CC-05-REQ-02](#f-cc-05-req-02--co2-pipeline-costs-carry-a-terrain-factor)) and one cost data set ([F-CC-05-REQ-01](#f-cc-05-req-01--one-cost-data-set-serves-every-cc-technology-in-every-region)) |
 | Base-year rule: no extendable Austrian asset; abroad, expansion up to the TYNDP corridor ([F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous)) | TC §4.16 | named exception: capture capacity stays at its sourced existing value in 2025 in every country ([F-CC-07-REQ-01](#f-cc-07-req-01--base-year-capture-capacity-comes-from-sourced-input)) |

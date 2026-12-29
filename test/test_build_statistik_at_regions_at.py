@@ -5,121 +5,41 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 
+IDENTIFIERS = {
+    "federal_state_code": [9, 9, 6],
+    "federal_state": ["Wien", "Wien", "Steiermark"],
+    "nuts3_code": ["AT130", "AT130", "AT221"],
+    "nuts3_name": ["Wien", "Wien", "Graz"],
+    "district_code": [900.0, 900.0, 601.0],
+    "district_name": ["Wien", "Wien", "Graz"],
+    "district_code_judicial": [9001, 9001, 6011],
+    "district_name_judicial": ["Wien", "Wien", "Graz"],
+    "municipality_code": [90001, 90002, 60101],
+    "municipality_name": ["Gemeinde A", "Gemeinde B", "Gemeinde C"],
+    "status": ["SR", "SR", "SR"],
+    "postal_code": [1010, 1020, 8010],
+}
+
 
 @pytest.fixture
-def municipality_input():
-    return pd.DataFrame(
-        {
-            "Bundeslandkennziffer": [9.0, None, 6.0, 1.0, 2.0],
-            "Bundesland": [
-                "Wien",
-                None,
-                "Steiermark",
-                "Burgenland",
-                "Kärnten",
-            ],
-            "NUTS3-Code": [
-                "AT130",
-                None,
-                "AT221",
-                "AT111",
-                "AT211",
-            ],
-            "NUTS3": [
-                "Wien",
-                None,
-                "Graz",
-                "Mittelburgenland",
-                "Klagenfurt",
-            ],
-            "Kennziffer Bezirk": [900.0, None, 601.0, 101.0, 201.0],
-            "Name Bezirk": [
-                "Wien",
-                None,
-                "Graz",
-                "Eisenstadt",
-                "Klagenfurt",
-            ],
-            "Gerichtsbezirks kennziffer": [
-                "9001",
-                "9001",
-                "6011",
-                None,
-                "2011, 2012",
-            ],
-            "Gerichtsbezirksname": [
-                "Wien",
-                None,
-                "Graz",
-                "Eisenstadt",
-                "Klagenfurt",
-            ],
-            "Gemeinde kennziffer": [
-                90001,
-                90002,
-                60101,
-                10101,
-                20101,
-            ],
-            "Gemeindename": [
-                "Gemeinde A",
-                "Gemeinde B",
-                "Gemeinde C",
-                "Excluded A",
-                "Excluded B",
-            ],
-            "PLZ Gemeindeamt": [1010, 1020, 8010, 7000, 9000],
-            "Bevölkerungszahl 01.01.2025": [
-                "100",
-                "200",
-                "300",
-                "400",
-                "500",
-            ],
-        }
-    )
+def municipality_file(tmp_path):
+    """Long register table as written by extract_statistik_at_regions_at."""
+    blocks = [
+        pd.DataFrame(IDENTIFIERS).assign(indicator=indicator, date=date, value=values)
+        for indicator, date, values in [
+            ("area_ha", "2025-01-01", [41.5, 32.2, 127.6]),
+            ("population", "2021-10-31", [90.0, 190.0, 290.0]),
+            ("population", "2025-01-01", [100.0, 200.0, 300.0]),
+        ]
+    ]
+    path = tmp_path / "regions_at.csv"
+    pd.concat(blocks).to_csv(path, index=False)
+    return path
 
 
 @pytest.fixture
 def expected_municipalities():
-    return pd.DataFrame(
-        {
-            "federal_state_code": [9.0, 9.0, 6.0],
-            "federal_state": ["Wien", "Wien", "Steiermark"],
-            "nuts3_code": ["AT130", "AT130", "AT221"],
-            "nuts3_name": ["Wien", "Wien", "Graz"],
-            "district_code": [900.0, 900.0, 601.0],
-            "district_name": ["Wien", "Wien", "Graz"],
-            "Gerichtsbezirks kennziffer": [
-                "9001",
-                "9001",
-                "6011",
-            ],
-            "district_name_judicial": ["Wien", "Wien", "Graz"],
-            "municipality_code": [90001, 90002, 60101],
-            "municipality_name": [
-                "Gemeinde A",
-                "Gemeinde B",
-                "Gemeinde C",
-            ],
-            "postal_code": [1010, 1020, 8010],
-            "population": [100, 200, 300],
-        }
-    )
-
-
-@pytest.fixture
-def municipality_file(tmp_path, municipality_input):
-    path = tmp_path / "municipalities.ods"
-
-    with pd.ExcelWriter(path, engine="odf") as writer:
-        municipality_input.to_excel(
-            writer,
-            sheet_name="Gemeinden",
-            index=False,
-        )
-
-    return path
+    return pd.DataFrame(IDENTIFIERS).assign(population=[100.0, 200.0, 300.0])
 
 
 @pytest.fixture
@@ -141,9 +61,14 @@ def test_read_municipalities(
     expected_municipalities,
 ):
     pd.testing.assert_frame_equal(
-        municipalities,
+        municipalities.reset_index(drop=True),
         expected_municipalities,
     )
+
+
+def test_read_municipalities_rejects_missing_date(municipality_file):
+    with pytest.raises(ValueError, match="2030-01-01"):
+        regions.read_municipalities(municipality_file, date="2030-01-01")
 
 
 def test_add_nuts2_code(
@@ -170,7 +95,7 @@ def test_add_nuts2_code(
     )
 
     result = regions.add_nuts2_code(
-        municipalities,
+        municipalities.reset_index(drop=True),
         shapes_file,
     )
 

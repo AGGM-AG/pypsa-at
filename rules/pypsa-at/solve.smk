@@ -6,10 +6,12 @@
 Solve rule extensions for AT-specific datasets.
 """
 
+from mods.data_licences import result_licence
+
 # Inputs of the solve whose tables reports (statistics store, evaluations,
 # IAMC export) read from the solved network; tables only tests read stay
 # out of n.meta (F-SC-08-REQ-01).
-REPORT_TABLES = ["energy_totals"]
+REPORT_TABLES = ["energy_totals", "grid_projects"]
 
 
 def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
@@ -21,14 +23,17 @@ def solve_code_at(w: "snakemake.io.Wildcards") -> list[str]:
 use rule solve_network_de as solve_network_at with:
     input:
         **rules.solve_network_de.input,
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_transmission_trajectories=branch(
-            config_provider("mods", "tyndp_cross_border_flow_limits", "enable"),
+            tyndp_enabled("tyndp_cross_border_flow_limits"),
             resources("tyndp_transmission_trajectories.csv"),
         ),
         corridors=branch(
             config_provider("mods", "corridors", "enable"),
             resources("corridors.csv"),
         ),
+        # grid rows: identity of the projects merged into corridor assets
+        grid_projects=resources("projects.csv"),
         code_files=solve_code_at,
     params:
         **rules.solve_network_de.params,
@@ -36,6 +41,8 @@ use rule solve_network_de as solve_network_at with:
         report_tables=lambda wildcards, input: {
             key: input[key] for key in REPORT_TABLES
         },
+        # licence of the result, written into n.meta
+        result_licence=lambda w: result_licence(get_config(w)),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
         # read by the mods constraints (F-WF-07-REQ-02)

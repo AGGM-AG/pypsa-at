@@ -5,6 +5,9 @@
 """
 Enforce absolute NTC floor values on cross-border transmission corridors.
 
+Borders of Austria are left out while the project register is on: their capacity
+grows through its projects (F-EG-05-REQ-01).
+
 For each corridor listed in the TYNDP transmission trajectories CSV, the module
 filters to the current planning horizon year and computes the NTC target as
 ``max(direct_capacity, indirect_capacity)``.  It then calculates the installed
@@ -32,7 +35,11 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
-from mods.utils import get_relevant_links_and_lines, sanity_check_links_and_lines
+from mods.utils import (
+    get_relevant_links_and_lines,
+    read_tyndp_zones,
+    sanity_check_links_and_lines,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -230,7 +237,7 @@ def apply_tyndp_transmission_lower_bounds(
       raised if the relevant ``s_max_pu`` or ``p_max_pu`` sum is zero.
     """
     lower_bounds = snakemake.params.mods["tyndp_lower_bounds"]
-    if not lower_bounds["enable"]:
+    if not (snakemake.params.mods["tyndp"]["enable"] and lower_bounds["enable"]):
         logger.info("TYNDP transmission lower bounds disabled — skipping.")
         return
     pyear = int(snakemake.wildcards.horizon)
@@ -251,7 +258,9 @@ def apply_tyndp_transmission_lower_bounds(
         .reset_index()
     )
 
-    relevant_links_curr, relevant_lines_curr = get_relevant_links_and_lines(n)
+    relevant_links_curr, relevant_lines_curr = get_relevant_links_and_lines(
+        n, read_tyndp_zones(snakemake.input.tyndp_zones)
+    )
     sanity_check_links_and_lines(
         relevant_links=relevant_links_curr,
         relevant_lines=relevant_lines_curr,
@@ -259,6 +268,10 @@ def apply_tyndp_transmission_lower_bounds(
     )
     _validate_dc_link_symmetry(relevant_links_curr)
 
+    # Austrian borders grow through the projects of the register only: a floor
+    # next to them would be a second expansion path (F-SC-06-REQ-01 criterion 7)
+    if snakemake.params.mods["projects"]["enable"]:
+        df = df[~df[["from_node", "to_node"]].eq("AT").any(axis=1)]
     for row in df.itertuples():
         node_from = row.from_node
         node_to = row.to_node

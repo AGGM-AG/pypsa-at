@@ -312,8 +312,8 @@ Requirements: see [Open-TYNDP integration](domains/opentyndp.md).
 *Intent:* One entry point and one corridor register that unifies every bound
 (PyPSA-DE limits, PEMMDB bands, TYNDP lower bounds, hydro corridors, projects) with cumulative
 values per planning horizon; no negative loads; one register of known infrastructure projects
-with the statuses FID, planned and under discussion. Grid projects are separate components with
-their own cost and build year; non-grid projects form per-technology corridors in which only FID
+with the statuses FID, planned and under discussion. Grid projects enter the asset of their bus
+pair with their own cost and build year; non-grid projects form per-technology corridors in which only FID
 capacity raises the lower bound. Per-sector settings switch project-based bounds and set the
 last restricted year (default 2040); nuclear stays project-bound in every horizon ([F-SC-01](FEATURE-MAP.md#f-sc-01),
 [F-SC-02](FEATURE-MAP.md#f-sc-02), [F-SC-05](FEATURE-MAP.md#f-sc-05), [F-SC-06](FEATURE-MAP.md#f-sc-06), [F-SC-09](FEATURE-MAP.md#f-sc-09), [F-PP-07](FEATURE-MAP.md#f-pp-07)). The provenance
@@ -372,8 +372,8 @@ primary source and is marked not archivable ([F-DA-02](FEATURE-MAP.md#f-da-02), 
 
 ### 5.4 Licensing
 *Intent:* Every data source PyPSA-AT adds has a known licence in the AT registry. AGGM data in
-the repository is CC-BY-4.0 by default after sign-off; data files PyPSA-AT adds carry a
-machine-readable licence ([F-DA-04](FEATURE-MAP.md#f-da-04), [F-DA-09](FEATURE-MAP.md#f-da-09)).
+the repository is CC-BY-4.0 by default after sign-off, and every result states its
+licence ([F-DA-04](FEATURE-MAP.md#f-da-04), [F-DA-09](FEATURE-MAP.md#f-da-09)).
 
 *Non-goals:* licence clearance, confidentiality and sign-off (a team guideline); re-describing
 or archiving upstream datasets; a bump procedure of its own; hosting infrastructure;

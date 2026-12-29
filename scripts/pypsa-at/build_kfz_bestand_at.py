@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build regional Austrian vehicle-stock data from Statistik Austria ODS files."""
+"""Build regional Austrian vehicle-stock data from the long Statistik Austria table."""
 
 import pandas as pd
 from snakemake.script import Snakemake
@@ -19,27 +19,21 @@ def read_source(path: str) -> pd.DataFrame:
     Parameters
     ----------
     path
-        Path to the Statistik Austria workbook on car stock data.
+        Path to the long vehicle-stock table of ``extract_kfz_bestand_at``.
 
     Returns
     -------
     :
         Number of registered cars per district
     """
-    table = pd.read_excel(
-        path, sheet_name="tab_7", header=1, usecols="A:J", engine="odf"
-    ).rename(columns={"Bundesland und Zulassungsbezirk": "district"})
-    table["district"] = table["district"].astype("string").str.strip()
-    table = table.loc[
-        table["district"].notna() & ~table["district"].str.startswith("Q:")
-    ].set_index("district")
-
-    table = table.replace({"-": 0})
-    rows = table.loc[
-        ~((table.index == "Österreich") | table.index.str.endswith("insgesamt"))
-    ]
-    special = rows.loc[rows.index.isin(SPECIAL_DISTRICTS)]
-    geographic = rows.loc[~rows.index.isin(SPECIAL_DISTRICTS)]
+    table = (
+        pd.read_csv(path)
+        .set_index(["district", "vehicle_type"])["vehicles"]
+        .unstack(sort=False)
+    )
+    table.columns.name = None
+    special = table.loc[table.index.isin(SPECIAL_DISTRICTS)]
+    geographic = table.loc[~table.index.isin(SPECIAL_DISTRICTS)]
 
     factor = (geographic.sum() + special.sum()) / geographic.sum()
     geographic *= factor
@@ -219,7 +213,7 @@ def main(snakemake: Snakemake) -> None:
     :
         Result is written to the snakemake output
     """
-    car_stock = read_source(snakemake.input.ods).reset_index()
+    car_stock = read_source(snakemake.input.kfz_bestand).reset_index()
     district_mapping = pd.read_csv(snakemake.input.regional_data)
     district_mapping = _map_special_districts(district_mapping)
     weights = build_district_weights(district_mapping, snakemake.params.clustering)

@@ -1500,7 +1500,7 @@ def add_klien_residual_plants_at(
     ppl
         Calibrated powerplants table (after all other Austrian hydro steps).
     klien_catchments_file
-        KLIEN catchment GeoJSON (``catchments_hydro.geojson``).
+        KLIEN catchments (``catchments_hydro.parquet``).
     catchment_corrections_file
         Curated catchment corrections CSV.
     regions_file
@@ -1517,7 +1517,7 @@ def add_klien_residual_plants_at(
         the residual plant table (``KLIEN_RESIDUAL_COLUMNS``).
     """
     plants = bhit.select_hydro_plants(ppl, pd.read_csv(grenzkraftwerke_file))
-    sections = gpd.read_file(klien_catchments_file)
+    sections = gpd.read_parquet(klien_catchments_file)
     sections.columns = sections.columns.str.strip()
     sections = (
         sections[sections["E_current"].notna()].set_index("id").to_crs(bhit.KLIEN_CRS)

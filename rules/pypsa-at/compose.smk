@@ -71,6 +71,7 @@ use rule compose_network_de as compose_network_at with:
         inflow=resources("inflow_per_region.nc"),
         hydro_capacities=ancient("data/hydro_capacities.csv"),
         corridors=resources("corridors.csv"),
+        projects=resources("projects.csv"),
         klien_ror_corridor=branch(
             config_provider("mods", "update_hydro_capacities_AT", "enable"),
             then=resources("klien_ror_corridor.csv"),
@@ -84,25 +85,26 @@ use rule compose_network_de as compose_network_at with:
             then=resources("industrial_demand_overrides.csv"),
         ),
         # former modify_prenetwork_at
+        tyndp_zones="data/pypsa-at/tyndp_zones.csv",
         tyndp_trajectories=branch(
-            config_provider("mods", "PEMMDB_corridors", "enable"),
+            tyndp_enabled("PEMMDB_corridors"),
             then=resources("tyndp_trajectories.csv"),
         ),
         tyndp_transmission_trajectories=branch(
-            config_provider("mods", "tyndp_lower_bounds", "enable"),
+            tyndp_enabled("tyndp_lower_bounds"),
             then=resources("tyndp_transmission_trajectories.csv"),
         ),
         nuts3_buildings=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_buildings.csv",
+            then=resources("klien_potentials/nuts3_pv_buildings.csv"),
         ),
         nuts3_ground=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_pv_ground.csv",
+            then=resources("klien_potentials/nuts3_pv_ground.csv"),
         ),
         nuts3_wind=branch(
             config_provider("mods", "klien_potential_limits", "enable"),
-            then=f"{KLIEN_POTENTIALS['folder']}/nuts3_wind.csv",
+            then=resources("klien_potentials/nuts3_wind.csv"),
         ),
         onwind_brownfield=resources("onwind_brownfield_at.csv"),
         biogas_plants_at=resources("biogas_plants_at.csv"),
@@ -111,9 +113,7 @@ use rule compose_network_de as compose_network_at with:
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)
-            and config_provider("sector", "imports", "enable")(w)
-            and "H2" in config_provider("sector", "imports", "carriers_tyndp")(w)
-            and config_provider("mods", "tyndp_h2_imports", "enable")(w),
+            and tyndp_enabled("tyndp_h2_imports")(w),
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
         heat_demand_nea_at=branch(
@@ -138,6 +138,13 @@ use rule compose_network_de as compose_network_at with:
         update_hydro_capacities_AT=config_provider("mods", "update_hydro_capacities_AT"),
         aviation_demand_factor=config_provider("mods", "aviation_demand_factor"),
         bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),
+        grid_projects=lambda w: {
+            "length_factor": config_provider("lines", "length_factor")(w),
+            "s_max_pu": config_provider("lines", "s_max_pu")(w),
+            "h2_retrofit_capacity_per_ch4": config_provider(
+                "sector", "H2_retrofit_capacity_per_CH4"
+            )(w),
+        },
         # former modify_prenetwork_at
         klien_potential_limits_enable=config_provider(
             "mods", "klien_potential_limits", "enable"
