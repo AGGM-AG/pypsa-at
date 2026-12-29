@@ -23,7 +23,7 @@ import logging
 
 import pandas as pd
 
-from mods.utils import (
+from mods import (
     read_tyndp_zones,
     resolve_tyndp_locations,
     select_tyndp,
@@ -110,7 +110,7 @@ def process_inflow_per_region(
     location_mapping: dict,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Group PEMMDB inflow data by model location
+    Group PEMMDB inflow data by model location.
 
     Parameters
     ----------
@@ -143,7 +143,7 @@ def normalize_ror(
     proxies: dict[str, str],
 ) -> tuple[pd.Series, dict[str, str]]:
     """
-    Normalize ror inflow data using available powerplants capacities
+    Normalize ror inflow data using available powerplants capacities.
 
     Parameters
     ----------
@@ -165,7 +165,6 @@ def normalize_ror(
             - inflows: Inflows as Series
             - region_to_country_mapping: Mapping of model regions to respective tyndp country codes
     """
-
     inflow_df = (
         inflow_df.stack().rename_axis(index=["country", "carrier"]).rename("inflow")
     )

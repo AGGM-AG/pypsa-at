@@ -7,7 +7,7 @@
 import geopandas as gpd
 import pandas as pd
 import pytest
-from build_hydro_inflow_targets import (
+from build_hydro_inflow_targets_at import (
     aggregate_by_region,
     allocate_section_energy,
     assign_plants_to_sections,
@@ -320,7 +320,7 @@ def test_override_section_energy_end_to_end(sections, regions):
 
 
 def test_select_hydro_plants_keeps_at_fleet_and_de_grenzkraftwerke_twins():
-    from build_hydro_inflow_targets import select_hydro_plants
+    from build_hydro_inflow_targets_at import select_hydro_plants
 
     ppl = pd.DataFrame(
         {
@@ -355,7 +355,7 @@ def test_select_hydro_plants_keeps_at_fleet_and_de_grenzkraftwerke_twins():
 @pytest.fixture
 def econtrol_file(tmp_path) -> str:
     """Synthetic ``BStGes-JR1_Bilanz.xlsx`` with the sheet ``Erz`` layout."""
-    from build_hydro_inflow_targets import ECONTROL_COLUMNS, ECONTROL_FIRST_ROW
+    from build_hydro_inflow_targets_at import ECONTROL_COLUMNS, ECONTROL_FIRST_ROW
 
     years = [1985, 1990, 1995, *range(2000, 2026)]  # annual only from 2000
     rows = [[None] * len(ECONTROL_COLUMNS) for _ in range(ECONTROL_FIRST_ROW)]
@@ -389,7 +389,7 @@ def econtrol_file(tmp_path) -> str:
 
 def _write_capacity_file(tmp_path, lauf: dict[int, float] | None = None) -> str:
     """Synthetic ``BeStGes-JR_KWEPL.xlsx`` (sheet ``Leistung``); 6,000 MW Laufkraft unless overridden."""
-    from build_hydro_inflow_targets import CAPACITY_COLUMNS, CAPACITY_FIRST_ROW
+    from build_hydro_inflow_targets_at import CAPACITY_COLUMNS, CAPACITY_FIRST_ROW
 
     lauf = lauf or {}
     years = [1985, 1990, 1995, *range(2000, 2026)]
@@ -426,7 +426,7 @@ def capacity_file(tmp_path) -> str:
 
 
 def test_read_econtrol_annual_generation(econtrol_file):
-    from build_hydro_inflow_targets import read_econtrol_annual_generation
+    from build_hydro_inflow_targets_at import read_econtrol_annual_generation
 
     econtrol = read_econtrol_annual_generation(econtrol_file)
 
@@ -440,7 +440,7 @@ def test_read_econtrol_annual_generation(econtrol_file):
 
 
 def test_read_econtrol_annual_generation_raises_on_changed_layout(tmp_path):
-    from build_hydro_inflow_targets import read_econtrol_annual_generation
+    from build_hydro_inflow_targets_at import read_econtrol_annual_generation
 
     path = tmp_path / "broken.xlsx"
     pd.DataFrame([[2013, 1.0]]).to_excel(
@@ -451,7 +451,7 @@ def test_read_econtrol_annual_generation_raises_on_changed_layout(tmp_path):
 
 
 def test_read_econtrol_capacity(capacity_file):
-    from build_hydro_inflow_targets import read_econtrol_capacity
+    from build_hydro_inflow_targets_at import read_econtrol_capacity
 
     capacity = read_econtrol_capacity(capacity_file)
 
@@ -462,7 +462,7 @@ def test_read_econtrol_capacity(capacity_file):
 
 
 def test_read_econtrol_capacity_raises_on_changed_layout(tmp_path):
-    from build_hydro_inflow_targets import read_econtrol_capacity
+    from build_hydro_inflow_targets_at import read_econtrol_capacity
 
     path = tmp_path / "broken.xlsx"
     pd.DataFrame([[2013, 1.0]]).to_excel(
@@ -473,7 +473,7 @@ def test_read_econtrol_capacity_raises_on_changed_layout(tmp_path):
 
 
 def test_mid_year_capacity_averages_neighbouring_year_ends():
-    from build_hydro_inflow_targets import mid_year_capacity
+    from build_hydro_inflow_targets_at import mid_year_capacity
 
     capacity = pd.DataFrame(
         {"lauf": [90.0, 100.0, 120.0, 140.0]}, index=pd.Index([1995, 2000, 2001, 2002])
@@ -488,7 +488,7 @@ def test_mid_year_capacity_averages_neighbouring_year_ends():
 def test_weather_year_factors_relative_to_reference_period(
     econtrol_file, capacity_file
 ):
-    from build_hydro_inflow_targets import (
+    from build_hydro_inflow_targets_at import (
         read_econtrol_annual_generation,
         read_econtrol_capacity,
         weather_year_factors,
@@ -507,7 +507,7 @@ def test_weather_year_factors_relative_to_reference_period(
 
 
 def test_weather_year_factors_remove_fleet_growth(econtrol_file, tmp_path):
-    from build_hydro_inflow_targets import (
+    from build_hydro_inflow_targets_at import (
         read_econtrol_annual_generation,
         read_econtrol_capacity,
         weather_year_factors,
@@ -538,7 +538,7 @@ def test_weather_year_factors_remove_fleet_growth(econtrol_file, tmp_path):
 
 
 def test_weather_year_factors_unknown_year_raises(econtrol_file, capacity_file):
-    from build_hydro_inflow_targets import (
+    from build_hydro_inflow_targets_at import (
         read_econtrol_annual_generation,
         read_econtrol_capacity,
         weather_year_factors,
@@ -615,7 +615,7 @@ def test_plants_never_exceed_section_full_load_hours():
 
 
 def test_catchment_corrections_overwrite_capacity_and_energy():
-    from build_hydro_inflow_targets import apply_catchment_corrections
+    from build_hydro_inflow_targets_at import apply_catchment_corrections
 
     sections = pd.DataFrame(
         {"C_current": [215.13, 108.29], "E_current": [980.2, 521.2]},
@@ -642,7 +642,7 @@ def test_catchment_corrections_overwrite_capacity_and_energy():
 
 
 def test_phs_inflow_targets_follow_fleet_capacity(econtrol_file, capacity_file):
-    from build_hydro_inflow_targets import (
+    from build_hydro_inflow_targets_at import (
         phs_inflow_targets,
         read_econtrol_annual_generation,
         read_econtrol_capacity,
@@ -673,7 +673,7 @@ def test_phs_inflow_targets_follow_fleet_capacity(econtrol_file, capacity_file):
 
 
 def test_catchment_region_map_weights_sections_by_austrian_capacity():
-    from build_hydro_inflow_targets import catchment_region_map
+    from build_hydro_inflow_targets_at import catchment_region_map
 
     membership = pd.DataFrame(
         {
@@ -703,7 +703,7 @@ def test_catchment_region_map_weights_sections_by_austrian_capacity():
 
 
 def test_residual_plants_size_capacity_at_catchment_full_load_hours():
-    from build_hydro_inflow_targets import KLIEN_CRS, residual_plants
+    from build_hydro_inflow_targets_at import KLIEN_CRS, residual_plants
     from shapely.geometry import box
 
     # two square catchments; the second one lies outside the Austrian region
@@ -732,7 +732,7 @@ def test_residual_plants_size_capacity_at_catchment_full_load_hours():
 
 
 def test_residual_plants_empty_when_everything_is_allocated():
-    from build_hydro_inflow_targets import KLIEN_CRS, residual_plants
+    from build_hydro_inflow_targets_at import KLIEN_CRS, residual_plants
     from shapely.geometry import box
 
     sections = gpd.GeoDataFrame(

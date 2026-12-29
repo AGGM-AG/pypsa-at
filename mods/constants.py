@@ -1,3 +1,5 @@
+"""Constants and carrier mappings used across PyPSA-AT."""
+
 from frozendict import frozendict
 
 # PEMMDB 2.X hydro type -> (model carrier, register variable, sense); pondage

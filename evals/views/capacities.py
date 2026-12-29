@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Views of the optimal capacities per bus carrier."""
+
 from pathlib import Path
 
 from pypsa import NetworkCollection

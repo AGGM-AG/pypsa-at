@@ -26,7 +26,7 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import NUTS2_CODES
+from mods import NUTS2_CODES
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

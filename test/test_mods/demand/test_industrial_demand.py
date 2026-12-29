@@ -71,7 +71,11 @@ def test_profile_keeps_annual_energy(tmp_path, dynamic, year_share):
 
 
 def test_industrial_loads_match_profiles(nc, run_resource):
-    """Compare normalized solved industry Loads with the stored resource."""
+    """
+    Compare normalized solved industry Loads with the stored resource.
+
+    Verifies F-IN-02-REQ-01.
+    """
     config = require_config(nc, "industry", "demand_profiles", enable=False)
     load_carriers = set(config["carrier_mapping"].values())
 

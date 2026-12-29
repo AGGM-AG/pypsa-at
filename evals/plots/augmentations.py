@@ -114,6 +114,21 @@ def scale_branch_widths_to_pdk(
 
 
 def get_flow_unit(unit_conversion: float, settings: dict) -> str:
+    """
+    Return the unit of annual energy flows for a unit conversion.
+
+    Parameters
+    ----------
+    unit_conversion
+        Divisor applied to the flows in MWh.
+    settings
+        Plot settings; ``flow_unit`` applies to any other divisor.
+
+    Returns
+    -------
+    :
+        The unit, for example ``TWh/year``.
+    """
     if unit_conversion == 1:
         return "MWh/year"
     elif unit_conversion == 1_000:
@@ -125,6 +140,25 @@ def get_flow_unit(unit_conversion: float, settings: dict) -> str:
 
 
 def remove_redundant_layer_items(deck, layer, value, threshold=0.1):
+    """
+    Return the items of a map layer whose value exceeds a threshold.
+
+    Parameters
+    ----------
+    deck
+        The pydeck map.
+    layer
+        Index of the layer in ``deck.layers``.
+    value
+        Name of the item attribute to compare.
+    threshold
+        Items with a value at or below it, or without one, are left out.
+
+    Returns
+    -------
+    :
+        The remaining layer items.
+    """
     return [
         d
         for d in deck.layers[layer].data
@@ -135,6 +169,21 @@ def remove_redundant_layer_items(deck, layer, value, threshold=0.1):
 def update_pydeck_layer_tooltip_for_paths(
     deck, stats: dict, flow_unit: str, branch_width_max: float
 ) -> None:
+    """
+    Merge the branches of each node pair and write their tooltips.
+
+    Parameters
+    ----------
+    deck
+        The pydeck map, updated in place.
+    stats
+        Capacity statistics per node pair (``p_opt``, ``p_expanded``,
+        ``p_installed``).
+    flow_unit
+        Unit of the annual energy flows.
+    branch_width_max
+        Width of the widest branch on the map.
+    """
     # Iterate over *all* PathLayers. For carrier AC both Line and Link are
     # plotted (two layers); for most carriers only Link is plotted (one layer).
     path_layer_indices = [
@@ -210,6 +259,14 @@ def remove_arrow_layers(deck) -> None:
 
 
 def update_pydeck_layer_tooltip_for_circles(deck) -> None:
+    """
+    Drop the pie slices that are too small to see from the map.
+
+    Parameters
+    ----------
+    deck
+        The pydeck map, updated in place.
+    """
     idx_circles_layers = [
         i for i, layer in enumerate(deck.layers) if layer.type == "PolygonLayer"
     ]

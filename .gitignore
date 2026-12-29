@@ -122,3 +122,6 @@ cutouts
 .marimo/*
 __marimo__/
 public
+
+# complexipy
+.complexipy_cache/

@@ -22,8 +22,7 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constraints.corridor_register import concat_registers
-from mods.constraints.project_register import NUCLEAR, ORIGIN
+from mods import NUCLEAR, ORIGIN, concat_registers
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

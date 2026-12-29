@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Build normalized hourly industry demand profiles, one resource file for all
-planning horizons.
+Build normalized hourly industry demand profiles.
+
+One resource file covers all planning horizons.
 
 Overview
 --------
@@ -254,9 +255,7 @@ def build_nodal_profiles(
 
 
 def main(snakemake) -> None:
-    """
-    Build and export snapshot-level normalized (per region) profiles for all horizons.
-    """
+    """Build and export snapshot-level normalized (per region) profiles for all horizons."""
     snapshots_hourly = get_snapshots(
         snakemake.params.snapshots, snakemake.params.drop_leap_day
     )

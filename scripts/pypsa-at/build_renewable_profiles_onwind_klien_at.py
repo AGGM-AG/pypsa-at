@@ -16,7 +16,7 @@ import pandas as pd
 import xarray as xr
 from snakemake.script import Snakemake
 
-from mods.clustering.utils import map_at_nuts3_to_nuts2
+from mods import map_at_nuts3_to_nuts2
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)

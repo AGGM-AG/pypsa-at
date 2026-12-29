@@ -840,7 +840,7 @@ energy balance in 2025, so that the oil side of the Austrian system is credible.
 
 **Description.** SF owns the comparison; the demand owners fix deviations: TR for transport, HT
 for buildings, IN for industry and naphtha. The reference is the Statistik Austria Energiebilanz
-2024 (the final 2025 balance is due on 2026-10-30). Today `build_nea_industry_demand.py:38–63`
+2024 (the final 2025 balance is due on 2026-10-30). Today `build_industrial_demand_overrides_at.py:38–63`
 maps every industrial oil product (petrol, diesel, LPG, gasoil, heating oil, kerosene) to
 `naphtha`, and methanol and ammonia to their loads; the override applies to 2025 only.
 

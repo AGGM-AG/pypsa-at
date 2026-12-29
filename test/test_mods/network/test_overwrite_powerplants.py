@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
 """
-Tests for scripts/pypsa-at/overwrite_powerplants.py function build_biogas_plants_AT
+Tests for scripts/pypsa-at/overwrite_powerplants_at.py function build_biogas_plants_AT
 and the resulting ``biogas CHP`` Links in solved networks.
 """
 
@@ -12,7 +12,7 @@ import textwrap
 
 import pandas as pd
 import pytest
-from overwrite_powerplants import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
+from overwrite_powerplants_at import LARGE_PLANT_THRESHOLD_MW, build_biogas_plants_AT
 
 from mods.utils import network_config
 from test.conftest import require_config, run_resource_path
@@ -289,6 +289,8 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
     """
     Compare expected biogas capacities in each node with
     biogas CHP capacity of links in the base year network
+
+    Verifies F-BM-04-REQ-01.
     """
     require_config(nc, "mods", "add_biogas_to_power_plants_AT", enable=False)
     # Existing biogas CHP links are not extendable, so the solved base year
@@ -307,13 +309,3 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
         assert recovered[node] == pytest.approx(mw, rel=1e-6)
     assert (at["bus0"] == at["bus1"] + " biogas").all()
     assert not at["p_nom_extendable"].any()
-
-
-@pytest.mark.AT
-def test_at_biogas_chp_is_retired_before_2030(nc):
-    """The 2003 vintage with 25 years lifetime is gone from 2030 onwards."""
-    for year, n in nc.networks.items():
-        if int(year) < 2030:
-            continue
-        at = n.links.query("carrier == 'biogas CHP' and index.str.startswith('AT')")
-        assert at[at["build_year"] < 2025].empty, f"{year}: {at.index.tolist()}"

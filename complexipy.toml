@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Austrian Gas Grid Management AG
+#
+# SPDX-License-Identifier: MIT
+#
+# Cognitive complexity of PyPSA-AT functions (F-EQ-20-REQ-06). Run the check with
+# `pixi run check-complexity`. It fails for a new function above the limit and for
+# a changed function that got more complex and is above it.
+
+paths = ["mods", "scripts/pypsa-at", "evals"]
+max-complexity-allowed = 10
+failed = true

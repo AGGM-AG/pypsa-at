@@ -211,6 +211,8 @@ pixi run evals "results/{prefix}/{scenario}"
 # Linting
 pixi run ruff check .
 pixi run ruff format .
+pixi run check-complexity   # added and changed functions against origin/main
+pixi run check-imports      # public interface of mods/
 
 # Testing
 pixi run pytest --result-path="results/{prefix}/{scenario}"  # all tests
@@ -245,7 +247,7 @@ Before writing any code:
 When adding Austrian-specific network modifications:
 
 1. Add business logic to `mods/`. Separate complex logic in functions and collect them in one orchestrator.
-2. Register orchestrator in `_SUBMODULES` of `mods/__init__.py`
+2. Register orchestrator in `_SUBMODULES` of `mods/__init__.py` and in `tach.toml`
 3. Call it from the relevant script. Changes to the composed network belong in the existing
    `prepare_sector_network` or `modify_prenetwork` orchestrators, which
    `scripts/compose_network.py` already calls inside a PyPSA-AT block. Do not add new hooks
@@ -290,6 +292,25 @@ A few top-level files (`test_base_network.py`, `test_build_shapes.py`,
 `pytest.ini` puts `.`, `scripts`, `scripts/pypsa-at` and `scripts/open-tyndp` on
 `pythonpath`, so import script modules directly — no `sys.path` juggling in test files.
 
+Which checks run when. A feature that adds a check to CI adds it here and in F-EQ-01-REQ-01:
+
+| When | What runs |
+|---|---|
+| Pre-commit | Lint, format and docstring checks |
+| Every pull request and daily on `main` | Unit tests; cognitive complexity of changed functions (`pixi run check-complexity`); imports of `mods/` (`pixi run check-imports`); AT10 test configuration (`config/test/config.at10.yaml`) solved with the AT tests on its networks. On a draft the AT10 run waits until the pull request is ready |
+| Weekly and in every upstream update | `pixi run check-upstream-edits` |
+| Locally before a result-changing pull request | Default configuration at 365H with the baseline scenario `AT_KN2040`: `pixi run workflow` |
+| Before a release | 365H solve of the four clusterings; 3H run of the baseline |
+| Regular runs on `main` | Baseline at `1460seg` and 3H |
+
+Run the baseline at `1460seg` or `3h` locally (needs Gurobi). The helper overwrites
+`config/config.at.yaml`; do not commit that change:
+
+```bash
+pixi run python scripts/pypsa-at/configure_run.py --clustering AT35DE5 --resolution 1460seg --solver gurobi --scenario AT_KN2040 --randomize false
+pixi run workflow
+```
+
 **Unit tests** — test small isolated logic
 **Integration tests** — validate business logic (`mods/`) or end-to-end results
 
@@ -300,16 +321,106 @@ without it, AT tests fall back to the newest result folder and warn:
 pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 ```
 
+Rules for every test (`test/test_test_rules.py` checks the expected failures and assertions):
+
+- A pull request that changes behaviour in `mods/`, `scripts/pypsa-at/` or `evals/` adds or
+  changes the test for it, or says in its description why none is possible
+- The docstring of an AT test names the requirement it verifies, e.g. `Verifies F-GG-06-REQ-01.`
+  A technical check without a requirement says so and names what relies on it.
+  Requirement IDs stay out of docstrings in production code
+- A test checks the guarantee of a requirement, not the code's own inputs, and asserts something
+- A test of a switched-off feature skips with the reason: `require_config(nc, ..., enable=False)`
+- A test of peaks, storage rates, dispatch, full-load hours or prices over time calls
+  `require_resolution(nc)`, which skips on runs coarser than `1460seg`
+- A known defect is a strict expected failure for one version, so it fails again after the next
+  version change: `@pytest.mark.xfail(PYPSA_AT_VERSION == "0.1.0-alpha", strict=True,
+  reason="F-WF-08: ...")`, with `PYPSA_AT_VERSION` from `test/reference_values.py`
+
+Style:
+
 - Use `tmp_path` (pytest built-in) for temporary files; no manual cleanup needed
 - Compare DataFrames with `.compare()`: `assert df_out.compare(df_expected).empty`
 - Session-scoped fixtures for expensive setup (config loading, large data); function-scoped otherwise
 - prefer many small isolated and simple tests
 - Group complicated large tests in a class
 
+## Coding Conventions
+
+They apply to all new and changed PyPSA-AT code (F-EQ-20). Existing code is changed in separate
+refactoring pull requests; do not retrofit it on the side.
+
+- **Comments state why.** Explain the reason for a decision, never what the next line does.
+- **Filter rows with `DataFrame.query`** wherever an expression can state the filter:
+
+  ```python
+  large_at = ppl.query("capacity >= 10 & name.str.startswith('AT')")  # yes
+  large_at = ppl.loc[(ppl.capacity >= 10) & ppl.name.str.startswith("AT")]  # no
+  ```
+
+  Compute a mask or view that several places use once and pass it into the expression.
+- **Read network quantities with `n.statistics`** and its groupers (capacities, energy balances,
+  costs, ...) wherever a statistics method provides them, also in notebooks and one-off scripts.
+- **Build constraints from `n.optimize.expressions`** wherever it provides the quantity, not from
+  `n.model["Link-p"]`. For a quantity it lacks, file an upstream issue, work around the gap and
+  mark the test of the workaround with `upstream_workaround` (`test/test_upstream_contracts.py`).
+- **Configuration errors fail loudly.** Read configuration values with `[]`, never with a `.get()`
+  default. Tests read the configuration from `n.meta` with brackets or `network_config(n)`.
+- **Keep functions simple.** The cognitive complexity of a new function is at most 10, and a
+  changed function above 10 must not get more complex. `pixi run check-complexity` runs
+  `complexipy` against `origin/main`. Split a function instead of raising the limit.
+- **Import `mods` only through its public interface:** `from mods import X`, never
+  `from mods.utils import X`; only `test/` may import submodules. `mods/` imports nothing from
+  `scripts/pypsa-at/` or `evals/`, and from upstream `scripts/` only the modules that `tach.toml`
+  lists (`pixi run check-imports`).
+
+### Docstrings
+
+Numpy style, checked by ruff in `mods/`, `scripts/pypsa-at/` and `evals/`. Every module and every
+function has a docstring, private functions included.
+
+- **Functions:** a one-line summary, then `Parameters`, `Returns` and `Raises` where they apply.
+  Types come from the signature, so a parameter entry is the bare name. A return value without a
+  name is a bare colon:
+
+  ```python
+  def edition_year(path: str) -> int:
+      """
+      Read the edition year of a data file.
+
+      Parameters
+      ----------
+      path
+          Path of the file.
+
+      Returns
+      -------
+      :
+          The year.
+      """
+  ```
+
+- **Scripts in `scripts/pypsa-at/`:** the module docstring also documents the rule that runs the
+  script (F-EQ-10-REQ-06). Write these sections for every new script and every script whose rule
+  you change:
+  - `Rule`: the name of the rule, or how the script is invoked if no rule runs it.
+  - `Input`, `Params`, `Wildcards`, `Output`: one `name : type` entry with a description for each
+    entry the rule declares, and no others. Leave out `code_files` and empty sections. An input
+    names the rule that produces it, unless the file is in the repository; an output names the
+    rules that read it.
+  - `See Also`: the `mods` and `evals` functions the script calls.
+
 ## Git & PR Process
 
 - Code reviews follow the criteria in REVIEW.md
-- Branch naming: feat/, fix/, chore/, docs/
+- **Branches** (F-EQ-15): `main` is the only long-lived branch. `feat/`, `fix/`, `chore/` and
+  `docs/` branches merge into it by pull request, upstream merges included
+- **Releases:** an annotated tag `vYYYY.0M.MICRO` on a commit of `main`, e.g. `v2027.03.0`. Check
+  it with `pixi run check-release <tag>`. `RELEASE.md` lists the steps
+- **Patch of an old release:** branch from the tag of that release, commit the fix, tag it with
+  `MICRO` + 1 and port the fix to `main`, or state in the pull request why `main` does not need it
+- **Commit messages and pull-request titles** follow Conventional Commits 1.0.0:
+  `<type>[optional scope]: <description>`, with the type of the branch. The subject line has at
+  most 72 characters. Add a body of a few short lines only where the reason is not obvious
 - Run prefix (team convention, not enforced): a branch `<type>/<topic>` that changes model
   behaviour sets `run.prefix` to `<type>-<topic>-<resolution>` (e.g. `feat-gas-storage-3H`),
   a release uses `<version>-<resolution>`; the prefix stays on merge
@@ -327,6 +438,17 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
   Skip the entry for everything else, e.g. small fixes, refactoring, performance work,
   file relocations, dataset registry housekeeping, tooling, CI, and docs. When unsure,
   leave it out.
+- **Result changes** (F-EQ-16): every pull-request description says how the results changed, or
+  that they do not change. Add a section *Result changes* that answers:
+  1. Was the change anticipated?
+  2. What is its scale in the baseline?
+  3. Were there unanticipated changes alongside?
+  4. Did the model performance (solve time, memory) change significantly?
+  5. Did anything become infeasible?
+
+  Coding agents attach charts that compare the runs before and after the change
+- **AI disclosure** (F-EQ-19): the description states whether AI was used, for what (code, tests,
+  documentation, description) and which tool. Mark AI-generated text in it
 - Fill in `.github/pull_request_template.md`; its checklist is the source of truth:
   tested locally, code and workflow changes documented, changelog entry for significant
   model changes only, AI-generated content marked, data-source instructions followed for
@@ -337,10 +459,13 @@ pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 
 - Each `scripts/pypsa-at/*.py` maps 1:1 to a rule name in `rules/pypsa-at/*.smk`.
   Exceptions: AT rules that override upstream rules (`use rule ... as ..._at`) keep the
-  upstream script (e.g. `compose_network_at` runs `scripts/compose_network.py`), and
-  `additional_functionality.py` is loaded via `custom_extra_functionality` in `config.at.yaml`
+  upstream script (e.g. `compose_network_at` runs `scripts/compose_network.py`), and no rule
+  runs `additional_functionality.py` (loaded via `custom_extra_functionality` in
+  `config.at.yaml`) or `configure_run.py` (command line)
 - `inputs`/`outputs`/`params` come via the `snakemake` object
-- Import one orchestrator function from `mods/` per Python script in `scripts/pypsa-at/`
+- Put model logic into `mods/` behind one orchestrator per script; scripts in
+  `scripts/pypsa-at/` read inputs, call it and write outputs. Shared constants and helpers are
+  imported from `mods` as well
 - Let the Snakemake workflow fail early on missing input (do not catch exceptions to raise warnings, just fail)
 - Prefer f-strings over %s whenever possible, especially during logging
 - Keep Snakemake simple: implement guard logic that changes behaviour in Python scripts.
@@ -362,7 +487,8 @@ To add or bump a dataset: add a row to `data/versions.csv` (both `primary` and
 
 - Tests marked with `AT` require the ``--result-path`` argument to load solved networks
 - `mods` subpackages are imported through `mods/__init__.py` re-exports — a new
-  orchestrator is invisible to `scripts/` until it is added to `_SUBMODULES` there.
+  orchestrator, helper or constant is invisible to `scripts/` until it is added to
+  `_SUBMODULES` there and to `expose` in `tach.toml`.
   The re-exports load lazily, so `from mods import X` loads only the module of `X`
 - A rule whose script loads AT code (`mods/`, `scripts/pypsa-at/`, `evals/`) declares it
   with `code_files=at_code(scripts("..."))` in `input:`; Snakemake then reruns the rule

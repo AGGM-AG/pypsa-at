@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Write clustering, resolution, solver and scenario of a run into ``config.at.yaml``."""
 
 import logging
 import random
@@ -70,7 +71,7 @@ def configure(
         (e.g. '1460seg', sets `segmentation`).
     solver : {'highs', 'gurobi'}
         The solver to use. Sets `solver_name` and `solver-options` in the configuration.
-    scenario {'AT_KN2040'}
+    scenario : {'AT_KN2040'}
         The scenario name to run.
     randomize
         The random seed for the random number generator.

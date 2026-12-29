@@ -151,7 +151,9 @@ def test_positive_target_without_load_stops(tmp_path):
 
 def test_zero_target_without_load_is_skipped(tmp_path):
     n = network([1.0, 1.0], dynamic=False)
+    loads = n.loads.copy()
     apply(n, tmp_path, [row("methane", 0.0, region="AT112")])
+    pd.testing.assert_frame_equal(n.loads, loads)
 
 
 def test_target_with_several_loads_stops(tmp_path):

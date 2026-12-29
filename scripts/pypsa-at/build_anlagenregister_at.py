@@ -175,7 +175,7 @@ under PLZ 8402 (Werndorf, NUTS3 AT221):
 
 Keeping both sides would add 676 MW of phantom capacity and split the site
 across two NUTS3 regions. The PLZ 8410 rows are kept because that is where
-:data:`~scripts.pypsa-at.overwrite_powerplants.GAS_OVERRIDES_AT` locates the
+:data:`~scripts.pypsa-at.overwrite_powerplants_at.GAS_OVERRIDES_AT` locates the
 site.
 """
 

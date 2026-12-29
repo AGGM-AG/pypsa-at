@@ -8,7 +8,7 @@ Tests for the Austrian gas brownfield calibration.
 Covers the Anlagenregister gas deduplication in
 ``scripts/pypsa-at/build_anlagenregister_at.py``, the curated overrides, the
 E-Control calibration and the regional register deviations in
-``scripts/pypsa-at/overwrite_powerplants.py``, and the full load hours of the
+``scripts/pypsa-at/overwrite_powerplants_at.py``, and the full load hours of the
 solved networks.
 """
 
@@ -28,7 +28,7 @@ from build_anlagenregister_at import (
     drop_shared_capacity_gas_registrations,
     normalise_techcode,
 )
-from overwrite_powerplants import (
+from overwrite_powerplants_at import (
     GAS_CALIBRATION_BASE_YEAR,
     GAS_DEVIATION_COLUMNS,
     GAS_FULL_LOAD_HOUR_BAND,
@@ -37,6 +37,8 @@ from overwrite_powerplants import (
     build_gas_deviations_at,
     check_gas_calibration_at,
 )
+
+from test.conftest import require_resolution
 
 DATA = pathlib.Path.cwd() / "data" / "pypsa-at"
 OVERRIDES = str(DATA / "gas_powerplant_overrides_AT.csv")
@@ -370,7 +372,7 @@ class TestFeatureToggle:
 
     @staticmethod
     def _run(enabled, ppl, overrides_file):
-        import overwrite_powerplants as module
+        import overwrite_powerplants_at as module
 
         return module.gas_powerplants_AT(
             ppl,
@@ -554,7 +556,7 @@ class TestCalibration:
         )
 
     def test_plausible_fleet_passes(self):
-        check_gas_calibration_at(self._fleet(4569.2), TARGETS)
+        assert check_gas_calibration_at(self._fleet(4569.2), TARGETS) is None
 
     def test_far_too_little_capacity_raises(self):
         with pytest.raises(ValueError, match="outside the plausible band"):
@@ -599,10 +601,11 @@ def test_at_gas_full_load_hours_are_plausible(nc):
 
     Only the brownfield units count, i.e. links built before the base year;
     capacity the optimiser adds would otherwise dilute the check.
+
+    Verifies F-PP-11-REQ-01.
     """
     # Coarser snapshots smooth out the Dunkelflaute periods gas plants run in.
-    if any(n.snapshot_weightings.generators.max() > 3 for n in nc.networks):
-        pytest.skip("Gas dispatch is only meaningful at <= 3H resolution.")
+    require_resolution(nc)
     low, high = GAS_FULL_LOAD_HOUR_BAND
     failures = []
     for year, n in nc.networks.items():
@@ -615,8 +618,10 @@ def test_at_gas_full_load_hours_are_plausible(nc):
         # p_nom sits at bus0 (gas), so the electrical capacity is p_nom * efficiency.
         capacity_mw = (links["p_nom_opt"] * links["efficiency"]).sum()
         generation_mwh = (
-            -n.links_t.p1[links.index].sum().sum()
-            * n.snapshot_weightings.generators.iloc[0]
+            -n.links_t.p1[links.index]
+            .mul(n.snapshot_weightings["generators"], axis=0)
+            .sum()
+            .sum()
         )
         if capacity_mw <= 0:
             continue

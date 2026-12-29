@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Views of the annual energy and carbon balances per bus carrier."""
+
 from pathlib import Path
 
 import pandas as pd

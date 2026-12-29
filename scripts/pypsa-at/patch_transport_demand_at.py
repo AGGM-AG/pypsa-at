@@ -8,7 +8,7 @@ import pandas as pd
 import xarray as xr
 from snakemake.script import Snakemake
 
-from mods.constants import UNITS
+from mods import UNITS
 from scripts._helpers import configure_logging, set_scenario_config
 from scripts.prepare_sector_network import (
     define_spatial,
@@ -43,7 +43,6 @@ def transform_nea_to_km(
     :
         Nea demand in 100km grouped by NUTS2 region.
     """
-
     options = snakemake.params.sector
     pop_layout = pd.read_csv(snakemake.input.clustered_pop_layout, index_col=0)
     spatial = define_spatial(pop_layout.index, options)
@@ -111,7 +110,7 @@ def transform_nea_to_km(
 
 def filter_nea(nea_at: pd.DataFrame, base_year: int) -> pd.DataFrame:
     """
-    Filter Nutzenergieanalyse (nea) data to the base year and road transport data
+    Filter Nutzenergieanalyse (nea) data to the base year and road transport data.
 
     Parameters
     ----------
@@ -170,7 +169,7 @@ def transform_timeseries_to_long(df: pd.DataFrame):
 
 def apply_nea(transport_demand_long, nea_transformed):
     """
-    Transform and apply the calculated nea demand in 100km to the existing demand dataset
+    Transform and apply the calculated nea demand in 100km to the existing demand dataset.
 
     Parameters
     ----------
@@ -218,7 +217,7 @@ def apply_nea(transport_demand_long, nea_transformed):
 
 def main(snakemake: Snakemake) -> None:
     """
-    Build the patched road demand CSV
+    Build the patched road demand CSV.
 
     Parameters
     ----------

@@ -183,6 +183,9 @@ def italy_shape(download_natural_earth, tmpdir):
 # AT fixtures: solved networks, configuration and workflow graph
 _ABSENT = object()
 
+# mean time step of 1460 segments in a leap year
+MAX_MEAN_STEP_HOURS = 8784 / 1460
+
 
 def _get_config(config, keys, default=_ABSENT):
     """
@@ -279,11 +282,11 @@ def run_resource_path(n, root: pathlib.Path, filename: str) -> pathlib.Path:
 
 def require_config(nc, *keys, **condition):
     """
-    Extract a config entry from all networks and xfail if it matches a condition.
+    Extract a config entry from all networks and skip if it matches a condition.
 
     Navigates n.meta using *keys for every network in nc, then checks the condition
     sub-key against the provided value. Fails hard if the config entry is absent or
-    inconsistent across networks. Xfails if the condition key equals the condition value.
+    inconsistent across networks. Skips if the condition key equals the condition value.
 
     Parameters
     ----------
@@ -292,7 +295,7 @@ def require_config(nc, *keys, **condition):
     *keys
         Key path into n.meta, e.g. "mods", "net_zero_electricity".
     **condition
-        Single keyword argument specifying the xfail condition, e.g. enable=False.
+        Single keyword argument specifying the skip condition, e.g. enable=False.
 
     Returns
     -------
@@ -337,11 +340,32 @@ def require_config(nc, *keys, **condition):
     if cond_key is not None and cond_key not in cfg:
         raise ValueError(f"config '{key_repr}' does not contain key '{cond_key}'")
 
-    # expect fail (=xfail) if config is set to the condition value
+    # the feature under test is switched off
     if cond_key is not None and cfg[cond_key] == cond_val:
-        pytest.xfail(f"config '{'.'.join(keys)}.{cond_key}' == {cond_val!r}")
+        pytest.skip(f"config '{key_repr}.{cond_key}' == {cond_val!r}")
 
     return cfg
+
+
+def require_resolution(nc: NetworkCollection) -> None:
+    """
+    Skip a check of peaks, storage rates, dispatch or prices on a coarse run.
+
+    Such a check needs at least the time steps of ``1460seg``. The mean step
+    decides, because single segments are longer than the mean.
+
+    Parameters
+    ----------
+    nc
+        Collection of solved networks.
+    """
+    for n in nc.networks:
+        mean_step = n.snapshot_weightings["generators"].sum() / len(n.snapshots)
+        if mean_step > MAX_MEAN_STEP_HOURS:
+            pytest.skip(
+                f"resolution: the mean time step of {mean_step:.1f} h is coarser "
+                "than 1460seg"
+            )
 
 
 @pytest.fixture(scope="session")
@@ -429,6 +453,13 @@ def pytest_addoption(parser):
 
 # --- START: Block Maintained by PyPSA-AT ---
 # AT marker and its automatic use for tests of solved networks
+def pytest_report_header(config) -> str | None:
+    """Name the result folder of the AT tests at the top of the test output."""
+    if result_path := config.getoption("result_path"):
+        return f"AT tests run on the results in {result_path}"
+    return None
+
+
 def pytest_configure(config):
     """Register custom markers."""
     config.addinivalue_line(
