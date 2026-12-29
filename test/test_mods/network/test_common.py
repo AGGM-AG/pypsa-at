@@ -26,6 +26,8 @@ def test_no_load_supply(nc):
     emissions. This is an upstream design pattern, not energy supply, but
     ``statistics.supply`` cannot distinguish the bus unit and reports it.
     See ``scripts/prepare_sector_network.py`` (upstream) for the construction.
+
+    Verifies F-SC-05-REQ-01.
     """
     load_supply = nc.statistics.supply(
         components="Load", groupby=["location", "carrier"]
@@ -41,9 +43,12 @@ def test_no_load_supply(nc):
 
 def test_constant_buses_topology(nc):
     """
-    Needs a filter because retired technologies and their buses vanish.
+    The buses of the regulated fuels are the same in every horizon.
 
-    todo: docstring + explanation why this is needed
+    Technical check without a requirement: the constraints in
+    ``mods.constraints.eag`` find the fuels by their bus carrier, so a bus missing
+    in a later horizon would leave its fuel use out unnoticed. Other buses vanish
+    with retired technologies.
     """
     fuels = require_config(nc, "mods", "rg_domestic_fuels", "fuels")  # noqa
     expr = "carrier.isin(@fuels)"
@@ -64,6 +69,7 @@ def test_one_vintage_asset_per_build_year(nc):
     ``register_extendable_nuclear`` picks the newest vintage per location with
     ``build_year.idxmax()``, which is only well-defined when no two vintages of a
     location share a build year. This guards that invariant against regressions.
+    It is a technical check without a requirement.
 
     Transport assets are excluded: they are not sited at a single location and
     legitimately repeat an endpoint location.

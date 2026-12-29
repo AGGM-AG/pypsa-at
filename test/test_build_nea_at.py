@@ -245,4 +245,5 @@ def test_edition_version_needs_year_and_upload_number(version):
 
 
 def test_later_upload_of_the_same_edition_passes():
-    bna.check_edition(edition(list(bna.NUTS2_CODES.values()), [2025]), "2025-v2")
+    table = edition(list(bna.NUTS2_CODES.values()), [2025])
+    assert bna.check_edition(table, "2025-v2") is None

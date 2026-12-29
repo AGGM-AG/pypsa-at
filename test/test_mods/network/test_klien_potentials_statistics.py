@@ -36,6 +36,8 @@ def test_klien_potentials(nc, run_resource):
     clamps p_nom_max to the installed value; expected uses max(KLIEN, installed) to
     handle this case, mirroring the TYNDP test pattern.
     Only AT regions are compared. Skips when no KLIEN technologies are configured.
+
+    Verifies F-RE-02-REQ-01, F-RE-02-REQ-02.
     """
     klien_cfg = require_config(nc, "mods", "klien_potential_limits", enable=False)
     technologies = klien_cfg["technologies"]

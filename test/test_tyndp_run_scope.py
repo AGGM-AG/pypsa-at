@@ -107,6 +107,11 @@ def test_every_reader_of_the_extract_gets_the_run_scenario():
 
 
 def test_solved_network_records_the_tyndp_data(nc: NetworkCollection) -> None:
+    """
+    The solved network records the TYNDP edition and scenario of its run.
+
+    Verifies F-OT-02-REQ-02.
+    """
     require_config(nc, "mods", "tyndp", enable=False)
     for name in nc.index:
         n = nc[name]

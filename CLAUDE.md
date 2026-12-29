@@ -290,6 +290,25 @@ A few top-level files (`test_base_network.py`, `test_build_shapes.py`,
 `pytest.ini` puts `.`, `scripts`, `scripts/pypsa-at` and `scripts/open-tyndp` on
 `pythonpath`, so import script modules directly — no `sys.path` juggling in test files.
 
+Which checks run when. A feature that adds a check to CI adds it here and in F-EQ-01-REQ-01:
+
+| When | What runs |
+|---|---|
+| Pre-commit | Lint and format checks |
+| Every pull request and daily on `main` | Unit tests; AT10 test configuration (`config/test/config.at10.yaml`) solved with the AT tests on its networks. On a draft the AT10 run waits until the pull request is ready |
+| Weekly and in every upstream update | `pixi run check-upstream-edits` |
+| Locally before a result-changing pull request | Default configuration at 365H with the baseline scenario `AT_KN2040`: `pixi run workflow` |
+| Before a release | 365H solve of the four clusterings; 3H run of the baseline |
+| Regular runs on `main` | Baseline at `1460seg` and 3H |
+
+Run the baseline at `1460seg` or `3h` locally (needs Gurobi). The helper overwrites
+`config/config.at.yaml`; do not commit that change:
+
+```bash
+pixi run python scripts/pypsa-at/configure_run.py --clustering AT35DE5 --resolution 1460seg --solver gurobi --scenario AT_KN2040 --randomize false
+pixi run workflow
+```
+
 **Unit tests** — test small isolated logic
 **Integration tests** — validate business logic (`mods/`) or end-to-end results
 
@@ -299,6 +318,23 @@ without it, AT tests fall back to the newest result folder and warn:
 ```bash
 pixi run pytest test/test_mods/ --result-path=results/{prefix}/{scenario}
 ```
+
+Rules for every test (`test/test_test_rules.py` checks the expected failures and assertions):
+
+- A pull request that changes behaviour in `mods/`, `scripts/pypsa-at/` or `evals/` adds or
+  changes the test for it, or says in its description why none is possible
+- The docstring of an AT test names the requirement it verifies, e.g. `Verifies F-GG-06-REQ-01.`
+  A technical check without a requirement says so and names what relies on it.
+  Requirement IDs stay out of docstrings in production code
+- A test checks the guarantee of a requirement, not the code's own inputs, and asserts something
+- A test of a switched-off feature skips with the reason: `require_config(nc, ..., enable=False)`
+- A test of peaks, storage rates, dispatch, full-load hours or prices over time calls
+  `require_resolution(nc)`, which skips on runs coarser than `1460seg`
+- A known defect is a strict expected failure for one version, so it fails again after the next
+  version change: `@pytest.mark.xfail(PYPSA_AT_VERSION == "0.1.0-alpha", strict=True,
+  reason="F-WF-08: ...")`, with `PYPSA_AT_VERSION` from `test/reference_values.py`
+
+Style:
 
 - Use `tmp_path` (pytest built-in) for temporary files; no manual cleanup needed
 - Compare DataFrames with `.compare()`: `assert df_out.compare(df_expected).empty`

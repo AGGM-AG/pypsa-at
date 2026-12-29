@@ -259,6 +259,11 @@ def _snakemake(report_tables: dict[str, str]) -> SimpleNamespace:
 
 
 def test_solved_networks_carry_their_provenance(nc):
+    """
+    Every solved network names the commit and repository it was built from.
+
+    Verifies F-SC-08-REQ-01.
+    """
     for year, n in nc.networks.items():
         provenance = n.meta["provenance"]
         assert re.fullmatch(r"[0-9a-f]{40}", provenance["commit"]), year
@@ -267,6 +272,11 @@ def test_solved_networks_carry_their_provenance(nc):
 
 
 def test_solved_networks_carry_only_report_tables(nc):
+    """
+    The tables attached to a solved network are exactly the report tables.
+
+    Verifies F-SC-08-REQ-01.
+    """
     for year, n in nc.networks.items():
         assert set(n.meta["resources"]) == _report_table_names(), year
 

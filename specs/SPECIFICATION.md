@@ -587,11 +587,11 @@ reproducibility in [Engineering quality](domains/engineering.md) ([F-EQ-07](FEAT
 
 ### 11.1 Testing strategy
 *Intent:* Unit tests without a run, AT-marked integration tests that report their result folder,
-reference-value tests with hard-coded sourced numbers ([F-VC-05](FEATURE-MAP.md#f-vc-05)), each [T] requirement mapped to
-a named test and each AT integration test to a requirement ([F-EQ-01](FEATURE-MAP.md#f-eq-01)). A fixed test
+reference-value tests with hard-coded sourced numbers ([F-VC-05](FEATURE-MAP.md#f-vc-05)), and
+AT integration tests that name their requirement ([F-EQ-01](FEATURE-MAP.md#f-eq-01)). A fixed test
 matrix (pre-commit, every pull request and daily, locally, before a release) with the AT10 test
 configuration in CI and the default configuration at 365H for local checks. Known defects fail CI until fixed and become version-bound expected failures at a
-release; unit-test coverage is reported. Every PyPSA-AT
+release, before the first release for the development version; unit-test coverage is reported. Every PyPSA-AT
 constraint has its shadow prices in the network ([F-EQ-21](FEATURE-MAP.md#f-eq-21)). The AT10 CI run and the regular runs
 on `main` pin the objective per horizon to reveal result changes and drift ([F-EQ-17](FEATURE-MAP.md#f-eq-17)).
 
