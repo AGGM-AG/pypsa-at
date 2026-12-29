@@ -1059,9 +1059,10 @@ def test_layout_styler_set_base_layout(minimal_layout_cfg):
 
 
 def test_layout_styler_apply_does_not_raise(minimal_layout_cfg):
-    """LayoutStyler.apply completes without error for an empty figure."""
+    """LayoutStyler.apply styles an empty figure without error."""
     fig = go.Figure()
     LayoutStyler(minimal_layout_cfg).apply(fig)
+    assert fig.layout.xaxis.title.text == "Year"
 
 
 # ---------------------------------------------------------------------------

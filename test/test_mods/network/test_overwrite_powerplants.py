@@ -289,6 +289,8 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
     """
     Compare expected biogas capacities in each node with
     biogas CHP capacity of links in the base year network
+
+    Verifies F-BM-04-REQ-01.
     """
     require_config(nc, "mods", "add_biogas_to_power_plants_AT", enable=False)
     # Existing biogas CHP links are not extendable, so the solved base year

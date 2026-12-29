@@ -17,6 +17,8 @@ def test_no_upstream_green_imports(nc):
     """
     F-H2-01, F-SF-08: with sector.imports off, no upstream import component is
     in the network; the only ``import H2`` generators are TYNDP corridors.
+
+    Verifies F-H2-01-REQ-04.
     """
     if require_config(nc, "sector", "imports", "enable"):
         pytest.skip("sector.imports is enabled in this run.")
@@ -36,11 +38,13 @@ def test_h2_import_configuration_matches_csv(nc, project_root):
     """
     Cross-reference H2 import buses, generators, and links in the solved network
     against the TYNDP CSV used to build them, verifying exact attribute values.
+
+    Verifies F-H2-01-REQ-01.
     """
     require_config(nc, "mods", "tyndp_h2_imports", enable=False)
     h2_tyndp = require_config(nc, "sector", "h2_topology_tyndp")
     if not h2_tyndp:
-        pytest.xfail("sector.h2_topology_tyndp not enabled.")
+        pytest.skip("sector.h2_topology_tyndp not enabled.")
 
     for year, n in nc.networks.items():
         # load the same CSV that prepare_sector_network.py consumed for this horizon

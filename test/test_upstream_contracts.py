@@ -257,7 +257,7 @@ class TestUpstreamMarkerArguments:
         mark = pytest.mark.upstream_workaround(
             domain="GG", upstream="#1", location="x.py", removal="fixed"
         ).mark
-        check_upstream_markers([self.item(mark)])
+        assert check_upstream_markers([self.item(mark)]) is None
 
     def test_missing_removal_condition_fails(self):
         mark = pytest.mark.upstream_workaround(

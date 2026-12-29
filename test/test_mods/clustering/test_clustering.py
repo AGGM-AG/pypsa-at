@@ -106,11 +106,11 @@ class TestMapDeNuts1ToDe5:
 def test_custom_clustering(nc, reduced_network_relaxed):
     """
     Make sure the custom clustering yields the expected regions.
+
+    Verifies F-SP-01-REQ-02.
     """
     if reduced_network_relaxed:
-        pytest.xfail(
-            "Testrun has different countries and is expected to fail this test."
-        )
+        pytest.skip("The reduced network has different countries and regions.")
     clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
     for n in nc:
         locations = n.buses.location.unique()

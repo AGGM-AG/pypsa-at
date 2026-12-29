@@ -19,6 +19,7 @@ BASE_YEAR = 2025
 
 
 def test_heat_loads_match_recalibrated_input(nc, run_resource):
+    """The Austrian heat Loads equal the recalibrated heat demand (F-HT-02-REQ-06)."""
     apply_at_demand = require_config(nc, "demand", "heat", "apply_at_demand")
     if not apply_at_demand:
         pytest.skip("No at heat demand applied.")
@@ -120,6 +121,7 @@ def test_heat_path_against_uba_rep0995(
             },
         }
     )
+    assert report["model TWh"].gt(0).all()
     record_property("heat_path_vs_uba_rep0995", report.to_dict())
     logger.info(
         "Austrian heat path (space heat + hot water, Heat Map) vs. UBA REP-0995 "

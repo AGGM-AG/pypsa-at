@@ -26,6 +26,8 @@ def test_no_load_supply(nc):
     emissions. This is an upstream design pattern, not energy supply, but
     ``statistics.supply`` cannot distinguish the bus unit and reports it.
     See ``scripts/prepare_sector_network.py`` (upstream) for the construction.
+
+    Verifies F-SC-05-REQ-01.
     """
     load_supply = nc.statistics.supply(
         components="Load", groupby=["location", "carrier"]

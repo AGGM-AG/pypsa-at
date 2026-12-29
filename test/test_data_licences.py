@@ -252,6 +252,11 @@ def test_each_scenario_carries_its_own_licence(tmp_path: Path) -> None:
 
 
 def test_solved_networks_state_their_licence(nc: Any) -> None:
+    """
+    Every solved network states the licence that follows from its inputs.
+
+    Verifies F-DA-09-REQ-03.
+    """
     for year, n in nc.networks.items():
         block = network_config(n)["mods"]["electricity_base_load"]
         marked = block["enable"] and block["distribution_key"] == "energiemosaik"
@@ -280,7 +285,11 @@ def _forbidden_in_paid_study(licence: dict[str, Any]) -> list[str]:
 
 
 def test_paid_study_reads_no_forbidden_source(nc: Any) -> None:
-    """Fails for a solved paid study with data that may not be used commercially."""
+    """
+    Fails for a solved paid study with data that may not be used commercially.
+
+    Verifies F-DA-09-REQ-04.
+    """
     forbidden = {
         year: sources
         for year, n in nc.networks.items()

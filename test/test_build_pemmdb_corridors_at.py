@@ -136,7 +136,11 @@ def test_bands_are_summed_per_location():
 
 
 def test_pemmdb_rows_equal_the_bands(nc: NetworkCollection, project_root: Path) -> None:
-    """Every PEMMDB row equals the summed band of its location in a TYNDP year."""
+    """
+    Every PEMMDB row equals the summed band of its location in a TYNDP year.
+
+    Verifies F-SC-02-REQ-01.
+    """
     require_config(nc, "mods", "PEMMDB_corridors", enable=False)
     n = nc[nc.index[0]]
     config = network_config(n)

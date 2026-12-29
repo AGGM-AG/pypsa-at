@@ -29,6 +29,8 @@ def test_hydro_capacity_never_decreases(nc):
 
     Vintages below ``existing_capacities.threshold_capacity`` are dropped by
     ``add_brownfield``, so a decrease of at most that size is allowed.
+
+    Verifies F-HY-08-REQ-01, F-HY-09-REQ-01.
     """
     threshold = max(
         network_config(n)["existing_capacities"]["threshold_capacity"]
@@ -101,10 +103,12 @@ def test_inflows_match_pemmdb_totals(nc, project_root):
     """
     Check that inflow (ROR, PHS, hydro) aggregated
     by country match the total inflows from PEMMDB per country.
+
+    Verifies F-HY-02-REQ-03.
     """
     renewable_carriers = require_config(nc, "electricity", "renewable_carriers")
     if not renewable_carriers:
-        pytest.xfail(f"electricity.renewable_carriers is set to {renewable_carriers}.")
+        pytest.skip(f"electricity.renewable_carriers is set to {renewable_carriers}.")
     if "hydro" not in renewable_carriers:
         pytest.skip("No hydro components in network, skipping")
 
@@ -149,7 +153,11 @@ def test_inflows_match_pemmdb_totals(nc, project_root):
 
 
 def test_ror_vintages_inherit_the_fleet_profile(nc):
-    """Every run-of-river vintage runs at most at the fleet's availability of its bus."""
+    """
+    Every run-of-river vintage runs at most at the fleet's availability of its bus.
+
+    Verifies F-HY-08-REQ-01.
+    """
     for year, n in nc.networks.items():
         ror = n.generators[n.generators.carrier == "ror"]
         vintages = ror.index[ror.index.str.contains(r"-\d{4}$")]

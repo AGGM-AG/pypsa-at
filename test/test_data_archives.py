@@ -137,7 +137,8 @@ def test_registry_is_listed_after_the_upstream_file() -> None:
 
 
 def test_registry_passes_the_upstream_schema() -> None:
-    VersionsSchema.validate(_load_data_version(AT_REGISTRY, validate=False))
+    registry = _load_data_version(AT_REGISTRY, validate=False)
+    assert not VersionsSchema.validate(registry).empty
 
 
 def test_loader_drops_only_the_at_columns(tmp_path: Path) -> None:
