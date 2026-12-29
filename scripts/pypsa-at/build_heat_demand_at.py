@@ -2,7 +2,40 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build annual Austrian NUTS3 heat demand from raster heatmaps."""
+"""
+Build annual Austrian NUTS3 heat demand from raster heatmaps.
+
+Rule
+----
+build_heat_demand_at
+
+Input
+-----
+nuts3_shapes : geojson
+    NUTS3 regions with the clustering levels, from ``modify_nuts3_shapes_at``.
+heatmaps : list of tif
+    Heat demand rasters of the Austrian Heat Map for 2021, 2030 and 2050, from
+    ``retrieve_heat_demand_at``.
+
+Params
+------
+planning_horizons : list of int
+    Horizons of the run.
+base_year : int
+    Year of the NEA; built even when it is no horizon.
+clustering : str
+    Custom clustering, which sets the Austrian NUTS level of the regions.
+
+Output
+------
+heat_demand : csv
+    Heat demand in MWh per region and year. Read by
+    ``recalibrate_heat_demand_at``.
+
+See Also
+--------
+mods.demand.heat_map.aggregate_heatmap
+"""
 
 import logging
 
@@ -10,7 +43,7 @@ import geopandas as gpd
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.demand.heat_map import aggregate_heatmap
+from mods import aggregate_heatmap
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)

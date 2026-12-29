@@ -7,6 +7,33 @@ Replace the Austrian district-heat shares and urban fractions.
 
 The heat buses and Loads read one table and the existing heating stock another
 one. Both get the same Austrian shares; the other countries stay unchanged.
+
+Rule
+----
+modify_district_heat_share_at
+
+Input
+-----
+district_heat_share_at : csv
+    Austrian shares per region and horizon, from ``recalibrate_heat_demand_at``.
+district_heat_share : csv
+    Shares of all regions for the Loads, from ``modify_district_heat_share``.
+stock : csv
+    Shares of all regions for the heating stock, from
+    ``build_district_heat_share``.
+
+Wildcards
+---------
+horizon : int
+    Planning horizon.
+
+Output
+------
+district_heat_share : csv
+    Shares with the Austrian rows replaced. Read by ``compose_network_at``.
+stock : csv
+    Stock shares with the Austrian rows replaced. Read by
+    ``build_existing_heating_distribution_at``.
 """
 
 import pandas as pd

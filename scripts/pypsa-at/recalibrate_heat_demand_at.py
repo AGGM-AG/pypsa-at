@@ -12,6 +12,61 @@ corrected from the weather of the NEA year to the weather year of the run.
 After the base year, building heat follows the Austrian Heat Map and
 agriculture heat the UBA agriculture path. District heat starts at the NEA value
 of each Bundesland and grows towards the economic potential of the Heat Map.
+
+Rule
+----
+recalibrate_heat_demand_at
+
+Input
+-----
+heat_demand : csv
+    Heat Map demand per region and year, from ``build_heat_demand_at``.
+district_heat_potential : csv
+    Potential shares and network list per region, from
+    ``build_district_heat_potential_at``.
+nea_at : csv
+    Nutzenergieanalyse of Statistik Austria, from ``retrieve_nea_at``.
+nuts3_shapes : geojson
+    NUTS3 regions with the clustering levels, from ``modify_nuts3_shapes_at``.
+heating_efficiencies : csv
+    Efficiencies of the existing boilers, from ``build_energy_totals``.
+energy_totals : csv
+    Energy totals per region, from ``build_population_weighted_energy_totals``.
+heat_totals : csv
+    Heat totals per region, from ``build_population_weighted_energy_totals``.
+urban_fraction : list of csv
+    Urban fractions per horizon, from ``modify_district_heat_share``.
+
+Params
+------
+planning_horizons : list of int
+    Horizons of the run.
+cluster_heat_buses : bool
+    Whether residential and services heat share their buses.
+modify_nuts3_shapes : str
+    Custom clustering, which sets the Austrian NUTS level of the regions.
+heat_demand : dict
+    Settings of ``mods.demand.update_heat_nea``.
+energy_totals_year : int
+    Year of the efficiencies.
+snapshots : dict
+    Time range of the run, which sets the weather years.
+drop_leap_day : bool
+    Whether 29 February is left out.
+
+Output
+------
+heat_demand : csv
+    Heat demand in MWh per year, region and carrier. Read by
+    ``compose_network_at``.
+district_heat_share : csv
+    District-heat share and urban fraction per region and horizon. Read by
+    ``modify_district_heat_share_at`` and ``compose_network_at``.
+
+See Also
+--------
+mods.demand.heat_demand.boiler_efficiencies
+mods.demand.heat_demand.degree_day_ratio
 """
 
 import logging

@@ -10,6 +10,37 @@ with the heat demand of each area and the part that district heat can supply.
 Both are summed per region and divided by the heat demand of the raster of the
 same year and scenario. The network list of the Heat Map says which regions have
 district heat today.
+
+Rule
+----
+build_district_heat_potential_at
+
+Input
+-----
+nuts3_shapes : geojson
+    NUTS3 regions with the clustering levels, from ``modify_nuts3_shapes_at``.
+heatmap : tif
+    Heat demand raster of 2050, from ``retrieve_heat_demand_at``.
+areas : gml
+    Economic district-heat areas of 2050, from
+    ``retrieve_district_heat_areas_<layer>_at``.
+networks : csv
+    Existing district-heat networks, from ``retrieve_district_heat_networks_at``.
+
+Params
+------
+clustering : str
+    Custom clustering, which sets the Austrian NUTS level of the regions.
+
+Output
+------
+potential : csv
+    Potential and heat demand of the areas as shares of the heat demand, and
+    ``has_network``, per region. Read by ``recalibrate_heat_demand_at``.
+
+See Also
+--------
+mods.demand.heat_map.aggregate_heatmap
 """
 
 import logging
@@ -18,7 +49,7 @@ import geopandas as gpd
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.demand.heat_map import aggregate_heatmap
+from mods import aggregate_heatmap
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)
