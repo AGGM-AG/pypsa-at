@@ -484,7 +484,7 @@ run outputs (§1.3).
 - **AT validation report**: the AT integration tests run on every solved run and publish an
   HTML report ([F-WF-06](FEATURE-MAP.md#f-wf-06), [F-EQ-01](FEATURE-MAP.md#f-eq-01)).
 
-*Non-goals:* views, plots, maps and their rendering (§1.3); the comparison of scenarios, which
+*Non-goals:* views, plots, maps and their rendering (§1.3); the comparison of several scenarios, which
 `pypsa-at-views` makes from several stores.
 
 Requirements: [Workflow and configuration](domains/workflow.md) ([F-WF-03](FEATURE-MAP.md#f-wf-03), [F-WF-04](FEATURE-MAP.md#f-wf-04), [F-WF-06](FEATURE-MAP.md#f-wf-06),
