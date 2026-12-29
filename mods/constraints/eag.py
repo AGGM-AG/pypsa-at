@@ -17,6 +17,7 @@ import pypsa
 from linopy import Constraint
 from snakemake.script import Snakemake
 
+from mods.constants import GAS_BUS_CARRIERS
 from mods.constraints.regulatory import (
     LOCATION,
     active_targets,
@@ -85,6 +86,8 @@ def constraint_renewable_balance(
         if fuels_count_as_renewable(fuels_cfg, investment_year)
         else []
     )
+    if "gas" in green_fuels:
+        green_fuels = [*green_fuels, *GAS_BUS_CARRIERS]
     targets = checked_targets("rg_renewable_balance", cfg)
     for start_year, share in active_targets(targets, investment_year).items():
         logger.info(
@@ -508,9 +511,10 @@ def _add_green_gas_production_constraint(
     """
     Require domestic green methane production >= share x gas consumed for electricity.
 
-    LHS: links where name starts with country, bus1 in AT gas buses, and
-    bus0 carrier != "gas".  Captures biogas-to-gas, biogas-to-gas CC, Sabatier.
-    Excludes EU->AT gas imports (bus0 carrier also "gas") and pipelines.
+    LHS: links where name starts with country, bus1 in AT gas buses of either
+    pressure level, and bus0 not on a gas bus.  Captures biogas-to-gas,
+    biogas-to-gas CC, Sabatier.  Excludes EU->AT gas imports (bus0 carrier also
+    "gas"), pipelines, and the Links between the two pressure levels.
 
     Sabatier (H2 → gas) IS counted as green gas; its green-ness is enforced by
     :func:`_add_hydrogen_production_constraint`, which requires the H2 it
@@ -549,7 +553,9 @@ def _add_green_gas_production_constraint(
     non_energy_buses = n.buses[
         n.buses.carrier.isin(["co2", "co2 stored", "process emissions"])
     ].index
-    gas_buses = n.buses.query("country == @country & carrier == 'gas'").index
+    gas_buses = n.buses.query(
+        "country == @country & carrier in @GAS_BUS_CARRIERS"
+    ).index
 
     if gas_buses.empty:
         logger.info(f"No gas buses for {country}: no gas for electricity to cover.")
@@ -559,7 +565,7 @@ def _add_green_gas_production_constraint(
     output_ports = (1, 2, 3, 4)
 
     # LHS: domestic green gas producers
-    bus0_is_not_gas = links["bus0"].map(n.buses["carrier"]) != "gas"  # noqa
+    bus0_is_not_gas = ~links["bus0"].map(n.buses["carrier"]).isin(GAS_BUS_CARRIERS)  # noqa
     idx_green_gas = links.query("bus1 in @gas_buses & @bus0_is_not_gas").index
     # Assumes all gas producers supply at bus1 (verified and tested for
     # current PyPSA-Eur carriers: biogas to gas, biogas to gas CC, Sabatier).

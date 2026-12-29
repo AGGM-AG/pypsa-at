@@ -56,7 +56,7 @@ logger = logging.getLogger(__file__)
 GROUPS = {
     # the order of keys implicitly determines the vertical (y) alignment of nodes
     "Electricity": ["AC", "low voltage", "EV battery", "battery", "home battery"],
-    "Methane": ["gas", "gas for industry"],
+    "Methane": ["gas", "gas low pressure", "gas for industry"],
     "Heat": [
         "rural heat",
         "urban central heat",
@@ -377,6 +377,7 @@ class SankeyChart:
                 "Transmission Losses",
                 "gas pipeline",
                 "gas pipeline new",
+                "gas distribution compressor",
                 "H2 pipeline",
                 "H2 pipeline (Kernnetz)",
                 "H2 pipeline retrofitted",
@@ -453,7 +454,7 @@ class SankeyChart:
         imports, transformation through power plants and industrial processes,
         and consumption by sectors with loop detection for gas-to-gas processes.
         """
-        bus_carrier = "gas"
+        bus_carrier = ["gas", "gas low pressure"]
         name = "METHANE"
         color = self.nodes.loc[f"{name}_PRIMARY_IN", "color"]
         import_ = filter_by(

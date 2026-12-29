@@ -47,6 +47,7 @@ PAID = {"mods": {"paid_study": {"enable": True}}}
 # Files in data/pypsa-at/ that hold AGGM modelling decisions: they need no
 # registry row. Any other file there is a data source.
 MODELLING_DECISIONS = {
+    "AGGM_gas_distribution_grid_AT35.csv",  # interim estimate
     "custom_costs.csv",
     "electricity_network_overrides.csv",
     "gas_powerplant_overrides_AT.csv",
