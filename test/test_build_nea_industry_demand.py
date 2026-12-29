@@ -7,7 +7,7 @@
 import ast
 from pathlib import Path
 
-import build_nea_industry_demand as bni
+import build_industrial_demand_overrides_at as bni
 import pandas as pd
 import pytest
 

@@ -1494,13 +1494,14 @@ existing constraints.
 **User story.** As a reviewer, I want CI to flag functions that are too complex, so that I do
 not have to judge complexity by eye.
 
-**Description.** A pull request fails when it adds or changes a function in `mods/`,
-`scripts/pypsa-at/` or `evals/` whose cognitive complexity, measured with `complexipy`,
-exceeds 10.
+**Description.** A pull request fails when it adds a function in `mods/`, `scripts/pypsa-at/` or
+`evals/` whose cognitive complexity, measured with `complexipy`, exceeds 10, or when it makes a
+function more complex so that it ends above 10.
 
 **Acceptance criteria.**
-1. A pull request that adds or changes a function in `mods/`, `scripts/pypsa-at/` or `evals/`
-   with cognitive complexity above 10 fails a required check. [T]
+1. A pull request that adds a function in `mods/`, `scripts/pypsa-at/` or `evals/` with cognitive
+   complexity above 10, or makes a function more complex so that it ends above 10, fails a
+   required check. [T]
 2. Functions the pull request does not touch are not checked. [T]
 
 **Rationale and sources.** complexipy, https://github.com/rohaquinlop/complexipy.
@@ -1517,18 +1518,21 @@ exceeds 10.
 orchestrators, so that I can restructure the inside of `mods/` without breaking scripts.
 
 **Description.** Code outside `mods/` imports only the names listed in `mods.__all__`; the tests
-in `test/` are exempt, because they test the internals. `mods/` depends only on libraries and
-its own subpackages and imports nothing from `scripts/` or `evals/`. For the MVP only `mods`
-has a declared boundary. A `tach` check enforces the boundaries in CI.
+in `test/` are exempt, because they test the internals. `mods/` depends only on libraries, its
+own subpackages and the upstream functions in `scripts/` that the `tach` configuration lists; it
+imports nothing from `scripts/pypsa-at/` or `evals/`. For the MVP only `mods` has a declared
+boundary. A `tach` check enforces the boundaries in CI.
 
 **Acceptance criteria.**
 1. A `tach` configuration in the repository declares `mods` with `mods.__all__` as its public
    interface and exempts `test/`. [I]
 2. An import from outside `mods/` and `test/` of a name not in `mods.__all__` fails a required
    check. [T]
-3. An import of `scripts/` or `evals/` code inside `mods/` fails a required check. [T]
+3. An import inside `mods/` of `scripts/pypsa-at/` or `evals/` code, or of an upstream module of
+   `scripts/` that the `tach` configuration does not list, fails a required check. [T]
 
-**Rationale and sources.** tach documentation, https://docs.gauge.sh/.
+**Rationale and sources.** Upstream functions are imported instead of copied, so that
+upstream fixes reach PyPSA-AT. tach documentation, https://docs.gauge.sh/.
 
 **Benefit / effort.** Low: stable module boundaries; results do not change. Low: one `tach` configuration.
 

@@ -15,7 +15,7 @@ rule build_industrial_demand_overrides_at:
         nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
         industrial_distribution_key=resources("industrial_distribution_key.csv"),
-        code_files=at_code(scripts("pypsa-at/build_nea_industry_demand.py")),
+        code_files=at_code(scripts("pypsa-at/build_industrial_demand_overrides_at.py")),
     output:
         industrial_demand_overrides=resources("industrial_demand_overrides.csv"),
         excluded=resources("industrial_demand_overrides_excluded.csv"),
@@ -39,7 +39,7 @@ rule build_industrial_demand_overrides_at:
     message:
         "Building annual industrial demand overrides from NEA data"
     script:
-        scripts("pypsa-at/build_nea_industry_demand.py")
+        scripts("pypsa-at/build_industrial_demand_overrides_at.py")
 
 
 # AT-owned adaptation of the (not yet merged) PyPSA-Eur PR #1875 "Temporal
@@ -84,7 +84,7 @@ if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):
         message:
             "Building normalized hourly industry demand profiles"
         script:
-            scripts("pypsa-at/build_industrial_demand_profiles.py")
+            scripts("pypsa-at/build_industrial_demand_profiles_at.py")
 
 
 # --- AT gas network ----------------------------------------------------------

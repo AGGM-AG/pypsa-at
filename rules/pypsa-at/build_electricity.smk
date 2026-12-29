@@ -536,7 +536,7 @@ rule overwrite_powerplants_at:
             config_provider("mods", "update_gas_capacities_AT", "enable"),
             resources("gas_calibration_targets_AT.csv"),
         ),
-        code_files=at_code(scripts("pypsa-at/overwrite_powerplants.py")),
+        code_files=at_code(scripts("pypsa-at/overwrite_powerplants_at.py")),
     output:
         powerplants=resources("powerplants.csv"),
         biogas_plants=resources("biogas_plants_at.csv"),
@@ -565,7 +565,7 @@ rule overwrite_powerplants_at:
     message:
         "Overriding power plant attributes."
     script:
-        scripts("pypsa-at/overwrite_powerplants.py")
+        scripts("pypsa-at/overwrite_powerplants_at.py")
 
 
 # --- AT electricity datasets -------------------------------------------------
@@ -783,7 +783,7 @@ rule build_hydro_inflow_targets_at:
     message:
         "Building KLIEN-calibrated Austrian hydro inflow targets per region"
     script:
-        scripts("pypsa-at/build_hydro_inflow_targets.py")
+        scripts("pypsa-at/build_hydro_inflow_targets_at.py")
 
 
 rule build_klien_ror_corridor_at:

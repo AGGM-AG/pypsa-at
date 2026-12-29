@@ -6,7 +6,7 @@
 
 import pandas as pd
 import pytest
-from overwrite_powerplants import (
+from overwrite_powerplants_at import (
     KLEINWASSERKRAFT_NAME_PREFIX,
     add_kleinwasserkraft_to_power_plants_at,
 )
@@ -136,7 +136,7 @@ def missing_plants_file(tmp_path) -> str:
 
 
 def test_missing_plants_added_with_coordinates(ppl, missing_plants_file):
-    from overwrite_powerplants import add_missing_hydro_plants_at
+    from overwrite_powerplants_at import add_missing_hydro_plants_at
 
     out = add_missing_hydro_plants_at(ppl, missing_plants_file)
     added = out[out["Name"].isin(["Ottenstein", "Dobra Krumau"])]
@@ -152,7 +152,7 @@ def test_missing_plants_added_with_coordinates(ppl, missing_plants_file):
 
 
 def test_missing_plants_clash_raises(ppl, missing_plants_file):
-    from overwrite_powerplants import add_missing_hydro_plants_at
+    from overwrite_powerplants_at import add_missing_hydro_plants_at
 
     clashing = ppl.assign(Name="Ottenstein")
     with pytest.raises(ValueError, match="already exist"):
@@ -160,7 +160,7 @@ def test_missing_plants_clash_raises(ppl, missing_plants_file):
 
 
 def test_missing_plants_buses_follow_at10_clustering(ppl, missing_plants_file):
-    from overwrite_powerplants import add_missing_hydro_plants_at
+    from overwrite_powerplants_at import add_missing_hydro_plants_at
 
     out = add_missing_hydro_plants_at(ppl, missing_plants_file, clustering="AT10DE5")
     added = out[out["Name"].isin(["Ottenstein", "Dobra Krumau"])]
@@ -171,7 +171,7 @@ def test_curated_small_plant_survives_register_replacement(
     ppl, anlagenregister_plants_file, postal_to_nuts_file, tmp_path
 ):
     """The register step drops AT run-of-river plants <= 10 MW; curated plants come after."""
-    from overwrite_powerplants import (
+    from overwrite_powerplants_at import (
         add_kleinwasserkraft_to_power_plants_at,
         add_missing_hydro_plants_at,
     )
@@ -223,7 +223,7 @@ def grenzkraftwerke_file(tmp_path) -> str:
 def test_grenzkraftwerke_scaled_to_treaty_share_and_german_half_added(
     grenzkraftwerke_file,
 ):
-    from overwrite_powerplants import apply_grenzkraftwerke_shares_at
+    from overwrite_powerplants_at import apply_grenzkraftwerke_shares_at
 
     ppl = pd.DataFrame(
         {
@@ -245,7 +245,7 @@ def test_grenzkraftwerke_scaled_to_treaty_share_and_german_half_added(
 
 
 def test_grenzkraftwerke_add_raises_when_plant_exists(grenzkraftwerke_file):
-    from overwrite_powerplants import apply_grenzkraftwerke_shares_at
+    from overwrite_powerplants_at import apply_grenzkraftwerke_shares_at
 
     ppl = pd.DataFrame(
         {
@@ -262,7 +262,7 @@ def test_grenzkraftwerke_add_raises_when_plant_exists(grenzkraftwerke_file):
 
 
 def test_kleinwasserkraft_scaled_to_bestandsstatistik_anchor(monkeypatch):
-    import overwrite_powerplants as op
+    import overwrite_powerplants_at as op
 
     ppl = pd.DataFrame(
         {
@@ -333,7 +333,7 @@ def _plant(capacity: float) -> pd.DataFrame:
 
 
 def test_klien_residual_plant_fills_the_catchment_capacity(residual_inputs):
-    from overwrite_powerplants import (
+    from overwrite_powerplants_at import (
         KLIEN_RESIDUAL_NAME_PREFIX,
         add_klien_residual_plants_at,
     )
@@ -351,7 +351,7 @@ def test_klien_residual_plant_fills_the_catchment_capacity(residual_inputs):
 
 
 def test_klien_residual_plant_absent_when_catchment_is_covered(residual_inputs):
-    from overwrite_powerplants import add_klien_residual_plants_at
+    from overwrite_powerplants_at import add_klien_residual_plants_at
 
     out, residual = add_klien_residual_plants_at(_plant(100.0), **residual_inputs)
 
@@ -360,7 +360,7 @@ def test_klien_residual_plant_absent_when_catchment_is_covered(residual_inputs):
 
 
 def test_reclassification_relocates_plant_when_new_location_given(tmp_path):
-    from overwrite_powerplants import reclassify_hydro_technologies_at
+    from overwrite_powerplants_at import reclassify_hydro_technologies_at
 
     ppl = pd.DataFrame(
         {
@@ -401,7 +401,7 @@ def test_reclassification_relocates_plant_when_new_location_given(tmp_path):
 
 
 def test_reclassification_relocation_follows_at10_clustering(tmp_path):
-    from overwrite_powerplants import reclassify_hydro_technologies_at
+    from overwrite_powerplants_at import reclassify_hydro_technologies_at
 
     ppl = pd.DataFrame(
         {
@@ -439,7 +439,7 @@ def test_reclassification_relocation_follows_at10_clustering(tmp_path):
 
 def test_reclassification_without_relocation_at10_clustering(tmp_path):
     """Rows with an empty ``bus_new`` must survive the AT10 bus relabelling."""
-    from overwrite_powerplants import reclassify_hydro_technologies_at
+    from overwrite_powerplants_at import reclassify_hydro_technologies_at
 
     ppl = pd.DataFrame(
         {
@@ -479,7 +479,7 @@ def test_reclassification_without_relocation_at10_clustering(tmp_path):
 
 
 def test_reclassification_matches_plant_without_technology(tmp_path):
-    from overwrite_powerplants import reclassify_hydro_technologies_at
+    from overwrite_powerplants_at import reclassify_hydro_technologies_at
 
     ppl = pd.DataFrame(
         {
@@ -518,7 +518,7 @@ def test_reclassification_matches_plant_without_technology(tmp_path):
 
 
 def test_duplicate_hydro_plants_dropped_by_name_and_capacity(tmp_path):
-    from overwrite_powerplants import drop_duplicate_hydro_plants_at
+    from overwrite_powerplants_at import drop_duplicate_hydro_plants_at
 
     ppl = pd.DataFrame(
         {
@@ -556,7 +556,7 @@ def test_duplicate_hydro_plants_dropped_by_name_and_capacity(tmp_path):
 
 
 def test_duplicate_drop_keeps_twin_in_another_country(tmp_path):
-    from overwrite_powerplants import drop_duplicate_hydro_plants_at
+    from overwrite_powerplants_at import drop_duplicate_hydro_plants_at
 
     ppl = pd.DataFrame(
         {
@@ -593,7 +593,7 @@ def test_duplicate_drop_keeps_twin_in_another_country(tmp_path):
 
 
 def test_same_named_plants_are_told_apart_by_capacity():
-    from overwrite_powerplants import _match_single_hydro_plant
+    from overwrite_powerplants_at import _match_single_hydro_plant
 
     ppl = pd.DataFrame(
         {

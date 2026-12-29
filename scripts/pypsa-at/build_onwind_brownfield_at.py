@@ -9,7 +9,7 @@ from typing import Literal
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.clustering.utils import map_at_nuts3_to_nuts2
+from mods import map_at_nuts3_to_nuts2
 from scripts._helpers import configure_logging, set_scenario_config
 
 
@@ -20,8 +20,9 @@ def extrapolate_production(
     errors: Literal["raise", "ignore"] = "raise",
 ) -> pd.DataFrame:
     """
-    Map federal-state wind production to model regions and extend it backwards
-    to the onshore-wind lifetime.
+    Map federal-state wind production to model regions.
+
+    The series is extended backwards to the onshore-wind lifetime.
 
     Parameters
     ----------

@@ -41,9 +41,14 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
-from mods.network.pemmdb import aggregate_by_cluster_and_country
-from mods.utils import read_tyndp_zones, resolve_tyndp_locations, tyndp_proxies
+from mods import (
+    KEY_COLUMNS,
+    aggregate_by_cluster_and_country,
+    corridor_rows,
+    read_tyndp_zones,
+    resolve_tyndp_locations,
+    tyndp_proxies,
+)
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

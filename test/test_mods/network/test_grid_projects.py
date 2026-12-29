@@ -13,7 +13,7 @@ import pytest
 
 from evals.utils import get_grid_projects_built
 from mods.constraints.project_register import (
-    COLUMNS,
+    PROJECT_REGISTER_COLUMNS,
     build_register,
     empty_register,
     projects_in_grid_snapshot,
@@ -94,7 +94,7 @@ def record(**overrides) -> dict:
 
 def register(*rows, snapshot: int | None = None) -> pd.DataFrame:
     return build_register(
-        [pd.DataFrame(list(rows), columns=COLUMNS)],
+        [pd.DataFrame(list(rows), columns=PROJECT_REGISTER_COLUMNS)],
         NO_OVERRIDES,
         BASE_YEAR,
         grid_snapshot_year=snapshot,

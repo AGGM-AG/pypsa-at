@@ -50,7 +50,7 @@ from build_tyndp_pemmdb_data import (  # noqa: E402
     read_pemmdb_data,
 )
 
-from mods.utils import TYNDP_NO_SCENARIO  # noqa: E402
+from mods import TYNDP_NO_SCENARIO  # noqa: E402
 from scripts._helpers import configure_logging, set_scenario_config  # noqa: E402
 
 logger = logging.getLogger(__name__)

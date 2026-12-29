@@ -6,7 +6,7 @@
 Solve rule extensions for AT-specific datasets.
 """
 
-from mods.data_licences import result_licence
+from mods import result_licence
 
 # Inputs of the solve whose tables reports (statistics store, evaluations,
 # IAMC export) read from the solved network; tables only tests read stay

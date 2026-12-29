@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 def main(snakemake: Snakemake) -> None:
     """
-    Create a geopandas frame of onshore regions with NUTS3 level for Austria
+    Create a geopandas frame of onshore regions with NUTS3 level for Austria.
 
     Parameters
     ----------
