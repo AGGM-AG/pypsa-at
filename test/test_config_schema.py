@@ -25,6 +25,12 @@ from scripts.lib.validation.config import (
     validate_scenarios,
 )
 
+# --- START: Block Maintained by PyPSA-AT ---
+# Condition of the expected-failure mark below
+from test.reference_values import PYPSA_AT_VERSION
+
+# --- END: Block Maintained by PyPSA-AT ---
+
 
 @pytest.fixture(scope="module")
 def config_file():
@@ -236,19 +242,12 @@ def _load_config(path: str) -> dict:
 # yet; writing the AT schema models is a separate follow-up task.
 _SCHEMA_XFAILS = {
     "config.at10.yaml": pytest.mark.xfail(
+        PYPSA_AT_VERSION == "0.1.0-alpha",
         reason=(
-            "Postponed: AT config keys (mods, demand, "
+            "F-WF-08: AT config keys (mods, demand, "
             "clustering.administrative.AT, industry.annual_demand_overrides, "
             "solving.constraints.limits_volume_min, ...) have no schema models "
             "in scripts/lib/validation/config yet."
-        ),
-        raises=AssertionError,
-        strict=True,
-    ),
-    "config.dach.yaml": pytest.mark.xfail(
-        reason=(
-            "Upstream PyPSA-DE test config, kept identical to PyPSA-DE: it still "
-            "uses the removed `scenario` section. Not run by AT CI."
         ),
         raises=AssertionError,
         strict=True,
@@ -257,6 +256,8 @@ _SCHEMA_XFAILS = {
 _TEST_CONFIGS = [
     pytest.param(p, marks=_SCHEMA_XFAILS[p.name]) if p.name in _SCHEMA_XFAILS else p
     for p in sorted(Path("config/test").glob("config.*.yaml"))
+    # PyPSA-DE test configuration, kept unchanged and not run by PyPSA-AT
+    if p.name != "config.dach.yaml"
 ]
 # --- END: Block Maintained by PyPSA-AT ---
 
@@ -275,7 +276,7 @@ class TestFindInvalidEntries:
         }
 
     # --- START: Block Maintained by PyPSA-AT ---
-    # AT and PyPSA-DE test configurations carry the xfail marks above
+    # The AT10 test configuration carries the xfail mark above
     @pytest.mark.parametrize("test_config", _TEST_CONFIGS, ids=str)
     # --- END: Block Maintained by PyPSA-AT ---
     def test_passes_valid_config(self, test_config):

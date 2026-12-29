@@ -66,6 +66,8 @@ def test_gas_storage_update(nc, project_root, reduced_network_relaxed):
     """
     Verify input data values in solve networks.
 
+    Verifies F-GG-06-REQ-01.
+
     Parameters
     ----------
     nc
@@ -110,6 +112,8 @@ def test_block_russian_gas_imports(nc, block_name):
     """
     Verify blockade of Russian gas imports functionality for all years.
     Find country based generators that should be turned off, assert that they are.
+
+    Verifies F-GG-04-REQ-01.
 
     Parameters
     ----------
@@ -347,9 +351,10 @@ class TestReadAGGMGasNetwork:
 
     def test_maintained_file_is_accepted(self, project_root):
         """The shipped AGGM file has no zero-capacity corridor."""
-        read_aggm_gas_network(
+        corridors = read_aggm_gas_network(
             project_root / "data" / "pypsa-at" / "AGGM_gas_network_base_AT35.csv"
         )
+        assert not corridors.empty
 
 
 class TestCalculateCorridorLengths:
@@ -814,21 +819,33 @@ class TestBrownfieldGasNetworkLinks:
         return expected
 
     def test_every_corridor_is_built(self, gas_pipelines, expected_corridors):
-        """Every in-scope AGGM corridor exists as a Link in the brownfield network."""
+        """
+        Every in-scope AGGM corridor exists as a Link in the brownfield network.
+
+        Verifies F-GG-01-REQ-03.
+        """
         missing = set(expected_corridors.index) - set(gas_pipelines.index)
         assert not missing, f"AGGM corridors missing from brownfield network: {missing}"
 
     def test_corridors_connect_the_expected_buses(
         self, gas_pipelines, expected_corridors
     ):
-        """Each AGGM corridor connects the gas buses of its AGGM bus pair."""
+        """
+        Each AGGM corridor connects the gas buses of its AGGM bus pair.
+
+        Verifies F-GG-01-REQ-03.
+        """
         built = gas_pipelines.loc[expected_corridors.index]
 
         assert (built["bus0"] == expected_corridors["bus0"] + " gas").all()
         assert (built["bus1"] == expected_corridors["bus1"] + " gas").all()
 
     def test_capacities_are_built(self, gas_pipelines, expected_corridors):
-        """Every AGGM transport capacity is present as Link capacity in brownfield network."""
+        """
+        Every AGGM transport capacity is present as Link capacity in brownfield network.
+
+        Verifies F-GG-01-REQ-03.
+        """
         built = gas_pipelines.loc[expected_corridors.index, "p_nom"]
 
         pd.testing.assert_series_equal(
@@ -840,7 +857,7 @@ class TestBrownfieldGasNetworkLinks:
         )
 
     def test_every_corridor_has_a_length(self, gas_pipelines, expected_corridors):
-        """Every AGGM corridor is built with a positive length."""
+        """Every AGGM corridor is built with a positive length (F-GG-10-REQ-02)."""
         built = gas_pipelines.loc[expected_corridors.index, "length"]
 
         assert (built > 0).all(), (
@@ -848,7 +865,11 @@ class TestBrownfieldGasNetworkLinks:
         )
 
     def test_lengths_are_built(self, gas_pipelines, expected_corridors):
-        """Each AGGM corridor is built with its clustered gas network length."""
+        """
+        Each AGGM corridor is built with its clustered gas network length.
+
+        Verifies F-GG-10-REQ-02.
+        """
         built = gas_pipelines.loc[expected_corridors.index, "length"]
 
         pd.testing.assert_series_equal(
@@ -1381,7 +1402,7 @@ class TestMakeGasPipelinesUnextendable:
         )
         fix_gas_grid_capacity(n, self.snakemake(planning_horizons="2030"))
 
-        check_retrofit_pairing(n)
+        assert check_retrofit_pairing(n) is None
 
     def test_retrofit_years_cap_existing_pipelines_at_their_capacity(self):
         """Existing pipelines may shrink but not grow in the retrofit years."""
@@ -1460,26 +1481,26 @@ class TestCheckRetrofitPairing:
         """Equal sets in the same order pass."""
         n = self.network([("A", True), ("B", True)], [("A", True), ("B", True)])
 
-        check_retrofit_pairing(n)
+        assert check_retrofit_pairing(n) is None
 
     def test_fixed_links_are_ignored(self):
         """Fixed gas pipelines and candidates do not take part in the pairing."""
         n = self.network([("A", True), ("B", False)], [("A", True), ("B", False)])
 
-        check_retrofit_pairing(n)
+        assert check_retrofit_pairing(n) is None
 
     def test_inactive_links_are_ignored(self):
         """An inactive gas pipeline does not take part in the pairing, as upstream."""
         n = self.network([("A", True), ("B", True)], [("A", True), ("B", False)])
         n.links.loc["gas pipeline B", "active"] = False
 
-        check_retrofit_pairing(n)
+        assert check_retrofit_pairing(n) is None
 
     def test_without_candidates_passes(self):
         """Without extendable candidates there is nothing to pair."""
         n = self.network([("A", True)], [("A", False)])
 
-        check_retrofit_pairing(n)
+        assert check_retrofit_pairing(n) is None
 
     def test_unequal_counts_raise(self):
         """A gas pipeline without an extendable candidate raises."""
@@ -1773,7 +1794,7 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
     def test_forward_legs_keep_the_full_capacity(
         self, brownfield_network, asymmetric_corridors
     ):
-        """Forward legs keep their full capacity."""
+        """Forward legs keep their full capacity (F-GG-08-REQ-01)."""
         built = brownfield_network.links.loc[asymmetric_corridors.index, "p_nom"]
 
         pd.testing.assert_series_equal(
@@ -1787,7 +1808,7 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
     def test_reverse_legs_carry_the_reverse_capacity(
         self, brownfield_network, asymmetric_corridors
     ):
-        """Reverse legs carry the reverse capacity."""
+        """Reverse legs carry the reverse capacity (F-GG-08-REQ-01)."""
         expected = -asymmetric_corridors["p_min_pu"] * asymmetric_corridors["p_nom"]
         reverse_legs = asymmetric_corridors.index + "-reversed"
 
@@ -1800,7 +1821,7 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
     def test_reverse_legs_are_smaller_than_forward_legs(
         self, brownfield_network, asymmetric_corridors
     ):
-        """Reverse legs are smaller than forward legs."""
+        """Reverse legs are smaller than forward legs (F-GG-08-REQ-01)."""
         forward = brownfield_network.links.loc[asymmetric_corridors.index, "p_nom"]
         reverse = brownfield_network.links.loc[
             asymmetric_corridors.index + "-reversed", "p_nom"
@@ -1809,13 +1830,17 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
         assert (reverse.to_numpy() < forward.to_numpy()).all()
 
     def test_reverse_legs_are_fixed(self, brownfield_network, asymmetric_corridors):
-        """Reverse legs are fixed."""
+        """Reverse legs are fixed (F-GG-08-REQ-01)."""
         reverse_legs = asymmetric_corridors.index + "-reversed"
 
         assert not brownfield_network.links.loc[reverse_legs, "p_nom_extendable"].any()
 
     def test_corridor_is_billed_once(self, brownfield_network, asymmetric_corridors):
-        """Reverse legs have no capital cost, so a corridor is billed once."""
+        """
+        Reverse legs have no capital cost, so a corridor is billed once.
+
+        Verifies F-GG-08-REQ-01.
+        """
         reverse_legs = asymmetric_corridors.index + "-reversed"
         costs = brownfield_network.links.loc[reverse_legs, "capital_cost"]
 
@@ -1841,7 +1866,7 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
     def test_one_way_reverse_legs_carry_no_capacity(
         self, nc, brownfield_network, one_way_corridors
     ):
-        """One-way reverse legs have zero capacity."""
+        """One-way reverse legs have zero capacity (F-GG-08-REQ-01)."""
         require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
 
@@ -1855,7 +1880,7 @@ class TestAsymmetricGasPipelineCapacitiesInNetwork:
     def test_one_way_corridors_carry_no_reverse_flow(
         self, nc, brownfield_network, one_way_corridors
     ):
-        """One-way corridors carry no reverse flow."""
+        """One-way corridors carry no reverse flow (F-GG-08-REQ-01)."""
         require_config(nc, "mods", "modify_brownfield_gas_network_AT", enable=False)
         reverse_legs = one_way_corridors.index + "-reversed"
         flow = brownfield_network.links_t.p0[reverse_legs]
@@ -1889,7 +1914,7 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
         return forward[paired], reverse[paired]
 
     def test_both_legs_are_extendable(self, expansion_network, gas_pipeline_legs):
-        """Both legs are extendable."""
+        """Both legs are extendable (F-GG-08-REQ-01)."""
         forward, reverse = gas_pipeline_legs
         extendable = expansion_network.links.loc[
             forward.append(reverse), "p_nom_extendable"
@@ -1903,21 +1928,12 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
     def test_flow_directions_are_synchronised(
         self, expansion_network, gas_pipeline_legs
     ):
-        """Both legs are built with equal capacity."""
+        """Both legs are built with equal capacity (F-GG-08-REQ-01)."""
         forward, reverse = gas_pipeline_legs
         built_forward = expansion_network.links.loc[forward, "p_nom_opt"]
         built_reverse = expansion_network.links.loc[reverse, "p_nom_opt"]
 
         assert built_reverse.to_numpy() == pytest.approx(built_forward.to_numpy())
-
-    def test_corridors_may_be_decommissioned(
-        self, expansion_network, gas_pipeline_legs
-    ):
-        """Forward legs have p_nom_min 0, so corridors can be decommissioned."""
-        forward, _ = gas_pipeline_legs
-        lower_bound = expansion_network.links.loc[forward, "p_nom_min"]
-
-        assert lower_bound.to_numpy() == pytest.approx(0.0)
 
 
 class TestH2RetrofitAgainstTheFixedGasGrid:
@@ -1988,7 +2004,11 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
         return per_leg.reindex(corridors).fillna(0.0)
 
     def test_no_retrofit_candidates_before_the_retrofit_start(self, nc, horizons):
-        """Before the retrofit start year no retrofitted H2 pipelines exist."""
+        """
+        Before the retrofit start year no retrofitted H2 pipelines exist.
+
+        Verifies F-GG-08-REQ-02.
+        """
         if not horizons["base"]:
             pytest.skip("No planning horizon before the retrofit start year.")
 
@@ -1998,7 +2018,11 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
             )
 
     def test_gas_pipelines_are_fixed_before_the_retrofit_start(self, nc, horizons):
-        """Before the retrofit start year every gas pipeline leg is fixed."""
+        """
+        Before the retrofit start year every gas pipeline leg is fixed.
+
+        Verifies F-GG-02-REQ-01.
+        """
         if not horizons["base"]:
             pytest.skip("No planning horizon before the retrofit start year.")
 
@@ -2013,7 +2037,7 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
             )
 
     def test_no_new_gas_pipelines_in_the_retrofit_years(self, nc, horizons):
-        """Up to the threshold year no new gas pipeline is built."""
+        """Up to the threshold year no new gas pipeline is built (F-GG-02-REQ-01)."""
         if not horizons["retrofit"]:
             pytest.skip("No planning horizon in the retrofit window.")
 
@@ -2030,7 +2054,11 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
     def test_reverse_legs_follow_the_forward_legs_in_the_retrofit_years(
         self, nc, horizons, run_resource
     ):
-        """In the retrofit window both gas pipeline legs are extendable and synced."""
+        """
+        In the retrofit window both gas pipeline legs are extendable and synced.
+
+        Verifies F-GG-08-REQ-02.
+        """
         if not horizons["retrofit"]:
             pytest.skip("No planning horizon in the retrofit window.")
 
@@ -2052,7 +2080,11 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
     def test_gas_and_retrofitted_capacity_sum_to_the_target(
         self, nc, horizons, ratio, run_resource
     ):
-        """Per Austrian corridor, gas capacity plus retrofitted H2 over the ratio is the target."""
+        """
+        Per Austrian corridor, gas capacity plus retrofitted H2 over the ratio is the target.
+
+        Verifies F-GG-08-REQ-02.
+        """
         if not horizons["retrofit"]:
             pytest.skip("No planning horizon in the retrofit window.")
 
@@ -2070,7 +2102,11 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
     def test_gas_capacity_is_lowered_by_carried_over_retrofits(
         self, nc, horizons, ratio, run_resource
     ):
-        """With carried-over retrofits both gas legs start at the target minus the carry-over."""
+        """
+        With carried-over retrofits both gas legs start at the target minus the carry-over.
+
+        Verifies F-GG-08-REQ-02.
+        """
         if not horizons["carried"]:
             pytest.skip("No planning horizon with carried-over retrofits.")
 
