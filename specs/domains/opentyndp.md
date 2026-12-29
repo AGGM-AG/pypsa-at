@@ -535,13 +535,15 @@ in every country outside Austria and Germany follow their plans.
 PEMMDB capacity per non-AT/DE country and technology of [F-OT-01-REQ-02](#f-ot-01-req-02--technologies-with-a-corridor) sets the fleet:
 existing capacity above the PEMMDB value retires, oldest plants first, and the capacity up to
 the PEMMDB value is the room for additions within the corridor of [F-OT-01-REQ-01](#f-ot-01-req-01--capacity-corridor-per-country-technology-and-horizon). Horizons
-between TYNDP years interpolate. Hydro follows HY ([F-HY-01-REQ-05](hydropower.md#f-hy-01-req-05--fleet-outside-austria-powerplantmatching-in-the-base-year-pemmdb-from-the-first-tyndp-year)): the
+between TYNDP years interpolate. In a country with island nodes the rule applies per node with
+its own TYNDP market node, so the fleet of Corsica follows the value of Corsica and not that of France. Hydro follows HY ([F-HY-01-REQ-05](hydropower.md#f-hy-01-req-05--fleet-outside-austria-powerplantmatching-in-the-base-year-pemmdb-from-the-first-tyndp-year)): the
 base-year hydro fleet comes from powerplantmatching and `hydro_capacities.csv` like every
 other technology, PEMMDB from the first TYNDP year.
 
 **Acceptance criteria.**
-1. From the first TYNDP year on, the existing capacity per non-AT/DE country and technology
-   does not exceed the PEMMDB value of the horizon. [T]
+1. From the first TYNDP year on, the existing capacity per technology and non-AT/DE country,
+   or per island node with its own TYNDP market node, does not exceed the PEMMDB value of the
+   horizon. [T]
 2. Capacity retired to meet criterion 1 is retired oldest first. [T]
 3. The exception for a fleet above its corridor in [F-SC-02-REQ-02](solve-constraints.md#f-sc-02-req-02--bounds-applied-through-attributes-or-named-constraints) criterion 4 is removed:
    an upper `capacity` row below the existing capacity fails the run again. [T]
