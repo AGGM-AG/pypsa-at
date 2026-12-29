@@ -96,8 +96,8 @@ REQUIRED_AT_RULES: list[tuple[str, list[str], Callable[[dict[str, Any]], bool]]]
     ("build_wasserstoff_kernnetz_at", ["build_wasserstoff_kernnetz"], _kernnetz),
     ("build_transmission_projects_at", ["build_transmission_projects"], _always),
     ("filter_transmission_projects_at", ["build_transmission_projects"], _always),
-    ("compose_network_at", ["compose_network_de", "compose_network"], _always),
-    ("solve_network_at", ["solve_network_de", "solve_network"], _always),
+    ("compose_network_at", ["compose_network"], _always),
+    ("solve_network_at", ["solve_network"], _always),
 ]
 
 

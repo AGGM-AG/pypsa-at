@@ -358,6 +358,7 @@ solving:
 transmission_projects:
   include:
     tyndp2020: false
+    nep_pypsa_de: true
 
 mods:
 

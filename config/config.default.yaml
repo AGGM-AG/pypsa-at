@@ -509,6 +509,7 @@ transmission_projects:
   include:
     tyndp2020: true
     nep: true
+    nep_pypsa_de: false
     manual: true
   skip:
   - upgraded_lines
