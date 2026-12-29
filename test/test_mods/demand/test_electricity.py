@@ -14,6 +14,7 @@ import pandas as pd
 import pypsa
 import pytest
 
+from mods.constants import NEA_ELECTRICITY, NEA_HEAT_USE, NEA_PROCESS_HEAT_USES
 from mods.demand import electricity as el
 from test.conftest import require_config
 
@@ -200,8 +201,8 @@ def test_nea_targets_exclude_space_and_water_heating(targets):
 def test_agriculture_heat_electricity_is_not_in_the_base_load(nea, targets):
     """The agriculture heat Load holds it, process heat included (F-ED-02-REQ-04)."""
     heat = [
-        ("AT11", "Landwirtschaft", category, el.NEA_ELECTRICITY, 5.0, 2024)
-        for category in (el.NEA_HEAT_USE, *el.NEA_PROCESS_HEAT_USES)
+        ("AT11", "Landwirtschaft", category, NEA_ELECTRICITY, 5.0, 2024)
+        for category in (NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES)
     ]
     more = pd.concat([nea, pd.DataFrame(heat, columns=nea.columns)])
     pd.testing.assert_frame_equal(el.nea_base_load_targets(more, 2024), targets)
@@ -210,7 +211,7 @@ def test_agriculture_heat_electricity_is_not_in_the_base_load(nea, targets):
 def test_process_heat_electricity_of_services_stays_in_the_base_load(nea, targets):
     """F-HT-02-REQ-07 AC2: it is no heat demand."""
     services = "Offentliche und Private Dienstleistungen"
-    row = ("AT11", services, el.NEA_PROCESS_HEAT_USES[0], el.NEA_ELECTRICITY, 5.0, 2024)
+    row = ("AT11", services, NEA_PROCESS_HEAT_USES[0], NEA_ELECTRICITY, 5.0, 2024)
     more = pd.concat([nea, pd.DataFrame([row], columns=nea.columns)])
     added = el.nea_base_load_targets(more, 2024) - targets
     assert added.loc["AT11", "electricity for services"] == pytest.approx(5.0)

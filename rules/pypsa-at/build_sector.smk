@@ -165,28 +165,6 @@ ruleorder: build_wasserstoff_kernnetz_at > build_wasserstoff_kernnetz
 # --- AT heat, energy balance and transport datasets ---------------------------
 
 
-# Keys that moved into mods.heat_demand: {retired path: new key}
-RETIRED_HEAT_KEYS = {
-    ("demand", "heat"): "enable",
-    ("sector", "heat_demand_scenario"): "scenario",
-}
-
-
-def check_retired_heat_keys(name, settings):
-    """Fail when a configuration still sets a key that moved into mods.heat_demand."""
-    for path, new_key in RETIRED_HEAT_KEYS.items():
-        if navigate_config(settings, path) is not None:
-            raise ValueError(
-                f"{'.'.join(path)} in {name} is retired; "
-                f"use mods.heat_demand.{new_key}."
-            )
-
-
-check_retired_heat_keys("the configuration", config)
-for _name, _overrides in scenarios.items():
-    check_retired_heat_keys(f"scenario {_name}", _overrides or {})
-
-
 def heat_demand_at_raster_path(scenario, year):
     return f"{HEAT_DEMAND_DATASET['folder']}/{HEAT_DEMAND_DATASETS[scenario][year]}"
 

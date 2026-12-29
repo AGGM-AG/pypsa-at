@@ -11,13 +11,15 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.constants import (  # noqa: F401  (used in queries)
+    AGRICULTURE_HEAT,
+    DISTRICT_HEAT,
+    INDUSTRY_HEAT,
+)
 from mods.demand.annual import region_by_load
 
 logger = logging.getLogger(__name__)
 
-AGRICULTURE_HEAT = "agriculture heat"
-INDUSTRY_HEAT = "low-temperature heat for industry"
-DISTRICT_HEAT = "urban central heat"
 HOURS_PER_YEAR = 8760
 
 
@@ -158,12 +160,10 @@ def update_new_boiler_profiles(n: pypsa.Network, loads: pd.Index) -> None:
     loads
         Heat Loads whose boilers are updated; a heat Load is named like its bus.
     """
-    boilers = n.links.index[
-        n.links.carrier.str.contains("boiler")
-        & ~n.links.carrier.str.contains("urban central")
-        & n.links.p_nom_extendable
-        & n.links.bus1.isin(loads)
-    ]
+    boilers = n.links.query(
+        "carrier.str.contains('boiler') and not carrier.str.contains('urban central') "
+        "and p_nom_extendable and bus1 in @loads"
+    ).index
     for attr in ("p_min_pu", "p_max_pu"):
         columns = boilers.intersection(n.links_t[attr].columns)
         if columns.empty:
@@ -196,11 +196,16 @@ def add_district_heating_losses(
         raise ValueError(
             f"mods.heat_demand.district_heating_loss is {loss}, not in [0, 1)."
         )
-    loads = n.loads.index[
-        region_by_load(n).isin(regions)
-        & n.loads.bus.map(n.buses.carrier).eq(DISTRICT_HEAT)
-        & n.loads.carrier.isin([DISTRICT_HEAT, INDUSTRY_HEAT])
-    ]
+    loads = (
+        n.loads.assign(
+            region=region_by_load(n), bus_carrier=n.loads.bus.map(n.buses.carrier)
+        )
+        .query(
+            "region in @regions and bus_carrier == @DISTRICT_HEAT "
+            "and carrier in [@DISTRICT_HEAT, @INDUSTRY_HEAT]"
+        )
+        .index
+    )
     dynamic = loads.intersection(n.loads_t.p_set.columns)
     n.loads.loc[loads, "p_set"] /= 1 - loss
     n.loads_t.p_set[dynamic] /= 1 - loss
@@ -277,31 +282,28 @@ def apply_heat_demand(n: pypsa.Network, snakemake: Snakemake) -> None:
         return
     year = int(snakemake.wildcards.horizon)
     demand = pd.read_csv(snakemake.input.heat_demand_nea_at)
-    demand = demand[demand["year"].eq(year)]
+    demand = demand.query("year == @year")
     if demand.empty:
         raise ValueError(f"The Austrian heat demand has no values for {year}.")
     regions = demand["region"].unique()
 
-    load_regions = region_by_load(n)
-    names = n.loads.loc[
-        load_regions.isin(regions) & n.loads.carrier.isin(demand.carrier),
-        ["carrier"],
-    ]
-    names["region"] = load_regions
+    names = n.loads.assign(region=region_by_load(n)).query(
+        "region in @regions and carrier in @demand.carrier"
+    )[["carrier", "region"]]
     demand = demand.merge(
         names.reset_index(),
         on=["carrier", "region"],
         how="left",
         validate="one_to_many",
     )
-    missing = demand[(demand["value"] > 0) & demand["name"].isna()]
+    missing = demand.query("value > 0 and name.isna()")
     if not missing.empty:
         raise ValueError(f"Non zero heat nodes {missing} missing from network")
     targets = demand.groupby("name")["value"].sum().reindex(names.index).fillna(0.0)
     # part of a year gets its share of the annual demand
     targets *= n.snapshot_weightings.generators.sum() / HOURS_PER_YEAR
 
-    heat = names.index[names["carrier"].ne(AGRICULTURE_HEAT)]
+    heat = names.query("carrier != @AGRICULTURE_HEAT").index
     supplied = targets.index[targets > 0]
     p_set = heat_profiles(n, supplied, heat).mul(targets[supplied], axis=1)
     p_set = p_set.reindex(columns=names.index, fill_value=0.0)

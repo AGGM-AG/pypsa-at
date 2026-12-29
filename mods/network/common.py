@@ -16,9 +16,9 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.constants import BASE_LOAD_CARRIERS
 from mods.demand.annual import apply_annual_demand_overrides
 from mods.demand.electricity import (
-    BASE_LOAD_CARRIERS,
     apply_electricity_base_load,
     base_load_load_splitting,
 )

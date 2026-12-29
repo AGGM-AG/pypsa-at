@@ -153,7 +153,7 @@ def test_redistribute_central_heat_by_urban_weighted_demand():
         ),
     )
 
-    central = result[result["heating"].eq("central")].set_index("region")["value"]
+    central = result.query("heating == 'central'").set_index("region")["value"]
     pd.testing.assert_series_equal(
         central,
         pd.Series(
@@ -551,7 +551,7 @@ WEATHER = 0.75 * 1.1 + 0.25
 def test_main_meets_the_nea_per_heat_system(run_main, clustering):
     """F-HT-02-REQ-06 AC1 and F-HT-02-REQ-04 AC3 for both clusterings."""
     result = run_main(clustering)
-    base = result[result["year"].eq(2025)].groupby("carrier")["value"].sum() / 1e6
+    base = result.query("year == 2025").groupby("carrier")["value"].sum() / 1e6
     decentral = 1.0 * 0.8 + 0.5 + 0.8 - sum(module.COOLING_TWH.values())
     assert base["urban central heat"] == pytest.approx(1.0 * WEATHER)
     assert base["urban decentral heat"] + base["rural heat"] == pytest.approx(
@@ -569,8 +569,8 @@ def test_main_runs_for_any_horizon_list(run_main, horizons):
     assert sorted(result["year"].unique()) == list(horizons)
     assert result["value"].notna().all()
     reference = run_main(horizons=(2025,))
-    level = reference[reference["carrier"].ne("agriculture heat")]["value"].sum()
-    buildings = result[result["carrier"].ne("agriculture heat")]
+    level = reference.query("carrier != 'agriculture heat'")["value"].sum()
+    buildings = result.query("carrier != 'agriculture heat'")
     for year, value in buildings.groupby("year")["value"].sum().items():
         assert value == pytest.approx(level * (100 - (year - 2025)) / 100)
 
@@ -584,5 +584,5 @@ def test_main_fails_without_degree_days_of_the_weather_year(run_main):
 def test_same_weather_year_needs_no_correction(run_main):
     """F-HT-02-REQ-06 AC4: the ratio is 1."""
     result = run_main(horizons=(2025,), snapshots="2025")
-    central = result[result["carrier"].eq("urban central heat")]["value"].sum()
+    central = result.query("carrier == 'urban central heat'")["value"].sum()
     assert central / 1e6 == pytest.approx(1.0)

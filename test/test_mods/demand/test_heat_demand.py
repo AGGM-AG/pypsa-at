@@ -14,10 +14,8 @@ import pypsa
 import pytest
 from pypsa import NetworkCollection
 
+from mods.constants import AGRICULTURE_HEAT, DISTRICT_HEAT, INDUSTRY_HEAT
 from mods.demand.heat_demand import (
-    AGRICULTURE_HEAT,
-    DISTRICT_HEAT,
-    INDUSTRY_HEAT,
     apply_heat_demand,
     boiler_efficiencies,
     degree_day_ratio,
@@ -71,7 +69,7 @@ def test_heat_loads_match_recalibrated_input(nc, run_resource):
     for year, network in nc.networks.items():
         demand = run_resource(network, "heat_demand_nea_at.csv")
         expected = (
-            demand[demand["year"].eq(int(year))]
+            demand.query(f"year == {year}")
             .groupby(["region", "carrier"])["value"]
             .sum()
         )

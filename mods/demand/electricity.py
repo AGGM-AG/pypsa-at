@@ -13,18 +13,15 @@ import pypsa
 from snakemake.script import Snakemake
 
 from mods.clustering.utils import map_at_nuts3_to_nuts2
+from mods.constants import (
+    NEA_BASE_LOAD_SECTORS,
+    NEA_ELECTRICITY,  # noqa: F401  (used in a query)
+    NEA_HEAT_USE,
+    NEA_PROCESS_HEAT_USES,
+)
 from mods.demand.annual import region_by_load
 
 logger = logging.getLogger(__name__)
-
-#: Carriers of the Loads the electricity base load is split into.
-BASE_LOAD_CARRIERS = (
-    "electricity for residential",
-    "electricity for services",
-    "electricity for road",
-    "electricity for rail",
-    "agriculture electricity",
-)
 
 
 def base_load_load_splitting(
@@ -178,34 +175,6 @@ def base_load_load_splitting(
 # Austrian base load regionalisation (issue pypsa-at-planning#300)
 # =============================================================================
 
-#: NEA energy carrier label for electricity.
-NEA_ELECTRICITY = "Elektrische Energie"
-
-#: NEA useful energy category holding space heating, hot water and cooling.
-NEA_HEAT_USE = "Raumklima und Warmwasser"
-
-#: NEA useful energy categories for process heat.
-NEA_PROCESS_HEAT_USES = ("Prozesswärme <200 °C", "Prozesswärme >200 °C")
-
-#: NEA useful energy categories without heat.
-NEA_OTHER_USES = (
-    "Beleuchtung und EDV",
-    "Elektrochemie",
-    "Standmotoren",
-    "Verkehr",
-)
-
-#: NEA sectors ("Bereich") mapped onto the base-load carriers. Industry
-#: belongs to the industry override, "Sonstiger Landverkehr" to the road
-#: transport override and "Transport in Rohrfernleitungen" is endogenous
-#: gas pipeline compression.
-NEA_BASE_LOAD_SECTORS = {
-    "electricity for residential": "Private Haushalte",
-    "electricity for services": "Offentliche und Private Dienstleistungen",
-    "agriculture electricity": "Landwirtschaft",
-    "electricity for rail": "Eisenbahn",
-}
-
 #: NEA categories excluded from the target of a carrier, because the heat Loads
 #: contain them and heat pumps and resistive heaters supply them. Process heat of
 #: households and services is no heat Load, so its electricity stays in the base
@@ -280,9 +249,9 @@ def nea_base_load_targets(nea: pd.DataFrame, source_year: int) -> pd.DataFrame:
     ValueError
         If the NEA dataset has no electricity rows for the source year.
     """
-    electricity = nea[
-        nea["Energieträger"].eq(NEA_ELECTRICITY) & nea["year"].eq(source_year)
-    ]
+    electricity = nea.query(
+        "Energieträger == @NEA_ELECTRICITY and year == @source_year"
+    )
     if electricity.empty:
         raise ValueError(
             f"The NEA dataset has no electricity demand for source year {source_year}. "
@@ -290,9 +259,10 @@ def nea_base_load_targets(nea: pd.DataFrame, source_year: int) -> pd.DataFrame:
         )
     targets = {}
     for carrier, sector in NEA_BASE_LOAD_SECTORS.items():
-        rows = electricity[electricity["Bereich"].eq(sector)]
-        excluded = NEA_HEAT_EXCLUDED_USES.get(carrier, ())
-        rows = rows[~rows["Nutzenergiekategorie"].isin(excluded)]
+        excluded = NEA_HEAT_EXCLUDED_USES.get(carrier, ())  # noqa: F841
+        rows = electricity.query(
+            "Bereich == @sector and Nutzenergiekategorie not in @excluded"
+        )
         targets[carrier] = rows.groupby("NUTS-2 Code")["value_TWh"].sum()
     targets = pd.DataFrame(targets).fillna(0.0)
     targets.index.name = "parent"

@@ -20,17 +20,15 @@ import numpy as np
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.demand.electricity import (
-    NEA_ELECTRICITY,
+from mods.constants import (
+    AGRICULTURE_HEAT,
+    DISTRICT_HEAT,
+    NEA_ELECTRICITY,  # noqa: F401  (used in a query)
     NEA_HEAT_USE,
     NEA_OTHER_USES,
     NEA_PROCESS_HEAT_USES,
 )
-from mods.demand.heat_demand import (
-    AGRICULTURE_HEAT,
-    boiler_efficiencies,
-    degree_day_ratio,
-)
+from mods.demand.heat_demand import boiler_efficiencies, degree_day_ratio
 from scripts._helpers import configure_logging, get_snapshots
 
 logger = logging.getLogger(__name__)
@@ -101,7 +99,7 @@ def space_heating_shares(
     :
         Share of space heating for households and services.
     """
-    totals = energy_totals[energy_totals.index.str.startswith("AT")].sum()
+    totals = energy_totals.query("index.str.startswith('AT')").sum()
     shares = {}
     for sector, name in {"households": "residential", "services": "services"}.items():
         space, water = (
@@ -115,14 +113,12 @@ def space_heating_shares(
 
 def _nea_rows(nea: pd.DataFrame, base_year: int) -> pd.DataFrame:
     """NEA rows of the base year; labels unknown to the calibration fail."""
-    rows = nea[
-        nea["year"].eq(base_year) & nea["Bereich"].isin([*SECTORS, AGRICULTURE])
-    ].copy()
-    known_uses = {NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES, *NEA_OTHER_USES}
-    if unknown := set(rows["Nutzenergiekategorie"]) - known_uses:
+    sectors = [*SECTORS, AGRICULTURE]  # noqa: F841
+    rows = nea.query("year == @base_year and Bereich in @sectors")
+    heat_uses = {NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES}
+    if unknown := set(rows["Nutzenergiekategorie"]) - heat_uses - {*NEA_OTHER_USES}:
         raise ValueError(f"Unknown NEA useful-energy categories: {sorted(unknown)}.")
-    heat = rows["Nutzenergiekategorie"].isin([NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES])
-    rows = rows[heat]
+    rows = rows.query("Nutzenergiekategorie in @heat_uses").reset_index(drop=True)
     if unknown := set(rows["Energieträger"]) - set(NEA_BOILERS):
         raise ValueError(f"Unknown NEA energy carriers: {sorted(unknown)}.")
     return rows
@@ -176,35 +172,33 @@ def useful_heat(
         If the NEA has no heat demand for the base year, holds an unknown
         label, or reports less electricity than the cooling to deduct.
     """
-    rows = _nea_rows(nea, base_year)
-    rows = rows[
-        rows["Bereich"].isin(SECTORS) & rows["Nutzenergiekategorie"].eq(NEA_HEAT_USE)
-    ].copy()
+    rows = _nea_rows(nea, base_year).query(
+        "Bereich in @SECTORS and Nutzenergiekategorie == @NEA_HEAT_USE"
+    )
     if rows.empty:
         raise ValueError(
             f"The NEA dataset has no household or service heat demand for {base_year}."
         )
-    rows["sector"] = rows["Bereich"].map(SECTORS)
-    value = rows["value_TWh"].astype(float)
+    rows = rows.assign(sector=rows["Bereich"].map(SECTORS))
 
     for sector, energy in cooling.items():
-        electric = rows["sector"].eq(sector) & rows["Energieträger"].eq(NEA_ELECTRICITY)
-        total = value[electric].sum()
+        electric = rows.query("sector == @sector and Energieträger == @NEA_ELECTRICITY")
+        total = electric["value_TWh"].sum()
         if energy > total:
             raise ValueError(
                 f"Cooling of {sector} ({energy} TWh) exceeds the NEA electricity "
                 f"for heat and cooling ({total} TWh)."
             )
         if energy:
-            value[electric] *= 1 - energy / total
+            rows.loc[electric.index, "value_TWh"] *= 1 - energy / total
 
     for sector in rows["sector"].unique():
-        mask = rows["sector"].eq(sector)
+        carriers = rows.query("sector == @sector")["Energieträger"]
         share = space_shares[sector]
-        value[mask] *= _efficiency(rows["Energieträger"][mask], efficiencies[sector])
-        value[mask] *= share * ddr + 1 - share
+        rows.loc[carriers.index, "value_TWh"] *= _efficiency(
+            carriers, efficiencies[sector]
+        ) * (share * ddr + 1 - share)
 
-    rows["value_TWh"] = value
     rows["heating"] = np.where(
         rows["Energieträger"].eq("Fernwärme"), "central", "decentral"
     )
@@ -289,8 +283,7 @@ def agriculture_heat(
     :
         ``value`` in MWh by ``year``, ``region`` and ``carrier``.
     """
-    rows = _nea_rows(nea, base_year)
-    rows = rows[rows["Bereich"].eq(AGRICULTURE)]
+    rows = _nea_rows(nea, base_year).query("Bereich == @AGRICULTURE")
     weather = np.where(
         rows["Nutzenergiekategorie"].eq(NEA_HEAT_USE),
         space_share * ddr + 1 - space_share,
@@ -348,7 +341,7 @@ def recalibrate_heat_demand(
     """
     demand = heat_demand.copy()
     demand["NUTS-2 Code"] = demand["region"].map(region_to_nuts2)
-    base = demand.loc[demand["year"].eq(base_year)]
+    base = demand.query("year == @base_year")
     if base.empty:
         raise ValueError(f"The regional heat demand has no values for {base_year}.")
     base_demand = base.groupby("NUTS-2 Code")["value"].sum().rename("base_value")
@@ -409,10 +402,9 @@ def redistribute_central_heat(
 
     weights = weights.merge(fractions, on=["year", "region"], how="left")
 
-    central_mask = result["heating"].eq("central")
     regional_sector_totals = result.groupby(["year", "region", "sector"])["value"].sum()
     central_totals = (
-        result.loc[central_mask]
+        result.query("heating == 'central'")
         .groupby(["year", "NUTS-2 Code", "sector"], as_index=False)["value"]
         .sum()
         .rename(columns={"value": "central_total"})
@@ -434,13 +426,9 @@ def redistribute_central_heat(
     central_totals["nuts2_urban_fraction"] = central_totals.groupby(
         ["year", "NUTS-2 Code", "sector"]
     )["urban_fraction"].transform("sum")
-    central_totals.loc[
-        central_totals["nuts2_urban_fraction"] == 0, "urban_fraction"
-    ] = (
-        central_totals.loc[central_totals["nuts2_urban_fraction"] == 0, "central_total"]
-        / central_totals.loc[
-            central_totals["nuts2_urban_fraction"] == 0, "nuts2_totals"
-        ]
+    not_urban = central_totals.query("nuts2_urban_fraction == 0")
+    central_totals.loc[not_urban.index, "urban_fraction"] = (
+        not_urban["central_total"] / not_urban["nuts2_totals"]
     )
     urban_fraction_unstacked = central_totals[
         ["sector", "year", "region", "urban_fraction"]
@@ -459,9 +447,9 @@ def redistribute_central_heat(
     central_totals = central_totals.sort_values(central_keys)
     target_central = central_totals.set_index(central_keys)["target_central"]
 
-    central_rows = result.loc[central_mask, central_keys]
+    central_rows = result.query("heating == 'central'")[central_keys]
     central_values = target_central.reindex(pd.MultiIndex.from_frame(central_rows))
-    result.loc[central_mask, "value"] = central_values.to_numpy()
+    result.loc[central_rows.index, "value"] = central_values.to_numpy()
 
     target_decentral = regional_sector_totals - target_central.reindex(
         regional_sector_totals.index, fill_value=0
@@ -472,12 +460,11 @@ def redistribute_central_heat(
         )
     target_decentral = target_decentral.clip(lower=0)
 
-    decentral_mask = result["heating"].eq("decentral")
-    decentral_rows = result.loc[decentral_mask, central_keys]
+    decentral_rows = result.query("heating == 'decentral'")[central_keys]
     decentral_values = target_decentral.reindex(
         pd.MultiIndex.from_frame(decentral_rows)
     )
-    result.loc[decentral_mask, "value"] = decentral_values.to_numpy()
+    result.loc[decentral_rows.index, "value"] = decentral_values.to_numpy()
 
     return result.drop(columns="NUTS-2 Code"), urban_fraction_unstacked
 
@@ -507,13 +494,13 @@ def allocate_heat_demand(
     demand = demand.merge(urban_fraction, on=["region", "year", "sector"])
 
     central = (
-        demand.loc[demand["heating"].eq("central")]
+        demand.query("heating == 'central'")
         .groupby(["year", "region"], as_index=False)["value"]
         .sum()
-        .assign(carrier="urban central heat")
+        .assign(carrier=DISTRICT_HEAT)
     )
 
-    decentral = demand.loc[demand["heating"].eq("decentral")].copy()
+    decentral = demand.query("heating == 'decentral'")
     urban = decentral.assign(
         value=decentral["value"] * decentral["urban_fraction"],
         carrier=decentral["sector"].map(
@@ -572,7 +559,7 @@ def main(snakemake: Snakemake) -> None:
     region_idx = "level3" if modify_nuts3_shapes.startswith("AT35") else "level2"
     shapes[f"{region_idx}_values"] = shapes[region_idx].copy()
     region_to_nuts2 = (
-        shapes.loc[shapes["country"].eq("AT"), [region_idx, f"{region_idx}_values"]]
+        shapes.query("country == 'AT'")[[region_idx, f"{region_idx}_values"]]
         .drop_duplicates()
         .set_index(region_idx)[f"{region_idx}_values"]
     )
@@ -606,7 +593,7 @@ def main(snakemake: Snakemake) -> None:
         base_year,
     )
     # the base year only sets the level when it is no planning horizon
-    result = result[result["year"].isin(horizons)].reset_index(drop=True)
+    result = result.query("year in @horizons").reset_index(drop=True)
     agriculture = agriculture_heat(
         nea,
         base_year,
