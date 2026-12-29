@@ -62,7 +62,7 @@ use rule compose_network_de as compose_network_at with:
             otherwise=upstream_compose_input("dsm_profile"),
         ),
         district_heat_share=branch(
-            config_provider("demand", "heat", "apply_at_demand"),
+            demand_update_enabled("update_heat_nea"),
             then=resources("district_heat_share_{horizon}-modified_at.csv"),
             otherwise=upstream_compose_input("district_heat_share"),
         ),
@@ -117,7 +117,7 @@ use rule compose_network_de as compose_network_at with:
             then=resources("h2_import_potentials_{horizon}.csv"),
         ),
         heat_demand_nea_at=branch(
-            config_provider("demand", "heat", "apply_at_demand"),
+            demand_update_enabled("update_heat_nea"),
             then=resources("heat_demand_nea_at.csv"),
         ),
         electricity_base_load_at=branch(
@@ -167,7 +167,8 @@ use rule compose_network_de as compose_network_at with:
         block_russian_gas_imports=config_provider("mods", "block_russian_gas_imports"),
         admin_levels=config_provider("clustering", "administrative"),
         custom_clustering=custom_clustering_at,
-        apply_at_heat_demand=config_provider("demand", "heat", "apply_at_demand"),
+        nea_at_version=config_provider("data", "nea-at", "version"),
+        heat_map_version=config_provider("data", "heat_demand_at", "version"),
         # read by mods (F-WF-07-REQ-02)
         mods=config_provider("mods"),
         biomass=config_provider("biomass"),

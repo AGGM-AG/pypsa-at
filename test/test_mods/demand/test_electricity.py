@@ -14,6 +14,7 @@ import pandas as pd
 import pypsa
 import pytest
 
+from mods.constants import NEA_ELECTRICITY, NEA_HEAT_USE, NEA_PROCESS_HEAT_USES
 from mods.demand import electricity as el
 from test.conftest import require_config
 
@@ -184,12 +185,12 @@ def test_nea_parent_maps_osttirol_to_tirol():
         el.nea_parent("DE1")
 
 
-def test_nea_targets_exclude_heat_only_for_households_and_services(targets):
+def test_nea_targets_exclude_space_and_water_heating(targets):
     expected = pd.DataFrame(
         {
             "electricity for residential": [4.0, 6.0],
             "electricity for services": [2.0, 3.0],
-            "agriculture electricity": [1.0, 1.0],
+            "agriculture electricity": [0.7, 1.0],
             "electricity for rail": [0.5, 1.5],
         },
         index=pd.Index(["AT11", "AT33"], name="parent"),
@@ -197,8 +198,28 @@ def test_nea_targets_exclude_heat_only_for_households_and_services(targets):
     pd.testing.assert_frame_equal(targets, expected)
 
 
+def test_agriculture_heat_electricity_is_not_in_the_base_load(nea, targets):
+    """The agriculture heat Load holds it, process heat included (F-ED-02-REQ-04)."""
+    heat = [
+        ("AT11", "Landwirtschaft", category, NEA_ELECTRICITY, 5.0, 2024)
+        for category in (NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES)
+    ]
+    more = pd.concat([nea, pd.DataFrame(heat, columns=nea.columns)])
+    pd.testing.assert_frame_equal(el.nea_base_load_targets(more, 2024), targets)
+
+
+def test_process_heat_electricity_of_services_stays_in_the_base_load(nea, targets):
+    """F-HT-02-REQ-07 AC2: it is no heat demand."""
+    services = "Offentliche und Private Dienstleistungen"
+    row = ("AT11", services, NEA_PROCESS_HEAT_USES[0], NEA_ELECTRICITY, 5.0, 2024)
+    more = pd.concat([nea, pd.DataFrame([row], columns=nea.columns)])
+    added = el.nea_base_load_targets(more, 2024) - targets
+    assert added.loc["AT11", "electricity for services"] == pytest.approx(5.0)
+    assert added.to_numpy().sum() == pytest.approx(5.0)
+
+
 def test_nea_targets_ignore_other_carriers(targets):
-    assert targets.sum().sum() == pytest.approx(19.0)  # the 9 TWh gas row is ignored
+    assert targets.sum().sum() == pytest.approx(18.7)  # the 9 TWh gas row is ignored
 
 
 def test_nea_targets_raise_for_missing_year(nea):

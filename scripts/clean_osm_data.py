@@ -343,7 +343,11 @@ def _split_cells(df: pd.DataFrame, cols: Sequence[str] = ("voltage",)) -> pd.Dat
 
     # Split cells and create new rows
     x = df.assign(**{col: df[col].str.split(";") for col in cols})
-    x = x.explode(cols, ignore_index=True)
+    # --- START: Block Maintained by PyPSA-AT ---
+    # Backport from PyPSA-Eur master: pandas reads the tuple default of `cols` as
+    # one column name and fails. Remove it with the next PyPSA-Eur release.
+    x = x.explode(list(cols), ignore_index=True)
+    # --- END: Block Maintained by PyPSA-AT ---
 
     # Count the number of splits associated with each original ID
     num_splits = x.groupby("id").size().to_dict()

@@ -22,19 +22,13 @@ R2    keep            transmission level (voltage >= 220 kV)
 R2b   keep            operated by the TSO (APG), any voltage, domestic
 R3    keep            both endpoints in the same NUTS3 region
 R4    keep            documented feed of a region without a >=220 kV
-                      substation (``data/pypsa-at/electricity_network_overrides.csv``)
+                      substation or transformer (``data/pypsa-at/electricity_network_overrides.csv``)
 R5    drop            any remaining sub-220 kV line crossing a region border
 ===== =============== ======================================================
 
-Railway traction (R0) and cross-border sub-220 kV lines (R1, except
-TSO-operated interconnectors) are removed earlier, when the archive itself is
-built (``build_osm_network_at``); this
-module assumes an archive version >= ``0.3-at`` that carries the recovered
-``operator_clean`` column and raises if it is absent.
-
-The same rules are documented for human review in the marimo notebook
-``.marimo/electricity-grid-NUTS3-110kV.py``, which reads the identical
-overrides file.
+Railway traction (R0) and cross-border lines below 220 kV (R1) are not in the
+archive (``build_osm_network_at``). This module needs the ``operator_clean``
+column of the archive and raises if it is absent.
 """
 
 from logging import getLogger
@@ -52,6 +46,26 @@ TSO_ALIAS = "APG"
 
 #: Metric CRS used for nearest-region fallback distances.
 _METRIC_CRS = 3035
+
+
+def require_110_kv(voltages: list[float]) -> None:
+    """
+    Fail if the 110 kV level is missing in ``electricity.voltages``.
+
+    ``base_network`` drops every bus outside the listed voltages, which would
+    silently cut off the Austrian regions without a substation at 220 kV or above.
+
+    Parameters
+    ----------
+    voltages
+        The configured voltage levels in kV.
+    """
+    if not any(float(voltage) == 110.0 for voltage in voltages):
+        raise ValueError(
+            "electricity.voltages must contain 110 kV: Austria is modelled down to "
+            "110 kV, because several NUTS3 regions have no substation at 220 kV or "
+            f"above (F-EG-01-REQ-02). Found: {list(voltages)}."
+        )
 
 
 def assign_nuts3_regions(
@@ -113,9 +127,14 @@ def assign_nuts3_regions(
 def regions_without_transmission(
     buses: pd.DataFrame,
     bus_regions: pd.Series,
+    transformers: pd.DataFrame,
 ) -> set[str]:
     """
-    Return NUTS3 regions that host no substation at or above 220 kV.
+    Return NUTS3 regions without a substation at or above 220 kV.
+
+    A region also has transmission access if a transformer from a substation at
+    or above 220 kV ends at one of its 110 kV substations. The high-voltage side
+    may lie across the region border, as at Mellach (AT221) and Werndorf (AT225).
 
     Parameters
     ----------
@@ -123,14 +142,18 @@ def regions_without_transmission(
         Buses DataFrame (index = ``bus_id``) with a ``voltage`` column.
     bus_regions
         Region id per Austrian bus, from :func:`assign_nuts3_regions`.
+    transformers
+        Transformers DataFrame with the columns ``bus0`` and ``bus1``.
 
     Returns
     -------
     :
-        Region ids without a transmission-level substation.
+        Region ids without transmission access.
     """
     hv_buses = buses.index[buses["voltage"] >= TRANSMISSION_KV]
-    hv_regions = set(bus_regions.reindex(hv_buses).dropna())
+    ends = transformers[["bus0", "bus1"]]
+    fed = ends[ends.isin(hv_buses).any(axis=1)].stack()
+    hv_regions = set(bus_regions.reindex(hv_buses.union(fed)).dropna())
     return set(bus_regions.dropna()) - hv_regions
 
 
@@ -177,7 +200,6 @@ def validate_feed_overrides(
         raise ValueError(
             "Stale entries in electricity_network_overrides.csv — the OSM archive has "
             f"changed under the overrides: {problems}. Update the file "
-            "(see .marimo/electricity-grid-NUTS3-110kV.py for candidates)."
         )
 
 
@@ -240,6 +262,7 @@ def filter_inter_regional_lines(
     buses: pd.DataFrame,
     nuts3_shapes: gpd.GeoDataFrame,
     overrides: pd.DataFrame,
+    transformers: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Apply the corridor rules R2-R5 to the AT OSM lines.
@@ -247,9 +270,8 @@ def filter_inter_regional_lines(
     Parameters
     ----------
     lines
-        Lines DataFrame (index = ``line_id``) from an ``osm-at`` archive
-        >= ``0.3-at``, carrying ``voltage``, ``circuits``, ``length`` and
-        ``operator_clean``.
+        Lines DataFrame (index = ``line_id``) from an ``osm-at`` archive,
+        carrying ``voltage``, ``circuits``, ``length`` and ``operator_clean``.
     buses
         Buses DataFrame (index = ``bus_id``) with ``x``, ``y``, ``voltage`` and
         ``country``.
@@ -258,6 +280,8 @@ def filter_inter_regional_lines(
     overrides
         The feed overrides table
         (``data/pypsa-at/electricity_network_overrides.csv``).
+    transformers
+        Transformers DataFrame with the columns ``bus0`` and ``bus1``.
 
     Returns
     -------
@@ -268,7 +292,7 @@ def filter_inter_regional_lines(
     if "operator_clean" not in lines.columns:
         raise ValueError(
             "Lines table has no 'operator_clean' column. The corridor filter "
-            "requires an osm-at archive >= 0.3-at (or the build-at output); "
+            "requires an osm-at archive (or the build-at output); "
             f"found columns: {lines.columns.tolist()}"
         )
 
@@ -295,7 +319,7 @@ def filter_inter_regional_lines(
             "contain only domestic lines below the transmission level."
         )
 
-    feedless = regions_without_transmission(buses, bus_regions)
+    feedless = regions_without_transmission(buses, bus_regions, transformers)
     candidates = lines[~is_transmission & ~is_tso & ~is_intra]
     validate_feed_overrides(overrides, lines, regions0, regions1)
     feeds = designate_feeds(overrides, feedless, candidates, regions0, regions1)

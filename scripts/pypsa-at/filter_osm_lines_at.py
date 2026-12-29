@@ -19,6 +19,7 @@ import geopandas as gpd
 import pandas as pd
 
 from mods import filter_inter_regional_lines
+from mods.network.osm_lines import require_110_kv
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(Path(__file__).stem)
@@ -32,6 +33,8 @@ if __name__ == "__main__":
     configure_logging(snakemake)
     set_scenario_config(snakemake)
 
+    require_110_kv(snakemake.params.voltages)
+
     lines = pd.read_csv(
         snakemake.input.lines, index_col=0, quotechar="'", low_memory=False
     )
@@ -40,8 +43,13 @@ if __name__ == "__main__":
     )
     nuts3_shapes = gpd.read_file(snakemake.input.nuts3_shapes)
     overrides = pd.read_csv(snakemake.input.electricity_network_overrides)
+    transformers = pd.read_csv(
+        snakemake.input.transformers, index_col=0, quotechar="'", low_memory=False
+    )
 
-    kept, report = filter_inter_regional_lines(lines, buses, nuts3_shapes, overrides)
+    kept, report = filter_inter_regional_lines(
+        lines, buses, nuts3_shapes, overrides, transformers
+    )
 
     # The archive columns crash the clustering bus/line aggregation
     provenance = ["operator", "operator_clean", "tag_frequency"]
