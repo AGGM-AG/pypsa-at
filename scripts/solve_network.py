@@ -35,6 +35,7 @@ from linopy.constants import SolverStatus, TerminationCondition
 from pypsa.descriptors import get_activity_mask
 
 # --- START: Block Maintained by PyPSA-AT ---
+# AT solve preparation and grid project rounding (mods.solve)
 from mods import prepare_solve, round_grid_projects
 
 # --- END: Block Maintained by PyPSA-AT ---
