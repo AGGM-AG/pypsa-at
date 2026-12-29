@@ -64,16 +64,17 @@ discrepancy).
 2. Recalibration to the NEA (`recalibrate_heat_demand_at.py`): per Bundesland and heat sector,
    the useful heat derived from the NEA of the configured base year sets a factor that scales the
    Heat Map in every horizon. Fernwärme is central heat, every other carrier decentral. Central heat is spread by
-   heat demand × urban fraction; decentral heat splits into `urban decentral` and `rural` by the
+   the district-heat potential of the Heat Map (`build_district_heat_potential_at.py`) and grows
+   along the national DH path; decentral heat splits into `urban decentral` and `rural` by the
    urban fraction.
-3. DH share (`modify_district_heat_share_at.py`): replaces the urban fraction on AT rows and sets
-   a DH share only where the upstream urban fraction is 0 (Kärnten).
+3. DH share (`modify_district_heat_share_at.py`): replaces the DH share and the urban fraction on
+   the AT rows of the tables that the DH buses and the heating stock read.
 4. Apply to the network (`mods/demand/heat_demand.py:apply_heat_demand`, inside
    `modify_prenetwork` after the PyPSA-DE modifications): rescales every AT `urban central`,
    `urban decentral` and `rural heat` Load to the target and keeps its profile; the `urban central`
    Load includes the network losses.
-5. Existing heating fleet (upstream `build_existing_heating_distribution.py`, no AT step): the AT
-   row of a 2012 EU study, split by population layout and urban fraction; no existing DH plants;
+5. Existing heating fleet (upstream `build_existing_heating_distribution.py`): the AT
+   row of a 2012 EU study, split by population layout and the urban fraction of stage 3; no existing DH plants;
    lifetime 20 years.
 
 Heat validation is feature [F-HT-11](../FEATURE-MAP.md#f-ht-11) of this domain: the base-year checks of heat supply
@@ -107,7 +108,7 @@ behaviour becomes a ledger row; EQ owns the merge walk through the ledger ([F-EQ
 1. The ledger holds a row with status for each of the following:
    - `reduce_space_heat_exogenously` and its factor (neutralised for AT demand totals);
    - `district_heating_loss` and `district_heating.potential` / `progress` (PyPSA-DE values,
-     neutralised for AT demand totals, still deciding which AT nodes get a DH bus);
+     neutralised for AT demand totals and DH shares);
    - `cluster_heat_buses`, `heat_vent`, `tes`, `oil_boilers`, `biomass_boiler`, `boilers`,
      `heat_pump_sources`, `solar_thermal`, `existing_capacities.default_heating_lifetime`,
      `energy_totals_year`;
@@ -176,7 +177,7 @@ the datasets. The data-versions test that fails for a dataset configured as `lat
    [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) have a fixed version and an archive row in the dataset registry
    ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)). A source marked not archivable
    ([F-DA-02-REQ-01](data.md#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)),
-   today `heat_demand_at`, is exempt and is read from its `primary` row with the version `unknown`. [I]
+   today `heat_demand_at` and `district-heat-at`, is exempt and is read from its `primary` row with the version `unknown`. [I]
 
 **Benefit / effort.** Low: reproducibility; results do not change. Low: registry rows for five
 datasets.
@@ -446,20 +447,23 @@ Low: one Load and one path.
 **User story.** As an AGGM modeller, I want district heat to exist in the base year wherever it
 exists in Austria, so that DH plants and their gas use sit in the right regions.
 
-**Description.** The NEA gives DH per Bundesland; inside a Bundesland the share follows the
-heat-demand and urban key. Regions with upstream urban fraction 0 (AT113, AT222, AT226, AT321,
-AT331, AT333) get no DH bus today, although towns such as Lienz have district heat. The Kärnten
-fallback is not passed to the heating fleet: the existing-heating distribution still reads the
-unmodified share.
+**Description.** The NEA gives DH per Bundesland. Inside a Bundesland, district heat is distributed
+in proportion to the economic district-heat potential of the Austrian Heat Map (2050 areas of the
+scenario of the heat demand, 90 % connection rate, distribution cost up to 55 EUR/MWh). The network
+list of the Heat Map decides which regions have district heat today. One table of DH share and
+urban fraction per region and horizon sets the DH buses, the Loads and the heating stock.
 
 **Acceptance criteria.**
 1. The 2025 DH Load per Bundesland, net of network losses, equals the NEA source-year Fernwärme of households and
    services (as useful heat per [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea)). [T]
-2. Every Austrian region with a DH network in the Austrian Heat Map network list
-   (`FW-Netze.csv`, 1,879 networks, retrieved 2026-10-28) has an `urban central heat` bus,
-   independent of its upstream urban fraction. [T] [I]
+2. An Austrian region has an `urban central heat` bus exactly if the network list
+   (`FW-Netze.csv`, 1,879 networks, retrieved 2026-10-28) has a network in it and its Heat Map
+   potential is above 0, independent of its upstream urban fraction. [T] [I]
 3. The DH share used for the Loads is the same share used for the existing heating stock
-   ([F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier)). [T]
+   ([F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier)).
+   The urban and rural split of the decentral heat follows the upstream definition: rural is one
+   minus the urban fraction, urban decentral is the urban fraction minus the DH share, and the
+   urban fraction is at least the DH share. [T]
 4. The resulting share of dwellings on district heat is compared with FGW (29 % in 2024). [V]
 
 **Benefit / effort.** High: wrong DH regions move gas boilers and CHPs. Medium: DH buses from the
@@ -475,10 +479,11 @@ network list and one share for Loads and stock.
 sourced Austrian path per scenario, so that the shift from gas boilers to district heat is
 transparent and comparable.
 
-**Description.** Today the NEA 2024 DH share (about 20 % of the Loads) is frozen in every horizon,
-and PyPSA-DE's `progress` decides only which nodes get a DH bus. The baseline uses one
-national DH share of useful heat per horizon from one named source, distributed to the regions by
-the economic district-heat potential of the Austrian Heat Map. The FGW network plan to 2034 is
+**Description.** The national DH share of useful heat starts at the NEA value of the source year and
+follows the economic potential of the Austrian Heat Map for the scenario of the heat demand (90 %
+connection rate, distribution cost up to 55 EUR/MWh): for Transition 26.8 % in 2030 and 40.1 % in
+2050, for WEM 27.6 % and 43.0 %. Horizons in between are interpolated linearly. Every region moves
+from its 2025 share towards its potential at one common rate. The FGW network plan to 2034 is
 shown next to it. Endogenous expansion is a candidate.
 
 **Acceptance criteria.**
@@ -486,12 +491,15 @@ shown next to it. Endogenous expansion is a candidate.
    follow the Heat Map potential and add up to it. [T] [I]
 2. Moving demand into district heat reduces the decentral Loads of the same region by the same
    useful heat; the total heat demand of the region is unchanged. [T]
-3. A region can gain district heat along the path but never loses an existing network. [T]
+3. The DH share of a region never falls from one horizon to the next. Its DH Load may fall with
+   the heat demand. [T]
 4. PyPSA-DE `district_heating.progress` and `potential` do not change Austrian DH shares. [T]
 
-**Depends on.** Research check: the source of the national path (candidates: Heat Roadmap Europe,
-about 40 % by 2050; Heat Map economic potential, 20–45 % in 2050; UBA REP-0995), done before
-implementation.
+**Rationale and sources.** The potential is the sum of `dh_potGW` of the published Heat Map areas,
+divided by the heat demand of the raster of the same year and scenario (retrieved 2026-12-29). The
+90 % connection rate needs strong spatial planning; with 60 % the 2050 share would be 22 %, below
+today's. Heat Roadmap Europe also gives about 40 % by 2050. UBA REP-0995 (WAM) gives 81 / 85 /
+80 PJ of district heat for buildings in 2030 / 2040 / 2050.
 
 **Benefit / effort.** High: DH growth is a main lever between gas boilers and heat pumps. Medium:
 source research for the coefficients per region and horizon.
@@ -1090,7 +1098,7 @@ projections. Low: reporting against collected UBA values.
 | Statistik Austria, Energiebilanz (preliminary 2025: households 309,735 TJ, of which district heat 42,439 and gas 49,008 TJ) | domain context | 2026-10-27 |
 | Statistik Austria, Bevölkerungsprognose 2025, Hauptszenario: 9.21 / 9.33 / 9.41 / 9.38 million in 2025 / 2030 / 2040 / 2050; a new forecast is due on 2026-11-25 | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition) | 2026-10-27 |
 | Austrian Heat Map, https://www.austrian-heatmap.gv.at/ergebnisse/ (dataset `heat_demand_at`). Rasters for 2021, WEM 2030/2050 and Transition 2030/2050; no 2040 raster. 2024 assessment report (e-think / TU Wien, Table 3, p. 35): useful heat residential 55.6 TWh (2021) → 54.2 (WEM 2050) or 40.3 (Transition 2050); services 16.4 → 14.4 or 8.6; economic DH potential in 2050 20–45 %; DH loss about 20 % on average over 2005–2022. | [F-HT-01-REQ-01](#f-ht-01-req-01--the-scenario-names-the-heat-demand-path-the-baseline-uses-transition), [F-HT-01-REQ-02](#f-ht-01-req-02--one-austrian-path-in-useful-heat-with-no-upstream-reduction-on-top), [F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows), [F-HT-02-REQ-06](#f-ht-02-req-06--the-2025-heat-loads-are-useful-heat-derived-from-the-nea), [F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses), [F-HT-03-REQ-02](#f-ht-03-req-02--district-heat-expands-along-an-exogenous-sourced-path) | 2026-10-27 |
-| Austrian Heat Map network list `FW-Netze.csv`: 1,879 networks, 12,168 MW connected load, 2,926 MW biomass boilers, 5,913 MW other generators, no build years | [F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus), [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) | 2026-10-28 |
+| Austrian Heat Map network list `FW-Netze.csv` (dataset `district-heat-at`, with the potential areas of the WFS server `mapserv`): 1,879 networks, 12,168 MW connected load, 2,926 MW biomass boilers, 5,913 MW other generators, no build years | [F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus), [F-HT-09-REQ-01](#f-ht-09-req-01--existing-district-heat-plants-without-electricity-output-dh-heat-pumps-and-dh-storage-exist-in-2025) | 2026-10-28 |
 | Eurostat `nrg_bal_c` and `nrg_bal_peh`, Austria 2024 (dataset updated 2026-08-27). District heat output 81,499 TJ: bioenergy 55.5 %, gas 30.6 %, non-renewable waste 7.7 %, oil 3.3 %, geothermal 667 TJ, heat pumps 387 TJ, solar 138 TJ. Distribution losses 11,141 TJ (13.7 %). 2025 (dataset updated 2026-12-17, retrieved 2026-12-28): losses 3,325.8 GWh, final use 20,576.1 GWh, so 13.9 % of supply. Final use of district heat: households 38,202, services 22,935, industry 8,686, agriculture 533 TJ. | [F-HT-02-REQ-08](#f-ht-02-req-08--district-heat-supply-covers-network-losses), [F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics), [F-HT-11-REQ-02](#f-ht-11-req-02--gas-for-heat-is-reported-next-to-the-uba-scenarios) | 2026-10-27 |
 | FGW, *Gas und Fernwärme in Österreich – Zahlenspiegel 2025* (August 2025). 29 % of dwellings (1.205 million) on district heat; sales households 45 %, services 40.9 %, industry 14 %; CHP share 58.5 %; network about 6,200 km (2024), planned about 7,400 km by 2034. Not found: number of networks, connected load, temperatures. | [F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus), [F-HT-03-REQ-02](#f-ht-03-req-02--district-heat-expands-along-an-exogenous-sourced-path), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics) | 2026-10-27 |
 | BMIMI, *Innovative Energietechnologien in Österreich – Marktentwicklung 2024* (Schriftenreihe 23/2025). Heat pumps in operation 536,963 (407,637 for space heating); Tab. 59: 10,791 GWh heat, 3,497 GWh electricity, 7,294 GWh ambient heat (caption says 2023, text 2024). Solar thermal 4.35 million m², 3,048 MW_th, 1,950 GWh. Biomass boilers about 735,900 in operation. | [F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows), [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier), [F-HT-04-REQ-02](#f-ht-04-req-02--the-base-year-is-calibrated-by-fixed-vintages-never-by-costs), [F-HT-04-REQ-04](#f-ht-04-req-04--existing-austrian-heat-pumps-and-direct-electric-heaters-do-not-depend-on-jrc-idees), [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution), [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics) | 2026-10-27 |

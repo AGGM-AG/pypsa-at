@@ -10,7 +10,8 @@ final energy times the efficiency of the existing boiler of the carrier, so
 that boilers and heat pumps convert heat to fuel exactly once. Space heating is
 corrected from the weather of the NEA year to the weather year of the run.
 After the base year, building heat follows the Austrian Heat Map and
-agriculture heat the UBA agriculture path.
+agriculture heat the UBA agriculture path. District heat starts at the NEA value
+of each Bundesland and grows towards the economic potential of the Heat Map.
 """
 
 import logging
@@ -359,130 +360,188 @@ def recalibrate_heat_demand(
     ].sort_values(["year", "NUTS-2 Code", "region", "sector", "heating"])
 
 
-def redistribute_central_heat(
-    result: pd.DataFrame,
-    urban_fraction: pd.DataFrame,
-    region_to_nuts2: pd.Series,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Redistribute central heat by urban-weighted regional demand.
-
-    Central heat is preserved per NUTS2 region and sector. Decentral heat is
-    adjusted so total heat demand per region and sector remains unchanged.
-
-    If all urban fractions in a NUTS-2 sector group are zero, the
-    central-demand share is used as the fallback allocation fraction.
-
-    Parameters
-    ----------
-    result
-        Recalibrated demand.
-    urban_fraction
-        Wide urban fractions indexed by region.
-    region_to_nuts2
-        Mapping from regional codes to NUTS-2 codes.
-
-    Returns
-    -------
-    :
-        Adjusted demand and long urban fractions.
-    """
-    fractions = urban_fraction.rename_axis(index="region", columns="year")
-    fractions = fractions.stack().rename("urban_fraction").reset_index()
-    weights = result.groupby(["year", "region", "sector"], as_index=False)[
-        "value"
-    ].sum()
-    weights = weights.rename(columns={"value": "sectoral_totals"})
-    weights["NUTS-2 Code"] = weights["region"].map(region_to_nuts2)
-    weights["nuts2_totals"] = weights.groupby(
-        ["year", "NUTS-2 Code", "sector"], as_index=False
-    )["sectoral_totals"].transform("sum")
-
-    weights["share"] = weights["sectoral_totals"] / weights["nuts2_totals"]
-
-    weights = weights.merge(fractions, on=["year", "region"], how="left")
-
-    regional_sector_totals = result.groupby(["year", "region", "sector"])["value"].sum()
-    central_totals = (
-        result.query("heating == 'central'")
-        .groupby(["year", "NUTS-2 Code", "sector"], as_index=False)["value"]
-        .sum()
-        .rename(columns={"value": "central_total"})
-    )
-    central_totals = central_totals.merge(
-        weights[
-            [
-                "year",
-                "NUTS-2 Code",
-                "region",
-                "sector",
-                "nuts2_totals",
-                "share",
-                "urban_fraction",
-            ]
-        ],
-        on=["year", "sector", "NUTS-2 Code"],
-    )
-    central_totals["nuts2_urban_fraction"] = central_totals.groupby(
-        ["year", "NUTS-2 Code", "sector"]
-    )["urban_fraction"].transform("sum")
-    not_urban = central_totals.query("nuts2_urban_fraction == 0")
-    central_totals.loc[not_urban.index, "urban_fraction"] = (
-        not_urban["central_total"] / not_urban["nuts2_totals"]
-    )
-    urban_fraction_unstacked = central_totals[
-        ["sector", "year", "region", "urban_fraction"]
-    ].copy()
-    central_totals["weight"] = (
-        central_totals["share"] * central_totals["urban_fraction"]
-    )
-    central_totals["weight"] /= central_totals.groupby(
-        ["year", "NUTS-2 Code", "sector"]
-    )["weight"].transform("sum")
-
-    central_totals["target_central"] = (
-        central_totals["central_total"] * central_totals["weight"]
-    )
-    central_keys = ["year", "region", "sector"]
-    central_totals = central_totals.sort_values(central_keys)
-    target_central = central_totals.set_index(central_keys)["target_central"]
-
-    central_rows = result.query("heating == 'central'")[central_keys]
-    central_values = target_central.reindex(pd.MultiIndex.from_frame(central_rows))
-    result.loc[central_rows.index, "value"] = central_values.to_numpy()
-
-    target_decentral = regional_sector_totals - target_central.reindex(
-        regional_sector_totals.index, fill_value=0
-    )
-    if (target_decentral < 0).any():
-        logger.warning(
-            "Clipping below zero decentral heating values resulting in inconsistent demand."
-        )
-    target_decentral = target_decentral.clip(lower=0)
-
-    decentral_rows = result.query("heating == 'decentral'")[central_keys]
-    decentral_values = target_decentral.reindex(
-        pd.MultiIndex.from_frame(decentral_rows)
-    )
-    result.loc[decentral_rows.index, "value"] = decentral_values.to_numpy()
-
-    return result.drop(columns="NUTS-2 Code"), urban_fraction_unstacked
-
-
-def allocate_heat_demand(
-    demand: pd.DataFrame,
-    urban_fraction: pd.DataFrame,
-    cluster_heat_buses: bool,
+def base_year_shares(
+    demand: pd.DataFrame, potential: pd.Series, base_year: int
 ) -> pd.DataFrame:
     """
-    Allocate recalibrated demand to urban, rural, and central heat carriers.
+    District-heat share per region and sector in the base year.
+
+    The district heat of a Bundesland is distributed to its regions in
+    proportion to their district-heat potential.
 
     Parameters
     ----------
     demand
-        Recalibrated demand by year, region, sector, and heating type.
+        Output of :func:`recalibrate_heat_demand`.
+    potential
+        Potential share of district heat in the heat demand per region; 0 for a
+        region without a network.
+    base_year
+        Year of the useful heat.
+
+    Returns
+    -------
+    :
+        Shares by region (index) and sector (columns).
+
+    Raises
+    ------
+    ValueError
+        If a Bundesland has district heat but no region with a potential, or a
+        region would get more district heat than it needs heat.
+    """
+    keys = ["NUTS-2 Code", "region", "sector"]
+    base = demand.query("year == @base_year")
+    total = base.groupby(keys)["value"].sum()
+    central = base.query("heating == 'central'").groupby(keys)["value"].sum()
+    group = ["NUTS-2 Code", "sector"]
+    # the Heat Map demand has the same regional distribution in both sectors
+    weight = total * total.index.get_level_values("region").map(potential)
+    supply = central.reindex(total.index, fill_value=0.0).groupby(group).sum()
+    reachable = weight.groupby(group).sum()
+    if (missing := supply[(supply > 0) & (reachable == 0)]).size:
+        raise ValueError(
+            "The NEA reports district heat, but no region has a network and a "
+            f"potential: {missing.index.to_list()}."
+        )
+    scale = supply.div(reachable.where(reachable > 0)).fillna(0.0)
+    share = weight.mul(scale).div(total)
+    if (above := share[share >= 1]).size:
+        raise ValueError(f"District heat exceeds the heat demand: {above.to_dict()}.")
+    return share.droplevel("NUTS-2 Code").unstack("sector").fillna(0.0)
+
+
+def national_shares(
+    path: dict[int, float], base_year: int, base_share: float, years: list[int]
+) -> pd.Series:
+    """
+    National district-heat share per year.
+
+    Parameters
+    ----------
+    path
+        Configured share per source year after the base year.
+    base_year
+        First year of the path.
+    base_share
+        Share in the base year.
+    years
+        Years to return.
+
+    Returns
+    -------
+    :
+        Share per year, linear between the source years.
+
+    Raises
+    ------
+    ValueError
+        If a year is outside the path or the path falls.
+    """
+    points = pd.Series({int(year): float(share) for year, share in path.items()})
+    points = pd.concat([pd.Series({base_year: base_share}), points]).sort_index()
+    if points.index[0] != base_year or not points.index.is_unique:
+        raise ValueError(
+            "mods.demand.update_heat_nea.district_heat_share must start after the "
+            f"base year {base_year}."
+        )
+    first, last = points.index[0], points.index[-1]
+    if outside := [year for year in years if not first <= year <= last]:
+        raise ValueError(
+            "mods.demand.update_heat_nea.district_heat_share has no value for "
+            f"{outside}; it covers {first} to {last}."
+        )
+    if not points.is_monotonic_increasing:
+        raise ValueError(
+            f"The Austrian district-heat share must not fall: {points.to_dict()}."
+        )
+    return pd.Series(np.interp(years, points.index, points), index=years)
+
+
+def regional_shares(
+    total: pd.DataFrame,
+    base_share: pd.Series,
+    potential: pd.DataFrame,
+    national: pd.Series,
+) -> pd.DataFrame:
+    """
+    District-heat share per region and year.
+
+    Every region moves from its share in the base year towards its potential, at
+    one common rate per year that meets the national share.
+
+    Parameters
+    ----------
+    total
+        Heat demand by region (index) and year (columns).
+    base_share
+        Share per region in the base year.
+    potential
+        ``potential_share`` and ``area_demand_share`` per region.
+    national
+        National share per year.
+
+    Returns
+    -------
+    :
+        Shares by region (index) and year (columns).
+
+    Raises
+    ------
+    ValueError
+        If a share would fall or exceed the heat demand of the areas in which
+        district heat is economic.
+    """
+    room = (potential["potential_share"] - base_share).clip(lower=0.0)
+    demand = total[national.index]
+    growth = national * demand.sum() - demand.mul(base_share, axis=0).sum()
+    # rounding of the base share is no growth
+    growth = growth.where(growth.abs() > 1e-9 * demand.sum(), 0.0)
+    reachable = demand.mul(room, axis=0).sum()
+    if (growth[reachable == 0] > 0).any():
+        raise ValueError("No Austrian region has room for more district heat.")
+    rate = (growth / reachable.where(reachable > 0)).fillna(0.0).sort_index()
+    if rate.lt(0).any() or not rate.is_monotonic_increasing:
+        raise ValueError(
+            f"The district-heat share of a region would fall: {rate.to_dict()}."
+        )
+    shares = pd.DataFrame({y: base_share + r * room for y, r in rate.items()})
+    limit = potential["area_demand_share"].where(room > 0, 1.0)
+    above = shares.gt(limit + 1e-9, axis=0).any(axis=1)
+    if above.any():
+        raise ValueError(
+            "District heat exceeds the heat demand of its economic areas in "
+            f"{shares.index[above].to_list()}. Lower "
+            "mods.demand.update_heat_nea.district_heat_share."
+        )
+    return shares
+
+
+def allocate_heat_demand(
+    total: pd.DataFrame,
+    sector_shares: pd.DataFrame,
+    shares: pd.DataFrame,
+    urban_fraction: pd.DataFrame,
+    cluster_heat_buses: bool,
+) -> pd.DataFrame:
+    """
+    Split the heat demand into district, urban decentral and rural heat.
+
+    As upstream, rural heat is one minus the urban fraction and urban decentral
+    heat the urban fraction minus the district-heat share. New district heat
+    replaces the decentral heat of both sectors in the same proportion.
+
+    Parameters
+    ----------
+    total
+        Heat demand with the columns ``year``, ``region``, ``sector``, ``value``.
+    sector_shares
+        District-heat shares of the base year by region and sector.
+    shares
+        District-heat shares by region and year; the first column is the base
+        year.
     urban_fraction
-        Long urban fractions.
+        Urban fractions by region and year, at least the district-heat share.
     cluster_heat_buses
         Merge residential and services carriers into shared heat carriers.
 
@@ -491,52 +550,36 @@ def allocate_heat_demand(
     :
         Demand by year, region, carrier, and value.
     """
-    demand = demand.merge(urban_fraction, on=["region", "year", "sector"])
+    base = shares.iloc[:, 0]
+    lookup = pd.MultiIndex.from_frame(total[["region", "year"]])
+    share = shares.rename_axis(columns="year").stack().reindex(lookup).to_numpy()
+    urban = urban_fraction.rename_axis(columns="year").stack().reindex(lookup)
+    first = total["region"].map(base).to_numpy()
+    by_sector = pd.MultiIndex.from_frame(total[["region", "sector"]])
+    sector = sector_shares.stack().reindex(by_sector).to_numpy()
+    decentral = (1 - sector) * (1 - share) / (1 - first)
+    rural = decentral * (1 - urban.to_numpy()) / (1 - share)
 
-    central = (
-        demand.query("heating == 'central'")
-        .groupby(["year", "region"], as_index=False)["value"]
-        .sum()
-        .assign(carrier=DISTRICT_HEAT)
-    )
-
-    decentral = demand.query("heating == 'decentral'")
-    urban = decentral.assign(
-        value=decentral["value"] * decentral["urban_fraction"],
-        carrier=decentral["sector"].map(
-            {
-                "households": "residential urban decentral heat",
-                "services": "services urban decentral heat",
-            }
-        ),
-    )
-    rural = decentral.assign(
-        value=decentral["value"] * (1 - decentral["urban_fraction"]),
-        carrier=decentral["sector"].map(
-            {
-                "households": "residential rural heat",
-                "services": "services rural heat",
-            }
-        ),
-    )
-
-    result = pd.concat([central, urban, rural], ignore_index=True)[
-        ["year", "region", "carrier", "value"]
-    ]
-
-    if cluster_heat_buses:
-        result.loc[:, "carrier"] = result["carrier"].replace(
-            {
-                "residential rural heat": "rural heat",
-                "services rural heat": "rural heat",
-                "residential urban decentral heat": "urban decentral heat",
-                "services urban decentral heat": "urban decentral heat",
-            }
+    parts = {
+        DISTRICT_HEAT: 1 - decentral,
+        "urban decentral heat": decentral - rural,
+        "rural heat": rural,
+    }
+    names = total["sector"].map({"households": "residential", "services": "services"})
+    frames = []
+    for carrier, part in parts.items():
+        merged = cluster_heat_buses or carrier == DISTRICT_HEAT
+        frames.append(
+            total[["year", "region"]].assign(
+                carrier=carrier if merged else names + f" {carrier}",
+                value=total["value"] * part,
+            )
         )
-        result = result.groupby(
-            ["year", "region", "carrier"], as_index=False
-        ).value.sum()
-    return result.sort_values(["year", "region", "carrier"])
+    result = pd.concat(frames, ignore_index=True)
+    # a difference of equal numbers may be slightly below zero
+    result["value"] = result["value"].clip(lower=0.0)
+    keys = ["year", "region", "carrier"]
+    return result.groupby(keys, as_index=False)["value"].sum()
 
 
 def main(snakemake: Snakemake) -> None:
@@ -551,8 +594,8 @@ def main(snakemake: Snakemake) -> None:
     Returns
     -------
     :
-        Writes recalibrated carrier-level heat demand and Austrian urban
-        fractions to the configured outputs.
+        Writes the recalibrated heat demand per carrier, and the Austrian
+        district-heat shares and urban fractions.
     """
     shapes = gpd.read_file(snakemake.input.nuts3_shapes)
     modify_nuts3_shapes = snakemake.params.modify_nuts3_shapes
@@ -592,8 +635,28 @@ def main(snakemake: Snakemake) -> None:
         region_to_nuts2,
         base_year,
     )
+    potential = pd.read_csv(snakemake.input.district_heat_potential, index_col="region")
+    # a region without a network today gets no district heat
+    potential = potential[["potential_share", "area_demand_share"]].mul(
+        potential["has_network"].astype(float), axis=0
+    )
+    sector_shares = base_year_shares(result, potential["potential_share"], base_year)
+    total = result.groupby(["year", "region", "sector"], as_index=False)["value"].sum()
+    by_region = total.groupby(["region", "year"])["value"].sum().unstack("year")
+    at_base = total.query("year == @base_year").set_index(["region", "sector"])["value"]
+    base_heat = (sector_shares.stack() * at_base).groupby("region").sum()
+    base_shares = base_heat / by_region[base_year]
+    national = national_shares(
+        settings["district_heat_share"][settings["scenario"]],
+        base_year,
+        base_heat.sum() / by_region[base_year].sum(),
+        sorted({base_year, *horizons}),
+    )
+    shares = regional_shares(
+        by_region, base_shares, potential.loc[by_region.index], national
+    )
     # the base year only sets the level when it is no planning horizon
-    result = result.query("year in @horizons").reset_index(drop=True)
+    total = total.query("year in @horizons").reset_index(drop=True)
     agriculture = agriculture_heat(
         nea,
         base_year,
@@ -612,22 +675,16 @@ def main(snakemake: Snakemake) -> None:
         axis=1,
         keys=horizons,
     )
-    result, urban_fraction_unstacked = redistribute_central_heat(
-        result, urban_fraction, region_to_nuts2
-    )
+    urban_fraction = urban_fraction.loc[shares.index].clip(lower=shares[horizons])
     result = allocate_heat_demand(
-        result,
-        urban_fraction_unstacked,
-        snakemake.params.cluster_heat_buses,
+        total, sector_shares, shares, urban_fraction, params.cluster_heat_buses
     )
-    urban_fraction_at = (
-        urban_fraction_unstacked.groupby(["year", "region"], as_index=False)[
-            "urban_fraction"
-        ]
-        .mean()
-        .pivot(index="region", columns="year", values="urban_fraction")
+    pd.concat(
+        {"district": shares[horizons], "urban": urban_fraction}, names=["fraction"]
+    ).rename_axis(columns="year").stack().unstack("fraction").reset_index().to_csv(
+        snakemake.output.district_heat_share, index=False
     )
-    urban_fraction_at.to_csv(snakemake.output.urban_fraction_at)
+    logger.info(f"National district-heat shares: {national.round(3).to_dict()}")
     result = pd.concat([result, agriculture], ignore_index=True)
     result.to_csv(snakemake.output.heat_demand, index=False)
     logger.info("Wrote recalibrated heat-demand")
