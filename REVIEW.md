@@ -6,7 +6,7 @@ Review the PR against its target branch. Prioritize functional correctness and r
 
 Check behavior, tests, edge cases, error handling, units, sign conventions, index alignment, component/carrier selection, and snapshot or investment-period weightings. Results must be deterministic and independent of local state or undeclared inputs.
 
-Require focused tests for changed behavior and regression tests for bug fixes. Check compatibility when configuration keys, APIs, or output schemas change.
+Require focused tests for changed behavior and regression tests for bug fixes, or the reason in the description why no test is possible. Check the test rules in *Writing Tests* of `CLAUDE.md`: an AT test names its requirement in the docstring, a test checks the guarantee and not the code's own inputs, a switched-off feature skips, and an expected failure is strict, names its finding and holds for one version. Check compatibility when configuration keys, APIs, or output schemas change.
 
 For Snakemake changes, verify inputs, outputs, parameters, wildcards, resources, and dependencies. Configuration options must have appropriate defaults, validation, and documentation.
 

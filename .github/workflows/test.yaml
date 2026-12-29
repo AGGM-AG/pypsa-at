@@ -78,6 +78,7 @@ jobs:
             - 'pixi.lock'
             - '.github/workflows/test.yaml'
             - 'mods/**'
+            - 'evals/**'
 
     - name: Free up disk space
       run: |

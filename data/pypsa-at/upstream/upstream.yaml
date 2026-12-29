@@ -73,6 +73,8 @@ exempt:
   reason: holds AT rows until they move to data/pypsa-at/versions.csv (F-DA-01-REQ-01)
 - pattern: doc/*
   reason: deleted; the AT site renders specs/ until Documentation 1.0 (F-EQ-10-REQ-01)
+- pattern: test/test_docs.py
+  reason: deleted; it tests the upstream doc/ folder
 - pattern: envs/*
   reason: deleted; Pixi is the only environment manager of PyPSA-AT
 - pattern: docker/*

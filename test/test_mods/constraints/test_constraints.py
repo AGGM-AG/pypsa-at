@@ -235,10 +235,12 @@ class TestComputeElectricityFraction:
 def test_national_co2_budget_constraint(nc, run_resource):
     """
     Make sure the national CO2 budget constraints are adhered to.
+
+    Verifies F-CA-01-REQ-05.
     """
     cfg = require_config(nc, "solving", "constraints", "co2_budget_national")
     if not cfg:
-        pytest.xfail(f"solving.constraints.co2_budget_national is set to {cfg}.")
+        pytest.skip(f"solving.constraints.co2_budget_national is set to {cfg}.")
 
     for year, n in nc.networks.items():
         national_co2_budgets = network_config(n)["solving"]["constraints"].get(
@@ -299,6 +301,8 @@ def test_green_gas_constraint_bus_contracts(nc):
     miss links that route gas through a different port. This test fails
     early if a future PyPSA carrier breaks either contract so the constraint
     can be updated in accordingly.
+
+    Verifies F-RG-01-REQ-02.
     """
     for year, n in nc.networks.items():
         links = n.links
@@ -383,6 +387,8 @@ def test_net_zero_electricity_constraint_statistics(nc, cc):
     Storage cycling losses are captured naturally: chargers add to demand at
     full input while their matching dischargers contribute to supply at
     discharge efficiency.
+
+    Verifies F-RG-01-REQ-01.
 
     Parameters
     ----------
@@ -511,6 +517,8 @@ def test_green_gas_constraint_statistics(nc, cc):
 
     This matches ``_add_green_gas_production_constraint`` exactly,
     including the per-link ``electricity_fraction`` adjustment for CHPs.
+
+    Verifies F-RG-01-REQ-02.
     """
     cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
@@ -594,6 +602,8 @@ def test_green_h2_constraint_statistics(nc, cc):
          entire H2 input regardless of co-products.
 
     This matches ``_add_hydrogen_production_constraint`` exactly.
+
+    Verifies F-RG-01-REQ-02.
     """
     cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
@@ -689,6 +699,8 @@ def test_green_methanol_constraint_statistics(nc, cc):
     filtered to the ``methanol`` ``bus_carrier`` level.
 
     This matches ``_add_methanol_production_constraint`` exactly.
+
+    Verifies F-RG-01-REQ-02.
     """
     cfg, start_year, share = _single_target(nc, "rg_domestic_fuels")
     nc = pypsa.NetworkCollection(
@@ -771,6 +783,8 @@ def test_tyndp_ntc_flow_limits_satisfied(nc, pytestconfig):
     :func:`mods.constraints.add_cross_border_flow_limits`). In unconstrained
     horizons the optimizer is free to build transmission beyond the NTC values,
     so those years are skipped here to match the constraint's scope.
+
+    Verifies F-EG-06-REQ-01.
     """
     require_config(nc, "mods", "tyndp_cross_border_flow_limits", enable=False)
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
