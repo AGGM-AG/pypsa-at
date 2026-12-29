@@ -291,12 +291,12 @@ def residual_inputs(tmp_path) -> dict:
     import geopandas as gpd
     from shapely.geometry import box
 
-    catchments = tmp_path / "catchments_hydro.geojson"
+    catchments = tmp_path / "catchments_hydro.parquet"
     gpd.GeoDataFrame(
         {"id": [51200], "C_current": [100.0], "E_current": [400.0]},
         geometry=[box(14.0, 47.0, 15.0, 48.0)],
         crs="EPSG:4326",
-    ).to_file(catchments, driver="GeoJSON")
+    ).to_parquet(catchments)
     regions = tmp_path / "regions.geojson"
     gpd.GeoDataFrame(
         {"name": ["AT121"]}, geometry=[box(13.5, 46.5, 15.5, 48.5)], crs="EPSG:4326"

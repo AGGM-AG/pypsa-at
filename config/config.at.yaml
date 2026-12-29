@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: upstream-merge-v2026p11p1-365H
+  prefix: feat-f-eg-05-grid-projects-365H
   name:
   - AT_KN2040
   scenarios:
@@ -125,10 +125,11 @@ sector:
   # CO2 pipelines carry dense-phase CO2: compression costs and electricity are counted
   # (cost entry "CO2 dense phase compression" in data/pypsa-at/custom_costs.csv until technology-data >= v0.15.0)
   co2_network_liquefaction: true
-  imports:  # this is for renewable gas/H2/methanol/oil imports
-    enable: true
-    carriers_tyndp:
-    - H2
+  # Upstream green imports (import H2, NH3, methanol, oil, gas) and the PyPSA-DE
+  # import limit are off (F-H2-01, F-SF-08): hydrogen enters only through the
+  # TYNDP import corridors (mods.tyndp_h2_imports), which do not read this block.
+  imports:
+    enable: false
   transmission_efficiency:
     # all link carriers must be enabled and given an efficiency here
     # this ensures that bidirectional links (p_min_pu=-1) are split into two monodirectional pairs
@@ -204,15 +205,20 @@ demand:
     apply_at_demand: true
 
 data:
+  # The AT registry (F-DA-01) follows the upstream file, so its rows win.
+  # YAML lists replace the upstream list, so the upstream file is repeated here.
+  version_files:
+  - data/versions.csv
+  - data/pypsa-at/versions.csv
   powerplants:
-    source: primary
+    source: archive
     version: 0.8.1 # pinned: the AT hydro/ppm curation is checked against 0.8.1; PyPSA-Eur latest is 0.9.1
   osm:
     source: archive
     version: 0.3-at
   klien_potentials:
     source: archive
-    version: 2026-v3
+    version: 2026-v4
   nea-at:
     source: archive
     version: 2025-v1
@@ -221,31 +227,69 @@ data:
     version: 2025-v1
   anlagenregister:
     source: archive
-    version: latest
+    version: 2026-08
   e-control:
     source: archive
-    version: latest
+    version: "2025"
   geonames-postal-codes-at:
-    source: primary  # downloaded from geonames.org, no Zenodo mirror for now
-    version: latest
+    source: archive
+    version: 2026-12
   kfz-bestand-at:
-    source: primary
+    source: archive
     version: "2025"
   statistik-at-regions:
-    source: primary
+    source: archive
     version: "2025"
   heat_demand_at:
     source: primary
-    version: v1
-  ffe_industry_load_profiles:
-    source: primary
+    version: unknown
+  # Upstream datasets that config.default.yaml reads from primary although an archive
+  # exists (F-DA-06-REQ-01): PyPSA-AT reads the archive. swiss_energy_balances and
+  # bfs_gdp_and_population keep the upstream primary: their archives are Wayback
+  # Machine snapshots, which refused connections in CI (PR #276).
+  bfs_road_vehicle_stock:
+    source: archive
+    version: latest
+  co2_removal_data:
+    source: archive
+    version: latest
+  copernicus_land_cover:
+    source: archive
+    version: latest
+  scigrid_gas:
+    source: archive
+    version: latest
+  synthetic_electricity_demand:
+    source: archive
     version: latest
   wind-production-at:
     source: primary
-    version: latest
+    version: unknown
   energiemosaik-at:
-    source: primary
+    source: archive
     version: 2022-03
+  # files in data/pypsa-at/; the rules read them from the checkout
+  gas-network-at:
+    source: archive
+    version: 2026-09
+  gas-storage-at:
+    source: archive
+    version: 2026-07
+  postal-codes-nuts-at:
+    source: archive
+    version: 2026-07
+  # raw TYNDP 2026 bundle, read only by the build path of tyndp-extract-at
+  tyndp_2026:
+    source: archive
+    version: "2026-11-11"
+  # the TYNDP extract every TYNDP consumer reads (F-OT-02-REQ-03)
+  tyndp-extract-at:
+    source: archive
+    version: 2026-11-11-v1
+  # TYNDP transmission project list (F-EG-05-REQ-01)
+  tyndp-projects:
+    source: archive
+    version: "2026-11-11"
 
 wasserstoff_kernnetz:
   # Disabled until FNB Gas grants a licence for the Kernnetz files or allows
@@ -303,7 +347,23 @@ solving:
     gurobi-default:
       Seed: 123
 
+# upstream project lists (PyPSA-Eur transmission_projects). tyndp2020 is
+# replaced by the pinned TYNDP edition (F-OT-05); nep and manual stay for
+# Germany and the rest of Europe. Projects with an Austrian endpoint are
+# removed by filter_transmission_projects_at: Austrian corridors take their
+# projects from the register only (F-EG-05-REQ-01 criterion 5).
+transmission_projects:
+  include:
+    tyndp2020: false
+
 mods:
+
+  # Marks a run whose results are sold; false by default. true: the tests on the
+  # solved networks (validate_pypsa_at) fail when the run read a data source of
+  # data/pypsa-at/versions.csv without permission for commercial use
+  # (commercial_use), and name it. Datasets of PyPSA-Eur are not checked.
+  paid_study:
+    enable: false
 
   # Year-dependent aviation demand factor (PyPSA-DE KN2045_Mix scenario
   # settings). Upstream `sector.aviation_demand_factor` only takes a scalar;
@@ -395,16 +455,26 @@ mods:
     # long-term energy in every catchment. Listed in hydro_residual_plants.csv.
     klien_residual_plants: true
 
+  # TYNDP data of the run (F-OT-02-REQ-02): one edition and one scenario for
+  # every TYNDP dataset, read from the TYNDP extract (data.tyndp-extract-at).
+  # enable: false: no TYNDP rule or download runs; the four TYNDP blocks below
+  # act as switched off, and hydro outside Austria keeps the upstream inflow
+  # and has no PEMMDB hydro corridor (Austria keeps KLIEN and E-Control).
+  tyndp:
+    enable: true
+    edition: 2026
+    scenario: NT+
+
   # TYNDP hydrogen import potentials; only used when sector.h2_topology_tyndp
-  # and the H2 imports of sector.imports are enabled
+  # and the H2 imports of sector.imports are enabled.
+  # enable: false: no TYNDP import corridor and so no hydrogen import (sector.imports is off).
   tyndp_h2_imports:
     enable: true
-    scenario: "DE" # One of DE (Distributed Energy), NT (National Trends), GA (Global Ambition).
 
+  # PEMMDB capacity bands outside AT/DE (F-OT-01) as rows of the corridor register.
+  # enable: false: no PEMMDB rows; the upstream potentials (p_nom_max) apply.
   PEMMDB_corridors:
     enable: true
-    tyndp_scenario: All  # All — default TYNDP 2024 scenario with complete list of techs.
-                         # Other options fail during runtime due to missing techs.
     skip_countries: ["AT", "DE"]  # use calibrations from PyPSA-DE/AT
 
   override_gas_storage_capacities:
@@ -423,10 +493,14 @@ mods:
     year: 2040               # 2030 | 2040
     ambition: medium         # low | medium | high
 
+  # TYNDP NTC per border and direction bound the cross-border flows at solve.
+  # enable: false: flows are bounded by the line and link ratings only (upstream).
   tyndp_cross_border_flow_limits:
     enable: true
 
-  # enforce TYNDP NTC capacities as expansion lower bounds
+  # enforce TYNDP NTC capacities as expansion lower bounds. Borders of Austria are
+  # left out while mods.projects is on: they grow through the project register.
+  # enable: false: no NTC floor; upstream transmission expansion applies.
   tyndp_lower_bounds:
     enable: true
     years:
@@ -491,6 +565,46 @@ mods:
   corridors:
     enable: true
     tol: 0.1  # allowed violation of a row on the solved network (unit of the row)
+
+  # shared infrastructure project register (F-SC-06): the project records of
+  # every source, read from resources/<prefix>/<run>/projects.csv. FID non-grid
+  # projects become fixed vintages; FID, planned and (if included)
+  # under_discussion capacity bounds the additions of its corridor up to the
+  # last restricted year.
+  projects:
+    enable: true
+    last_restricted_year: 2040      # electricity, methane, hydrogen
+    last_restricted_year_co2: 2035
+    # nuclear expands only through FID projects (F-PP-07); off until F-PP-07
+    # adds the researched projects, so the PEMMDB nuclear band stays the bound
+    nuclear_from_projects: false
+    # zero-or-full rounding of planned grid projects after the solve, with one
+    # more solve (F-SC-06-REQ-02 criterion 3); a project is built in full when
+    # the optimizer chose at least threshold times its capacity
+    rounding:
+      enable: false
+      threshold: 0.3
+    # grid_freeze: up to the last restricted year, grid capacity of the sector
+    # grows only through grid projects (F-SC-06-REQ-02 criterion 5); off until
+    # the domain features add their grid projects (decision D6 A on PR #279).
+    # The methane grid has its own freeze (modify_brownfield_gas_network_AT).
+    sectors:  # sector of a project = mods.constants.PROJECT_SECTORS
+      electricity:
+        bounds: true
+        under_discussion: false
+        grid_freeze: false
+      methane:
+        bounds: true
+        under_discussion: false
+        grid_freeze: false
+      hydrogen:
+        bounds: true
+        under_discussion: false
+        grid_freeze: false
+      co2:
+        bounds: true
+        under_discussion: false
+        grid_freeze: false
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to

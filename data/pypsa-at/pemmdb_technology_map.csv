@@ -1,0 +1,19 @@
+pemmdb_carrier,pemmdb_type,quantity,pypsa_eur_carrier,comment
+Wind,Onshore wind e-market,p_nom,onwind,PyPSA-AT does not split onshore wind by market
+Wind,Onshore wind dedicated,p_nom,onwind,dedicated RES for electrolysis counts against the same onshore corridor
+Wind,Onshore wind Shared RES - H2Z1,p_nom,onwind,
+Wind,Onshore wind Shared RES - H2Z2,p_nom,onwind,
+Solar,Photovoltaic e-market,p_nom,solar(-hsat),utility-scale PV
+Solar,Photovoltaic dedicated,p_nom,solar(-hsat),
+Solar,Photovoltaic Shared RES - H2Z1,p_nom,solar(-hsat),
+Solar,Photovoltaic Shared RES - H2Z2,p_nom,solar(-hsat),
+Solar,Rooftop,p_nom,solar rooftop,
+Electrolyser,Electrolyser e-market Z1,p_nom,H2 Electrolysis,electric input; PyPSA-AT has one hydrogen zone per node
+Electrolyser,Electrolyser e-market Z2,p_nom,H2 Electrolysis,
+Electrolyser,Electrolyser Shared RES Z1,p_nom,H2 Electrolysis,
+Electrolyser,Electrolyser Shared RES Z2,p_nom,H2 Electrolysis,
+Electrolyser,Electrolyser Dedicated RES Z1,p_nom,H2 Electrolysis,
+Electrolyser,Electrolyser Dedicated RES Z2,p_nom,H2 Electrolysis,
+Battery,Battery Utility Scale Discharge,p_nom,battery discharger,discharge power
+Battery,Battery Residential Discharge,p_nom,home battery discharger,discharge power
+Nuclear,Nuclear,p_nom,nuclear,electric output

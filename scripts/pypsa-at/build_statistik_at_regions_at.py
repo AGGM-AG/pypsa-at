@@ -26,46 +26,33 @@ OUTPUT_COLUMNS = [
     "postal_code",
     "population",
 ]
+# The base year 2025 reads the population at 1 January 2025
+POPULATION_DATE = "2025-01-01"
 
 
-def read_municipalities(path: str | Path) -> pd.DataFrame:
+def read_municipalities(path: str | Path, date: str = POPULATION_DATE) -> pd.DataFrame:
     """
-    Read municipality-level records from a Statistik Austria register.
+    Read municipality-level records from the long Statistik Austria register.
 
     Parameters
     ----------
     path
-        Path to a ``RegGemVz`` ODS workbook.
+        Path to the long register table of ``extract_statistik_at_regions_at``.
+    date
+        Reference date of the population, ISO format.
 
     Returns
     -------
     :
-        Municipality records with English, machine-readable column names.
+        One row per municipality and judicial district with its population.
     """
-    source = pd.read_excel(path, sheet_name="Gemeinden", engine="odf")
-    source = source.ffill()[
-        ~(
-            source["Gerichtsbezirks kennziffer"].isna()
-            | source["Gerichtsbezirks kennziffer"].str.contains(",")
-        )
-    ]
-    source = source.rename(
-        columns={
-            "Bundeslandkennziffer": "federal_state_code",
-            "Bundesland": "federal_state",
-            "NUTS3-Code": "nuts3_code",
-            "NUTS3": "nuts3_name",
-            "Kennziffer Bezirk": "district_code",
-            "Name Bezirk": "district_name",
-            "Gerichtsbezirksname": "district_name_judicial",
-            "Gemeinde kennziffer": "municipality_code",
-            "Gemeindename": "municipality_name",
-            "PLZ Gemeindeamt": "postal_code",
-            "Bevölkerungszahl 01.01.2025": "population",
-        }
+    source = pd.read_csv(path)
+    population = source.query("indicator == 'population' and date == @date")
+    if population.empty:
+        raise ValueError(f"The register has no population at {date}.")
+    return population.drop(columns=["indicator", "date"]).rename(
+        columns={"value": "population"}
     )
-    source["population"] = pd.to_numeric(source["population"], errors="raise")
-    return source
 
 
 def add_nuts2_code(
@@ -119,11 +106,10 @@ def main(snakemake: Snakemake) -> None:
     if base_year != 2025:
         raise NotImplementedError(
             f"Base year {base_year} is not supported: the Statistik Austria "
-            "register is read with the hardcoded population column "
-            "'Bevölkerungszahl 01.01.2025', which is only valid for base "
-            "year 2025."
+            f"register is read with the population at {POPULATION_DATE}, "
+            "which is only valid for base year 2025."
         )
-    municipalities = read_municipalities(snakemake.input.ods)
+    municipalities = read_municipalities(snakemake.input.regions)
     result = add_nuts2_code(municipalities, snakemake.input.nuts3_shapes)
     result[OUTPUT_COLUMNS].to_csv(snakemake.output.regional_data, index=False)
 

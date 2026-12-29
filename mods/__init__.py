@@ -17,7 +17,6 @@ from typing import Any
 
 # public name -> submodule that defines it
 _SUBMODULES = {
-    "TYNDP_TO_PYPSA_LOCATION_TRANSMISSION": "mods.constants",
     "apply_annual_demand_overrides": "mods.demand.annual",
     "apply_custom_clustering": "mods.clustering.custom",
     "apply_electricity_base_load": "mods.demand.electricity",
@@ -28,9 +27,12 @@ _SUBMODULES = {
     "constraint_ntc_flow_limits": "mods.constraints.tyndp",
     "constraint_renewable_balance": "mods.constraints.eag",
     "filter_inter_regional_lines": "mods.network.osm_lines",
+    "filter_transmission_projects": "mods.network.upstream_projects",
     "modify_prenetwork": "mods.network.common",
     "prepare_sector_network": "mods.network.common",
+    "prepare_solve": "mods.solve",
     "regulatory_rows": "mods.constraints.regulatory",
+    "round_grid_projects": "mods.network.grid_projects",
 }
 
 __all__ = sorted(_SUBMODULES)

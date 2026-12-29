@@ -578,6 +578,7 @@ def _patch_component_inflows(
     inflow: xr.DataArray,
     inflow_carrier: str,
     model_carrier: str,
+    partial: bool = False,
 ) -> tuple[pd.Index, pd.DataFrame]:
     """
     Patch inflow values for a given carrier.
@@ -592,6 +593,11 @@ def _patch_component_inflows(
         Name of the carrier in the inflow DataArray
     model_carrier
         Name of the carrier in the model
+    partial
+        Patch only the components the inflow data covers; every other
+        component keeps its upstream inflow. Used without TYNDP data
+        (``mods.tyndp.enable: false``), when only the Austrian regions have
+        calibrated inflows.
 
     Returns
     -------
@@ -607,6 +613,9 @@ def _patch_component_inflows(
         # the extendable vintages of ``add_ror_vintages`` have no inflow of
         # their own; they receive the fleet's profile in ``patch_inflows``
         idx = idx[~static.loc[idx, "p_nom_extendable"]]
+    if partial and inflow_carrier not in inflow.coords["carrier"]:
+        logger.info(f"No {inflow_carrier} inflow data: upstream inflows kept.")
+        return (idx[:0], pd.DataFrame(index=n.snapshots))
     inflows = (
         inflow.sel(carrier=inflow_carrier)
         .to_dataframe(name="inflow")
@@ -614,6 +623,13 @@ def _patch_component_inflows(
         .unstack()
         .rename(columns=lambda x: f"{x} {model_carrier}")
     )
+    if partial:
+        kept = idx.difference(inflows.columns)
+        idx = idx.intersection(inflows.columns)
+        logger.info(
+            f"Patched {len(idx)} {model_carrier} inflows; {len(kept)} keep the "
+            "upstream inflow."
+        )
     match inflow_carrier:
         case "hydro" | "PHS":
             # The inflow energy is calibrated to generation (PEMMDB energy
@@ -714,12 +730,14 @@ def patch_inflows(
     inflow = xr.open_dataarray(Path(snakemake.input.inflow))
     inflow = _modify_inflow_snapshots(n, inflow)
 
-    # Patch inflows
+    # Patch inflows; without TYNDP data only the regions with calibrated
+    # inflows (Austria) are patched
+    partial = not snakemake.params.mods["tyndp"]["enable"]
     hydro_idx, hydro_inflows = _patch_component_inflows(
-        n, inflow, "hydro", "hydro inflow"
+        n, inflow, "hydro", "hydro inflow", partial
     )
-    _patch_component_inflows(n, inflow, "PHS", "PHS inflow")
-    _patch_component_inflows(n, inflow, "ror", "ror")
+    _patch_component_inflows(n, inflow, "PHS", "PHS inflow", partial)
+    _patch_component_inflows(n, inflow, "ror", "ror", partial)
     if ror_yield is not None:
         _apply_ror_vintage_profiles(n, ror_yield)
 
@@ -730,6 +748,8 @@ def patch_inflows(
     if p.get("flatten_dispatch", False) and "hydro" in renewable_carriers:
         buffer = p.get("flatten_dispatch_buffer", 0.2)
         hydro_p_nom = hydro["p_nom"]
+        # only the patched reservoirs; the others keep the upstream p_max_pu
+        hydro_p_nom = hydro_p_nom[(hydro_p_nom.index + " inflow").isin(hydro_idx)]
         link_idx = hydro_p_nom.index + " discharger"
         hydro_p_nom.index += " inflow"
         average_capacity_factor = hydro_inflows[hydro_idx].mean() / hydro_p_nom

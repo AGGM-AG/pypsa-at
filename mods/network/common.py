@@ -40,6 +40,7 @@ from mods.network.gas import (
     restore_asymmetric_pipeline_capacities,
     unravel_gas_import_and_production,
 )
+from mods.network.grid_projects import add_register_grid_projects
 from mods.network.h2 import (
     add_h2_for_industry_bus,
     add_h2_imports,
@@ -53,6 +54,8 @@ from mods.network.potentials import (
     deduct_existing_capacities,
     raise_potentials_to_minimum,
 )
+from mods.network.projects import add_fid_vintages
+from mods.utils import attach_tyndp_to_network_meta
 
 logger = getLogger(__name__)
 
@@ -185,9 +188,15 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))
     raise_potentials_to_minimum(n)
+    # after the potentials: the vintage capacity is deducted from its template
+    add_fid_vintages(n, snakemake)
+    # grid projects merge into the corridor assets (F-SC-06-REQ-02)
+    add_register_grid_projects(n, snakemake)
 
     # Apply Load clipping just before the solve step
     clip_negative_loads_for_edge_cases(n, snakemake)
+
+    attach_tyndp_to_network_meta(n, snakemake.params.mods, snakemake.params.sector)
 
 
 def _skip_pypsa_de_function(*args, **kwargs) -> None:

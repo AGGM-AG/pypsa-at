@@ -10,7 +10,7 @@
 | [F-OT-02-REQ-01](#f-ot-02-req-01--tyndp-market-nodes-as-one-zone-table) | One zone table maps TYNDP market nodes to model regions for every consumer. |
 | [F-OT-02-REQ-02](#f-ot-02-req-02--one-tyndp-dataset-and-scenario-per-model-run-shared-by-every-consuming-domain) | One pinned TYNDP edition and scenario per run, recorded in the metadata and handed to every consuming domain. |
 | [F-OT-02-REQ-03](#f-ot-02-req-03--reproducible-tyndp-extract-archived-on-zenodo) | A dedicated rule extracts the used TYNDP data; the AT Zenodo archive is the default input. |
-| [F-OT-02-REQ-04](#f-ot-02-req-04--vendored-open-tyndp-code-documented) | Vendored Open-TYNDP code is documented with its source and serves retrieval and processing only. |
+| [F-OT-02-REQ-04](#f-ot-02-req-04--vendored-open-tyndp-code-documented) | Vendored Open-TYNDP code is used, names its source and serves retrieval and processing only. |
 | [F-OT-02-REQ-05](#f-ot-02-req-05--country-scope-of-tyndp-data) | TYNDP data applies to every modelled country that has it, except Austria and Germany. |
 | [F-OT-02-REQ-06](#f-ot-02-req-06--every-ot-feature-can-be-switched-off-with-a-documented-upstream-fallback) | Every OT feature can be switched off; off means the documented upstream behaviour. |
 | [F-OT-03-REQ-01](#f-ot-03-req-01--must-run-and-availability-of-the-european-thermal-fleet) | The European thermal fleet runs with TYNDP must-run and availability values. |
@@ -192,7 +192,7 @@ Zenodo family and is the default input; building it from the raw files is an opt
 dataset entry. No TYNDP or PEMMDB Excel file is stored in the PyPSA-AT repository, and a
 default run and CI download only the extract. The ENTSO-E project list is the exception: no
 open licence was found for it, so AGGM asks ENTSO-E for permission. Until it is given, the workflow downloads
-the list from ENTSO-E directly and the extract does not contain it. A new TYNDP release means updating this rule and
+the list of the pinned edition from the Open-TYNDP data store and the extract does not contain it. A new TYNDP release means updating this rule and
 uploading a new archive; downstream rules stay unchanged. The file format is chosen in the
 implementation.
 
@@ -232,17 +232,15 @@ stay local; results do not change. Medium: one extract rule and a Zenodo record.
 **User story.** As an upstream contributor, I want to know which Open-TYNDP code PyPSA-AT
 carries and from which commit, so that fixes can be traced and exchanged.
 
-**Description.** Open-TYNDP scripts and rules are vendored once and serve data retrieval and
-processing only. They are not synchronised with upstream regularly. Every vendored file names
-its Open-TYNDP source commit; the documentation lists which vendored rules the default
-workflow uses and which it does not. The vendored code stays as it is: this includes
-`_tyndp_helpers.py`, which stays vendored and documented instead of going upstream or being
-removed, and the unused vendored rules, which stay and are documented as unused.
+**Description.** Open-TYNDP scripts and rules are vendored only where PyPSA-AT uses them, and
+serve data retrieval and processing only. They are not synchronised with upstream regularly.
+Every vendored file names its Open-TYNDP source commit. Vendored code without a consumer in the
+workflow is removed. PyPSA-AT supports only the TYNDP edition pinned in the registry.
 
 **Acceptance criteria.**
 1. Every vendored Open-TYNDP file names its source repository and commit. [I]
-2. The documentation lists every vendored rule with its use in the default workflow (used /
-   not used). [I]
+2. Every vendored rule and script is used by the workflow, at least on the build path of the
+   TYNDP extract (`source: build`); no unused vendored file is in the repository. [I]
 3. No vendored code adds network components or constraints; it only retrieves or processes
    data. [I]
 
@@ -269,7 +267,7 @@ code follow the toggle together ([F-WF-02-REQ-02](workflow.md#f-wf-02-req-02--a-
 [F-OT-04](../FEATURE-MAP.md#f-ot-04), the operating data, the NTC flow limits, the TYNDP projects and the TYNDP H2 imports.
 With a block switched off, the model falls back to the upstream PyPSA-Eur / PyPSA-DE behaviour
 of that quantity, for example no corridors for the European fleet, no NTC flow limit on the
-borders, or the upstream `import H2` generator. The documentation states the
+borders, or no hydrogen import, because the upstream import options are off ([F-H2-01](../FEATURE-MAP.md#f-h2-01)). The documentation states the
 fallback per block.
 
 **Acceptance criteria.**
@@ -619,7 +617,7 @@ complete European build-out.
 PMI flag: category 0 (PCI / PMI, FID or under construction), category 1 (planned, permitting),
 category 2 (under consideration). The categories map to
 the normalised register status of [F-SC-06-REQ-01](solve-constraints.md#f-sc-06-req-01--shared-infrastructure-project-register), and transmission projects enter the model as project
-components ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)). A scenario setting (SN) chooses which categories enter as fixed
+components ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)). A scenario setting (SN) chooses which categories enter as fixed
 components from their commissioning year: by default category 0, in the strict setting
 categories 0 and 1. Projects of the other categories are extendable components up to their
 capacity.
@@ -630,7 +628,7 @@ capacity.
 2. With the default setting only category 0 projects are fixed components; with the strict
    setting categories 0 and 1. [T]
 3. Projects of the other categories are extendable components between zero and their capacity
-   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-as-separate-components)); category 2 projects enter only where the sector includes
+   ([F-SC-06-REQ-02](solve-constraints.md#f-sc-06-req-02--grid-projects-in-merged-corridor-assets)); category 2 projects enter only where the sector includes
    `under_discussion` projects. [T]
 
 **Rationale and sources.** Source statuses: ENTSO-E Guidance for Applicants (2025-02-06);

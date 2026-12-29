@@ -1293,3 +1293,38 @@ def get_location(
     return groupers._map_with_multiindex(comp[f"bus{port}"], bus_locations).rename(
         "location"
     )
+
+
+def get_grid_projects_built(n: pypsa.Network) -> pd.DataFrame:
+    """
+    Return the grid projects of a solved network with their built capacity.
+
+    Grid projects are merged into the corridor assets of their bus pair
+    (F-SC-06-REQ-02). Their identity comes from the report table
+    ``grid_projects`` in ``n.meta["resources"]``, and the built capacity per
+    project from the compose state (``n.meta["grid_project_state"]``).
+
+    Parameters
+    ----------
+    n
+        A solved network.
+
+    Returns
+    -------
+    :
+        One row per grid project of the register with the columns of the
+        register plus ``asset`` and ``built`` (MW, 0 if not yet due).
+    """
+    from mods.network.grid_projects import allocate_grid_projects, state_table
+
+    projects = pd.DataFrame.from_dict(
+        n.meta["resources"]["grid_projects"], orient="tight"
+    )
+    if projects.empty:
+        return projects.assign(asset=pd.Series(dtype=str), built=pd.Series(dtype=float))
+    asset = state_table(n).set_index("project_id")["asset"]
+    built = allocate_grid_projects(n)
+    return projects.assign(
+        asset=projects["project_id"].map(asset),
+        built=projects["project_id"].map(built).fillna(0.0),
+    )

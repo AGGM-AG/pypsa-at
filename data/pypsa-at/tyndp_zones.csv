@@ -1,0 +1,205 @@
+market_node,carrier,country,zone,scope,note
+AL00,electricity,AL,AL,full,
+AT00,electricity,AT,AT,border-only,
+BA00,electricity,BA,BA,full,
+BE00,electricity,BE,BE,full,
+BEO1_OFF,electricity,BE,BE,full,offshore node
+BEO2_OFF,electricity,BE,BE,full,offshore node
+BG00,electricity,BG,BG,full,
+CH00,electricity,CH,CH,full,
+CY00,electricity,CY,CY,full,
+CZ00,electricity,CZ,CZ,full,
+DE00,electricity,DE,DE,border-only,
+DEKF_OFF,electricity,DE,DE,border-only,offshore node
+DKB2_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKBF_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKBH_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKE1,electricity,DK,DK1,full,
+DKHE_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKK2_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKKA_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKKF_OFF,electricity,DK,DK1,full,"offshore node, East Denmark"
+DKN1_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN2_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN3_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN4_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN5_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN6_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN7_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN8_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKN9_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKNS_OFF,electricity,DK,DK0,full,"offshore node, West Denmark"
+DKW1,electricity,DK,DK0,full,
+DZ00,electricity,DZ,DZ,full,
+EE00,electricity,EE,EE,full,
+EG00,electricity,EG,EG,full,
+ES00,electricity,ES,ES0,full,
+ESA1_OFF,electricity,ES,ES0,full,offshore node
+ESA2_OFF,electricity,ES,ES0,full,offshore node
+ESAS_OFF,electricity,ES,ES0,full,offshore node
+ESC1_OFF,electricity,ES,ES0,full,offshore node
+ESG1_OFF,electricity,ES,ES0,full,offshore node
+ESG2_OFF,electricity,ES,ES0,full,offshore node
+FI00,electricity,FI,FI,full,
+FR00,electricity,FR,FR,full,
+FR15,electricity,,,,"Corsica, not modelled"
+GR00,electricity,GR,GR,full,
+GR03,electricity,GR,GR,full,"Crete, not separated in PyPSA-AT"
+HR00,electricity,HR,HR,full,
+HU00,electricity,HU,HU,full,
+IE00,electricity,IE,IE,full,
+IL00,electricity,IL,IL,full,
+IS00,electricity,IS,IS,full,
+ITCA,electricity,IT,IT0,full,"Calabria, continental peninsula"
+ITCN,electricity,IT,IT0,full,
+ITCO,electricity,,,,"Corsica, not modelled"
+ITCS,electricity,IT,IT0,full,
+ITN1,electricity,IT,IT0,full,
+ITS1,electricity,IT,IT0,full,
+ITSA,electricity,IT,IT2,full,
+ITSI,electricity,IT,IT1,full,
+ITVI,electricity,IT,IT1,full,"virtual node of the Tyrrhenian link, mapped to Sicily"
+LT00,electricity,LT,LT,full,
+LTH1_OFF,electricity,LT,LT,full,offshore node
+LU00,electricity,LU,LU,full,
+LUB1,electricity,LU,LU,full,
+LUF1,electricity,LU,LU,full,
+LUG1,electricity,LU,LU,full,
+LUV1,electricity,LU,LU,full,
+LV00,electricity,LV,LV,full,
+LY00,electricity,LY,LY,full,
+MA00,electricity,MA,MA,full,
+MD00,electricity,MD,MD,full,
+ME00,electricity,ME,ME,full,
+MK00,electricity,MK,MK,full,
+MT00,electricity,MT,MT,full,
+NL00,electricity,NL,NL,full,
+NL0B_OFF,electricity,NL,NL,full,offshore node
+NL0C_OFF,electricity,NL,NL,full,offshore node
+NL0D_OFF,electricity,NL,NL,full,offshore node
+NL0E_OFF,electricity,NL,NL,full,offshore node
+NL0F_OFF,electricity,NL,NL,full,offshore node
+NL0G_OFF,electricity,NL,NL,full,offshore node
+NL0J_OFF,electricity,NL,NL,full,offshore node
+NL0K_OFF,electricity,NL,NL,full,offshore node
+NL0L_OFF,electricity,NL,NL,full,offshore node
+NL0M_OFF,electricity,NL,NL,full,offshore node
+NL0N_OFF,electricity,NL,NL,full,offshore node
+NL0P_OFF,electricity,NL,NL,full,offshore node
+NL0Q_OFF,electricity,NL,NL,full,offshore node
+NL0R_OFF,electricity,NL,NL,full,offshore node
+NL0S_OFF,electricity,NL,NL,full,offshore node
+NL0T_OFF,electricity,NL,NL,full,offshore node
+NL0U_OFF,electricity,NL,NL,full,offshore node
+NL0V_OFF,electricity,NL,NL,full,offshore node
+NL0W_OFF,electricity,NL,NL,full,offshore node
+NL0X_OFF,electricity,NL,NL,full,offshore node
+NL0Y_OFF,electricity,NL,NL,full,offshore node
+NLLL_OFF,electricity,NL,NL,full,offshore node
+NOM1,electricity,NO,NO,full,
+NON1,electricity,NO,NO,full,
+NONC_OFF,electricity,NO,NO,full,offshore node
+NOND_OFF,electricity,NO,NO,full,offshore node
+NOS1,electricity,NO,NO,full,
+NOS2,electricity,NO,NO,full,
+NOS3,electricity,NO,NO,full,
+NOSF_OFF,electricity,NO,NO,full,offshore node
+NOWB_OFF,electricity,NO,NO,full,offshore node
+NOWF_OFF,electricity,NO,NO,full,offshore node
+PL00,electricity,PL,PL,full,
+PL00E,electricity,PL,PL,full,
+PL00I,electricity,PL,PL,full,
+PS00,electricity,PS,PS,full,
+PT00,electricity,PT,PT,full,
+RO00,electricity,RO,RO,full,
+RS00,electricity,RS,RS,full,Serbia and Kosovo share the market node
+RS00,electricity,XK,XK,full,Serbia and Kosovo share the market node
+SE01,electricity,SE,SE,full,
+SE02,electricity,SE,SE,full,
+SE03,electricity,SE,SE,full,
+SE04,electricity,SE,SE,full,
+SI00,electricity,SI,SI,full,
+SK00,electricity,SK,SK,full,
+TN00,electricity,TN,TN,full,
+TR00,electricity,TR,TR,full,
+UA00,electricity,UA,UA,full,
+UK00,electricity,GB,GB0,full,
+UKNI,electricity,GB,GB1,full,
+ALh2,hydrogen,AL,AL,full,
+ATh2,hydrogen,AT,AT,border-only,
+BAh2,hydrogen,BA,BA,full,
+BEh2,hydrogen,BE,BE,full,
+BGh2,hydrogen,BG,BG,full,
+CHh2,hydrogen,CH,CH,full,
+CYh2,hydrogen,CY,CY,full,
+CZh2,hydrogen,CZ,CZ,full,
+DEh2,hydrogen,DE,DE,border-only,
+DEh2Z1,hydrogen,DE,DE,border-only,
+DEh2_OFF,hydrogen,DE,DE,border-only,offshore node
+DKB2h2_OFF,hydrogen,DK,DK,full,"offshore node, West Denmark"
+DKHEh2_OFF,hydrogen,DK,DK,full,"offshore node, West Denmark"
+DKK2h2_OFF,hydrogen,DK,DK,full,"offshore node, West Denmark"
+DKh2,hydrogen,DK,DK,full,
+EEh2,hydrogen,EE,EE,full,
+ESh2,hydrogen,ES,ES,full,
+FIh2,hydrogen,FI,FI,full,
+FIh2Al,hydrogen,FI,FI,full,
+FIh2N,hydrogen,FI,FI,full,
+FIh2S,hydrogen,FI,FI,full,
+FRh2,hydrogen,FR,FR,full,
+FRh2N,hydrogen,FR,FR,full,
+FRh2S,hydrogen,FR,FR,full,
+FRh2SW,hydrogen,FR,FR,full,
+GRh2,hydrogen,GR,GR,full,
+HRh2,hydrogen,HR,HR,full,
+HUh2,hydrogen,HU,HU,full,
+IB_GRh2P,hydrogen,GR,GR,full,
+IB_ITh2,hydrogen,IT,IT,full,
+IB_SKh2C,hydrogen,SK,SK,full,
+IB_SKh2E,hydrogen,SK,SK,full,
+IB_SKh2W,hydrogen,SK,SK,full,
+IEh2,hydrogen,IE,IE,full,
+ITh2,hydrogen,IT,IT,full,
+LTh2,hydrogen,LT,LT,full,
+LTh2Z1,hydrogen,LT,LT,full,
+LUh2,hydrogen,LU,LU,full,
+LVh2,hydrogen,LV,LV,full,
+MDh2,hydrogen,MD,MD,full,
+MKh2,hydrogen,MK,MK,full,
+MTh2,hydrogen,MT,MT,full,
+NL0Bh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Ch2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Dh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Eh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Fh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Gh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Jh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Kh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Lh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Mh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Nh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Ph2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Qh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Rh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Sh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Th2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Uh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Vh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Wh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Xh2_OFF,hydrogen,NL,NL,full,offshore node
+NL0Yh2_OFF,hydrogen,NL,NL,full,offshore node
+NLLLh2_OFF,hydrogen,NL,NL,full,offshore node
+NLh2,hydrogen,NL,NL,full,
+NOh2,hydrogen,NO,NO,full,
+PLh2,hydrogen,PL,PL,full,
+PLh2nbc,hydrogen,PL,PL,full,
+PTh2,hydrogen,PT,PT,full,
+PTh2Z1,hydrogen,PT,PT,full,
+ROh2,hydrogen,RO,RO,full,
+RSh2,hydrogen,RS,RS,full,
+SEh2,hydrogen,SE,SE,full,
+SIh2,hydrogen,SI,SI,full,
+SKh2E,hydrogen,SK,SK,full,
+SKh2W,hydrogen,SK,SK,full,
+UKh2,hydrogen,GB,GB,full,
+UKh2/INT,hydrogen,GB,GB,full,
