@@ -488,7 +488,7 @@ To add or bump a dataset: add a row to `data/versions.csv` (both `primary` and
 - Tests marked with `AT` require the ``--result-path`` argument to load solved networks
 - `mods` subpackages are imported through `mods/__init__.py` re-exports — a new
   orchestrator, helper or constant is invisible to `scripts/` until it is added to
-  `_SUBMODULES` there and to `expose` in `tach.toml` (a test compares both).
+  `_SUBMODULES` there and to `expose` in `tach.toml`.
   The re-exports load lazily, so `from mods import X` loads only the module of `X`
 - A rule whose script loads AT code (`mods/`, `scripts/pypsa-at/`, `evals/`) declares it
   with `code_files=at_code(scripts("..."))` in `input:`; Snakemake then reruns the rule

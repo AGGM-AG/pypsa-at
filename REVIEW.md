@@ -27,7 +27,7 @@ Do not ask for a retrofit of code the pull request leaves unchanged.
 
 ## 3. Keep code maintainable
 
-Code must be concise and easy to follow. If a function has multiple responsibilities, propose a split and name the responsibilities. CI enforces the complexity limit and the import boundary of `mods/`; do not repeat its findings.
+Code must be concise and easy to follow. If a function has multiple responsibilities, propose a split and name the responsibilities. CI enforces the complexity limit and the import boundary of `mods/`; do not repeat its findings. `tach` does not read Snakemake files: flag imports from submodules of `mods` in `.smk` files and the `Snakefile` (`from mods import X` is right).
 
 Inline comments state why the code does something, not what the next line does.
 
