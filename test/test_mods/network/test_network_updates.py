@@ -163,7 +163,13 @@ def test_austrian_borders_have_no_ntc_floor_next_to_projects(
 
 
 def test_tyndp_ntc_lower_limits_applied(nc, pytestconfig):
-    """2040 capacities should be at least TYNDP NTC capacity."""
+    """
+    Capacities reach at least the TYNDP NTC in the years of ``tyndp_lower_bounds``.
+
+    Technical check without a requirement: it pins the bounds that
+    ``apply_tyndp_transmission_lower_bounds`` sets until TYNDP projects outside
+    Austria enter the project register.
+    """
     lower_bounds_years = require_config(nc, "mods", "tyndp_lower_bounds")["years"]
 
     ntc_path = run_resource_path(

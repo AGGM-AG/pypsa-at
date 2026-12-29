@@ -462,7 +462,11 @@ def _at_load_energy(network: pypsa.Network) -> pd.Series:
 
 
 def test_austrian_base_loads_match_nea_table(nc, run_resource):
-    """Every Austrian base-load Load carries table value × horizon factor."""
+    """
+    Every Austrian base-load Load carries table value × horizon factor.
+
+    Verifies F-ED-02-REQ-05.
+    """
     cfg = require_config(nc, "mods", "electricity_base_load")
     if not cfg["enable"]:
         pytest.skip("Austrian base load override disabled.")
@@ -478,7 +482,11 @@ def test_austrian_base_loads_match_nea_table(nc, run_resource):
 
 
 def test_austrian_base_load_carriers_within_nea_band(nc, run_resource):
-    """Per carrier, the base year Austrian energy is within ±10 % of the NEA target."""
+    """
+    Per carrier, the base year Austrian energy is within ±10 % of the NEA target.
+
+    Verifies F-ED-02-REQ-04.
+    """
     cfg = require_config(nc, "mods", "electricity_base_load")
     if not cfg["enable"]:
         pytest.skip("Austrian base load override disabled.")
@@ -495,6 +503,11 @@ def test_austrian_base_load_carriers_within_nea_band(nc, run_resource):
 
 
 def test_no_austrian_road_loads_with_nea_transport(nc):
+    """
+    With the NEA road demand, no Austrian road electricity stays in the base load.
+
+    Verifies F-ED-01-REQ-04.
+    """
     cfg = require_config(nc, "mods", "electricity_base_load")
     use_nea = require_config(nc, "demand", "transport", "use_nea_demand")
     if not (cfg["enable"] and use_nea):
@@ -527,7 +540,11 @@ def _at_electricity_withdrawal(network: pypsa.Network) -> pd.Series:
 
 
 def test_austrian_electricity_demand_matches_onip(nc):
-    """Load plus conversion withdrawal in Austria is within ±10 % of ÖNIP."""
+    """
+    Load plus conversion withdrawal in Austria is within ±10 % of ÖNIP.
+
+    Verifies F-ED-08-REQ-01.
+    """
     require_config(nc, "mods", "electricity_base_load", enable=False)
     require_config(nc, "demand", "transport", use_nea_demand=False)
     for year, network in nc.networks.items():
@@ -546,13 +563,18 @@ def test_austrian_electricity_demand_matches_onip(nc):
 
 
 def test_pipeline_compression_electricity_vs_nea(nc):
-    """Warn when endogenous gas compression electricity deviates from NEA."""
+    """
+    Warn when endogenous gas compression electricity deviates from NEA.
+
+    Verifies F-GG-07-REQ-01.
+    """
     year, network = min(nc.networks.items(), key=lambda item: int(item[0]))
     _skip_unless_full_year(network)
     withdrawal = _at_electricity_withdrawal(network)
     compression = (
         withdrawal.xs("Link", level="component").filter(like="gas pipeline").sum()
     )
+    assert compression > 0, f"{year}: no Austrian gas pipeline compression."
     deviation = compression / NEA_PIPELINE_COMPRESSION_TWH - 1
     if abs(deviation) > COMPRESSION_TOLERANCE:
         warnings.warn(

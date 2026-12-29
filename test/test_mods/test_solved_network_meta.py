@@ -27,7 +27,9 @@ from mods.utils import (
     attach_provenance_to_network_meta,
     attach_resources_to_network_meta,
     code_provenance,
+    network_config,
 )
+from scripts._helpers import get_temporal_resolution
 
 SOLVE_SCRIPT = REPO_ROOT / "scripts" / "solve_network.py"
 SOLVE_RULES = REPO_ROOT / "rules" / "pypsa-at" / "solve.smk"
@@ -257,6 +259,11 @@ def _snakemake(report_tables: dict[str, str]) -> SimpleNamespace:
 
 
 def test_solved_networks_carry_their_provenance(nc):
+    """
+    Every solved network names the commit and repository it was built from.
+
+    Verifies F-SC-08-REQ-01.
+    """
     for year, n in nc.networks.items():
         provenance = n.meta["provenance"]
         assert re.fullmatch(r"[0-9a-f]{40}", provenance["commit"]), year
@@ -265,5 +272,25 @@ def test_solved_networks_carry_their_provenance(nc):
 
 
 def test_solved_networks_carry_only_report_tables(nc):
+    """
+    The tables attached to a solved network are exactly the report tables.
+
+    Verifies F-SC-08-REQ-01.
+    """
     for year, n in nc.networks.items():
         assert set(n.meta["resources"]) == _report_table_names(), year
+
+
+def test_solved_networks_record_their_temporal_resolution(nc):
+    """The recorded resolution is the one the snapshots have (F-SP-04-REQ-01)."""
+    for year, n in nc.networks.items():
+        temporal = network_config(n)["clustering"]["temporal"]
+        resolution = get_temporal_resolution(temporal)
+        assert resolution is not None, year
+        method, value = resolution
+        if method == "segmentation":
+            assert len(n.snapshots) == value, year
+        else:
+            assert method == "averaging", year
+            hours = pd.Timedelta(value) / pd.Timedelta(hours=1)
+            assert (n.snapshot_weightings["generators"] == hours).all(), year

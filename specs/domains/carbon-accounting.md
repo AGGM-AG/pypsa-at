@@ -178,7 +178,7 @@ independently of the code, so that a scope error makes them fail.
 **Description.**
 Tests compute the expected cap from the intended base and scope, not from the function under
 test. Unit tests on a small synthetic network check how each kind of flow enters the
-balance. Each test names the requirement it checks ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back)).
+balance. Each test names the requirement it checks ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)).
 
 **Acceptance criteria.**
 1. The budget test takes B from the UBA scenario table ([F-CA-01-REQ-08](#f-ca-01-req-08--austrian-effort-sharing-budget-from-a-uba-scenario)) and the scope of E
@@ -1072,7 +1072,7 @@ comparison of [F-CA-04-REQ-01](#f-ca-04-req-01--comparison-with-the-uba-inventor
 | Statistics store | WF §7 ([F-WF-16](../FEATURE-MAP.md#f-wf-16), §7.5) | carbon quantities ([F-CA-08-REQ-01](#f-ca-08-req-01--emissions-reporting)) |
 | Contract ledger and the upstream merge walk | EQ §11 ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)) | carbon ledger rows ([F-CA-01-REQ-02](#f-ca-01-req-02--upstream-carbon-behaviour-is-pinned-in-the-contract-ledger)) |
 | A switched-off feature leaves no trace | EQ §11 ([F-EQ-12-REQ-01](engineering.md#f-eq-12-req-01--a-switched-off-feature-leaves-no-trace-in-the-network)) | none: covers the toggles of [F-CA-01-REQ-03](#f-ca-01-req-03--carbon-features-are-toggleable-and-work-across-resolutions) |
-| Every test names the requirement it checks | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back)) | none |
+| Every test names the requirement it checks | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)) | none |
 | Carbon-cycle coupling | MC §4.19 ([F-MC-03](../FEATURE-MAP.md#f-mc-03)) | none |
 
 ## Non-goals

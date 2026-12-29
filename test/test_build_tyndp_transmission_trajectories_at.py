@@ -95,7 +95,8 @@ def _network(*pairs: tuple[str, str]) -> pypsa.Network:
 
 def test_check_ntc_complete_passes_with_a_row_per_connected_pair():
     trajectories = build_tyndp_transmission_trajectories_at(NTC, LOCATIONS, [2030])
-    check_ntc_complete(_network(("AT", "DE"), ("AT", "CH")), ZONES, trajectories)
+    network = _network(("AT", "DE"), ("AT", "CH"))
+    assert check_ntc_complete(network, ZONES, trajectories) is None
 
 
 def test_check_ntc_complete_names_the_missing_pair_and_horizon():

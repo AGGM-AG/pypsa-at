@@ -894,8 +894,9 @@ results is found.
 **Description.** The default configuration on `main`, the baseline, runs with `all_at` at `1460seg` and 3H, and at
 1H once it solves after the MVP. The other scenarios of the MVP sweep
 ([F-SN-08-REQ-01](scenarios.md#f-sn-08-req-01--mvp-sweep-of-four-weather-years-and-three-clusterings)) run at `1460seg` only. AGGM decides when and how often each run starts, depending on the questions at hand; the
-specification sets no schedule. The results feed the PF
-benchmarks and the VC checks.
+specification sets no schedule. The AGGM-internal pipeline that starts the regular runs reports a failed
+run with the failing rule and stores the results; PyPSA-AT holds no code for this. The results feed
+the PF benchmarks and the VC checks.
 
 **Acceptance criteria.**
 1. A run of the default configuration on `main` with `all_at` can be started at `1460seg` and at 3H, and
@@ -981,7 +982,7 @@ resource on the solve rule.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-WF-15](../FEATURE-MAP.md#f-wf-15), [F-WF-16](../FEATURE-MAP.md#f-wf-16), [F-VC-01-REQ-02](validation-calibration.md#f-vc-01-req-02--austrian-base-year-final-energy-per-sector-and-carrier-matches-the-energy-balance), [F-TC-10-REQ-02](technology-costs.md#f-tc-10-req-02--one-cost-convention-for-existing-and-new-assets), [F-EQ-21-REQ-01](engineering.md#f-eq-21-req-01--every-pypsa-at-constraint-has-its-shadow-prices-in-the-network) |
+| AT / EU | MUST | [T] | [F-WF-15](../FEATURE-MAP.md#f-wf-15), [F-WF-16](../FEATURE-MAP.md#f-wf-16), [F-VC-01-REQ-02](validation-calibration.md#f-vc-01-req-02--austrian-base-year-final-energy-per-sector-and-carrier-matches-the-energy-balance), [F-TC-10-REQ-02](technology-costs.md#f-tc-10-req-02--one-cost-convention-for-existing-and-new-assets), [F-EQ-21-REQ-01](engineering.md#f-eq-21-req-01--every-pypsa-at-constraint-has-its-shadow-prices-in-the-network), [F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release) |
 
 **User story.** As an AGGM stakeholder (management), I want to know which results every run
 delivers, so that the research questions can be answered from the store without opening a network.
@@ -997,12 +998,18 @@ model region:
 | Trade | neighbouring region, carrier, bus carrier | MWh/a (CO2: t/a): import positive, export positive, net = import − export |
 | Curtailment | carrier | MWh/a, positive |
 | Losses of lines, links and storage | carrier, bus carrier | MWh/a, positive |
+| Storage dispatch: energy discharged | carrier, bus carrier | MWh/a, positive |
 | Pumped storage split into natural inflow and pumped energy | carrier | MWh/a |
 | Remaining potential and technical potential | carrier | MW |
 | Final energy per sector | sector, carrier, energy carrier | MWh/a, positive |
 | Investment cost, split into sunk and new, and operating cost | carrier | €/a in 2025 € |
 | Marginal price: mean over time and mean weighted with demand | bus carrier | €/MWh (CO2: €/t) |
 | Shadow price of every PyPSA-AT constraint | constraint name | € per unit of the bound |
+| Peak electricity load | Austria in total | MW, positive |
+| Winter residual load: highest value and mean | Austria in total | MW, demand exceeding generation positive |
+| Longest period of low wind and solar output | Austria in total | h, positive |
+
+The last three rows are given for Austria in total instead of per model region; [F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release) defines them.
 
 Balance and marginal price are also stored per snapshot for the bus carriers of a configurable
 list. It starts with electricity, hydrogen, methane and district heat and is extended when an
@@ -1017,7 +1024,7 @@ domains may require further tables; they define the quantity, WF stores it.
 
 **Acceptance criteria.**
 1. The store of a solved run holds every statistic of the table for every planning horizon and
-   model region, with its unit. [T]
+   model region, or for Austria in total where the table says so, with its unit. [T]
 2. On a small test network with known results, every statistic has the value, unit and sign of the
    table. [T]
 3. For every pair of neighbouring regions and bus carrier, net trade equals import minus export, and the import of
@@ -1040,7 +1047,7 @@ added.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT / EU | MUST | [T] | [F-WF-16](../FEATURE-MAP.md#f-wf-16), [F-WF-15](../FEATURE-MAP.md#f-wf-15), [F-SP-10](../FEATURE-MAP.md#f-sp-10), [F-SP-04](../FEATURE-MAP.md#f-sp-04) |
+| AT / EU | MUST | [T] | [F-WF-16](../FEATURE-MAP.md#f-wf-16), [F-WF-15](../FEATURE-MAP.md#f-wf-15), [F-SP-10](../FEATURE-MAP.md#f-sp-10), [F-SP-04](../FEATURE-MAP.md#f-sp-04), [F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release) |
 
 **User story.** As an AGGM modeller, I want a statistic of a segmented run to mean the same as
 the statistic of a run with equal time steps, so that I can compare `1460seg` and 3H results
@@ -1049,8 +1056,7 @@ from the store.
 **Description.** Segmented resolutions have snapshots of different length. Every statistic in
 the statistics store weights its snapshots with the snapshot weightings of the network, for
 equidistant and segmented runs alike, and the store names the temporal resolution of the run
-(for example `3H`, `365H`, `1460seg`). Today `evals/fileio.py` reads only
-`clustering.temporal.averaging` and labels a segmented run `False`.
+(for example `3H`, `365H`, `1460seg`).
 
 **Acceptance criteria.**
 1. Every yearly statistic in the store of a segmented run equals the sum of its per-snapshot
@@ -1233,8 +1239,12 @@ files and two manifest fields.
 
 ## Non-goals
 
-- **Comparing scenarios.** Reason: PyPSA-AT ends at the statistics store; `pypsa-at-views` reads
-  several stores and compares them.
+- **Comparing several scenarios, and charts of comparisons.** Reason: the workflow ends at the
+  statistics store; `pypsa-at-views` reads several stores and compares them. The only exceptions
+  are two tools for exactly two runs, both started by hand: the comparison report
+  ([F-SP-04-REQ-02](spatial-temporal-resolution.md#f-sp-04-req-02--comparison-of-resolutions-on-every-release))
+  and the configuration diff
+  ([F-VC-12-REQ-01](validation-calibration.md#f-vc-12-req-01--the-configuration-settings-of-two-runs-can-be-compared)).
 - **Grouping or renaming carriers in the store.** Reason: raw carriers keep evaluations flexible
   ([F-WF-15-REQ-01](#f-wf-15-req-01--one-statistics-package-defines-what-the-store-holds)).
 - **New configuration keys outside `mods`, except `data`.** Reason: they would require changes
