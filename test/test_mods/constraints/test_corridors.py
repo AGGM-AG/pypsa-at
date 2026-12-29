@@ -30,6 +30,7 @@ from mods.constraints.corridors import (
 )
 from mods.utils import network_config
 from test.conftest import require_config
+from test.reference_values import PYPSA_AT_VERSION
 
 HORIZONS = [2025, 2030]
 BASE_YEAR = 2025
@@ -685,13 +686,18 @@ def test_corridors_hold_on_the_solved_networks(
 
 
 @pytest.mark.xfail(
+    PYPSA_AT_VERSION == "0.1.0-alpha",
     strict=True,
     reason="Temporary until the fleet follows PEMMDB (F-HY-01-REQ-05, F-OT-04): "
     "when this passes, set corridors.KEEP_FLEET_ABOVE_CORRIDOR to False and "
     "remove this marker (D5 on PR #273).",
 )
 def test_no_upper_row_below_the_fleet(nc: NetworkCollection, run_resource) -> None:
-    """After the base year no upper capacity row lies below the existing fleet."""
+    """
+    After the base year no upper capacity row lies below the existing fleet.
+
+    Verifies F-HY-01-REQ-05, F-OT-04-REQ-01.
+    """
     cfg = require_config(nc, "mods", "corridors", enable=False)
     raised = []
     for year, n in nc.networks.items():

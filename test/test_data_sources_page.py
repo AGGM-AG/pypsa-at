@@ -57,8 +57,9 @@ def _table() -> list[dict[str, str]]:
 
 def test_registry_passes_the_at_schema() -> None:
     """F-DA-04-REQ-02 criterion 1: AT columns, then the upstream part."""
-    AT_SCHEMA.validate(_registry(), lazy=True)
-    VersionsSchema.validate(_load_data_version(AT_REGISTRY, validate=False), lazy=True)
+    registry = _load_data_version(AT_REGISTRY, validate=False)
+    assert not AT_SCHEMA.validate(_registry(), lazy=True).empty
+    assert not VersionsSchema.validate(registry, lazy=True).empty
 
 
 @pytest.mark.parametrize("empty", ["", " "])

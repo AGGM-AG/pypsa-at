@@ -2,7 +2,11 @@ import numpy as np
 
 
 def test_onwind_brownfield_capacity(nc, run_resource):
-    """The fixed Austrian onshore-wind capacity matches the prepared vintages."""
+    """
+    The fixed Austrian onshore-wind capacity matches the prepared vintages.
+
+    Verifies F-RE-04-REQ-01.
+    """
     for year, network in nc.networks.items():
         year = int(year)
         brownfield = run_resource(network, "onwind_brownfield_at.csv")

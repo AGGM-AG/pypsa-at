@@ -11,7 +11,11 @@ from test.conftest import require_config
 
 
 def test_bev_charger_capacity_follows_regional_car_stock(nc, run_resource):
-    """BEV charger capacity must be proportional to the regional car stock."""
+    """
+    BEV charger capacity must be proportional to the regional car stock.
+
+    Verifies F-TR-05-REQ-02.
+    """
     use_nea_demand = require_config(nc, "demand", "transport", "use_nea_demand")
     if not use_nea_demand:
         pytest.skip("Austrian road transport demand override disabled.")

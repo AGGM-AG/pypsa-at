@@ -21,6 +21,7 @@ import yaml
 
 from mods.network.osm_lines import TRANSMISSION_KV
 from test.conftest import run_resource_path
+from test.reference_values import PYPSA_AT_VERSION
 
 ROOT = Path(__file__).parents[1]
 BASE_VERSION = "0.8"
@@ -34,6 +35,25 @@ NAMED_LINES = {
     "380-kV-Salzburgleitung": ["way/763416490", "way/796664105", "way/105362719"],
     "220 kV Reschenpass line": ["way/1004273735"],
 }
+
+
+# A link that OSM has and the archive lacks is a known defect of the archive
+INTERCONNECTORS = [
+    pytest.param(
+        row,
+        id=row["name"],
+        marks=[
+            pytest.mark.xfail(
+                PYPSA_AT_VERSION == "0.1.0-alpha",
+                strict=True,
+                reason=f"F-EG-01: {row['deviation']}",
+            )
+        ]
+        if row["deviation"] and row["link_ids"]
+        else [],
+    )
+    for _, row in HVDC.iterrows()
+]
 
 
 def _read(folder: Path) -> dict[str, pd.DataFrame]:
@@ -130,16 +150,15 @@ def _links(links: pd.DataFrame, link_ids: str) -> pd.DataFrame:
 
 def _check_interconnector(row: pd.Series, links: pd.DataFrame) -> None:
     found = _links(links, row["link_ids"])
-    if row["deviation"]:
-        assert found.empty, f"{row['name']} is present now, clear its deviation"
-        pytest.xfail(row["deviation"])
+    if not row["link_ids"]:
+        pytest.skip(f"no DC link in OSM: {row['deviation']}")
     assert len(found) == len(row["link_ids"].split(";")), f"{row['name']} is missing"
     assert found["p_nom"].sum() == pytest.approx(
         row["capacity_mw"], rel=CAPACITY_TOLERANCE
     )
 
 
-@pytest.mark.parametrize("row", [r for _, r in HVDC.iterrows()], ids=HVDC["name"])
+@pytest.mark.parametrize("row", INTERCONNECTORS)
 def test_interconnectors_of_the_archive(archive, row) -> None:
     """F-EG-01-REQ-02 criterion 2, on the archive."""
     _check_interconnector(row, archive["links"])
@@ -165,7 +184,7 @@ def test_base_network_voltages(base_network) -> None:
 
 
 @pytest.mark.AT
-@pytest.mark.parametrize("row", [r for _, r in HVDC.iterrows()], ids=HVDC["name"])
+@pytest.mark.parametrize("row", INTERCONNECTORS)
 def test_interconnectors_of_the_base_network(base_network, row) -> None:
     """F-EG-01-REQ-02 criterion 2."""
     if not set(row["countries"].split("-")) <= set(base_network.buses["country"]):

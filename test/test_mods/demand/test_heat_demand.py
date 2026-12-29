@@ -29,7 +29,7 @@ BASE_YEAR = 2025
 
 
 def _heat_config(nc: NetworkCollection) -> dict:
-    """The heat block of ``mods.demand``; xfails when the feature is off."""
+    """The heat block of ``mods.demand``; skips when the feature is off."""
     require_config(nc, "mods", "demand", enable=False)
     return require_config(nc, "mods", "demand", "update_heat_nea", enable=False)
 
@@ -159,6 +159,7 @@ def test_base_year_heat_next_to_the_heat_map(
     loads = _at_heat_loads(nc, run_resource).groupby("year").sum() / 1e6
     if BASE_YEAR not in loads.index:
         pytest.skip(f"the run has no {BASE_YEAR} horizon")
+    assert loads[BASE_YEAR] > 0
     report = {
         f"model {BASE_YEAR} TWh, weather year of the run": round(loads[BASE_YEAR], 1),
         "Heat Map 2021 TWh": references.HEAT_MAP_2021_USEFUL_HEAT_TWH,
@@ -218,6 +219,7 @@ def test_heat_path_against_uba_rep0995(
             },
         }
     )
+    assert report["model TWh"].gt(0).all()
     record_property("heat_path_vs_uba_rep0995", report.to_dict())
     logger.info(
         "Austrian heat path (space heat + hot water, Heat Map) vs. UBA REP-0995 "
