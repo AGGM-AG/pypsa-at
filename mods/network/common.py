@@ -16,9 +16,9 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.constants import BASE_LOAD_CARRIERS
 from mods.demand.annual import apply_annual_demand_overrides
 from mods.demand.electricity import (
-    BASE_LOAD_CARRIERS,
     apply_electricity_base_load,
     base_load_load_splitting,
 )
@@ -415,16 +415,20 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
     if resolution == 365 and clustering.startswith("AT35"):
         _clip_electricity("AT126")
 
-    # For 120H and 365H runs IT1 always has negative electricity Loads
+    # Corsica (FR1): the base load follows the energy atlas (0.27 % of France),
+    # the electric heating deducted from it follows population (0.52 %). The
+    # root cause is a separate topic (F-SC-05-REQ-01).
+    # For 120H and 365H runs IT1 and FR1 always have negative electricity Loads
     if resolution in (120, 365):
-        _clip_electricity("IT1")
+        for loc in ("FR1", "IT1"):
+            _clip_electricity(loc)
 
     if resolution == 3:
-        for loc in ("AL", "AT111", "AT112", "AT126", "IT1", "IT2"):
+        for loc in ("AL", "AT111", "AT112", "AT126", "FR1", "IT1", "IT2"):
             _clip_electricity(loc)
 
     if resolution == 24:
-        for loc in ("AT126", "IT1", "IT2"):
+        for loc in ("AT126", "FR1", "IT1", "IT2"):
             _clip_electricity(loc)
 
     # Chlorine by-product hydrogen makes "H2 for industry" Loads

@@ -56,6 +56,7 @@ MODELLING_DECISIONS = {
     "hydro_duplicate_plants_AT.csv",
     "hydro_technology_reclassification_AT.csv",
     "missing_hydro_plants_AT.csv",
+    "osm_transformer_exceptions.csv",
     "pemmdb_technology_map.csv",
     "project_overrides.csv",
     "projects.csv",
@@ -145,8 +146,9 @@ def _repository_files() -> dict[str, dict[str, str]]:
 
 def test_every_at_file_is_registered_or_a_modelling_decision() -> None:
     decisions = {DATA_AT + name for name in MODELLING_DECISIONS}
-    registry = {DATA_AT + "versions.csv"}
-    assert _tracked(DATA_AT) == decisions | registry | set(_repository_files())
+    # the registry and the documentation of an archive hold no third-party data
+    own = {DATA_AT + "versions.csv", DATA_AT + "osm_at_archive.md"}
+    assert _tracked(DATA_AT) == decisions | own | set(_repository_files())
 
 
 # --- licence of the result ---------------------------------------------------

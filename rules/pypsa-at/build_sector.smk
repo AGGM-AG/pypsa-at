@@ -165,12 +165,23 @@ ruleorder: build_wasserstoff_kernnetz_at > build_wasserstoff_kernnetz
 # --- AT heat, energy balance and transport datasets ---------------------------
 
 
+def demand_update_enabled(block):
+    """Condition for branch(): mods.demand and its update ``block`` are both on."""
+
+    def condition(w) -> bool:
+        return config_provider("mods", "demand", "enable")(w) and config_provider(
+            "mods", "demand", block, "enable"
+        )(w)
+
+    return condition
+
+
 def heat_demand_at_raster_path(scenario, year):
     return f"{HEAT_DEMAND_DATASET['folder']}/{HEAT_DEMAND_DATASETS[scenario][year]}"
 
 
 def heat_demand_at_inputs(w):
-    scenario = config_provider("sector", "heat_demand_scenario")(w)
+    scenario = config_provider("mods", "demand", "update_heat_nea", "scenario")(w)
     return [
         heat_demand_at_raster_path("WEM", 2021),
         heat_demand_at_raster_path(scenario, 2030),
@@ -193,6 +204,7 @@ rule build_heat_demand_at:
         mem_mb=4000,
     params:
         planning_horizons=config_provider("planning_horizons"),
+        base_year=config_provider("mods", "demand", "update_heat_nea", "base_year"),
         clustering=custom_clustering_at,
     message:
         "Building Austrian NUTS3 heat demand from heatmaps"
@@ -205,6 +217,10 @@ rule recalibrate_heat_demand_at:
         heat_demand=resources("heat_demand_at.csv"),
         nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         nuts3_shapes=resources("nuts3_shapes.geojson"),
+        heating_efficiencies=resources("heating_efficiencies.csv"),
+        energy_totals=resources("pop_weighted_energy_totals.csv"),
+        heat_totals=resources("pop_weighted_heat_totals.csv"),
+        code_files=at_code(scripts("pypsa-at/recalibrate_heat_demand_at.py")),
         urban_fraction=lambda w: [
             resources("district_heat_share_{horizon}-modified.csv").format(
                 run=w.run, horizon=year
@@ -225,8 +241,12 @@ rule recalibrate_heat_demand_at:
         planning_horizons=config_provider("planning_horizons"),
         cluster_heat_buses=config_provider("sector", "cluster_heat_buses"),
         modify_nuts3_shapes=custom_clustering_at,
+        heat_demand=config_provider("mods", "demand", "update_heat_nea"),
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
+        snapshots=config_provider("snapshots"),
+        drop_leap_day=config_provider("enable", "drop_leap_day"),
     message:
-        "Recalibrating Austrian household and service heat demand against NEA data"
+        "Recalibrating Austrian heat demand to useful heat derived from the NEA"
     script:
         scripts("pypsa-at/recalibrate_heat_demand_at.py")
 

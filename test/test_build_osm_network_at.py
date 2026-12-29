@@ -14,7 +14,6 @@ import pytest
 
 add_operator_columns = build_osm_network_at.add_operator_columns
 canonical_operator = build_osm_network_at.canonical_operator
-drop_cross_border_lines_lv = build_osm_network_at.drop_cross_border_lines_lv
 load_osm_tags = build_osm_network_at.load_osm_tags
 match_operator_alias = build_osm_network_at.match_operator_alias
 is_traction = build_osm_network_at.is_traction
@@ -171,69 +170,6 @@ def test_load_osm_tags_merges_multiple_files(tmp_path):
     assert set(tags) == {"way/1", "way/2"}
 
 
-def test_drop_cross_border_lines_lv_removes_only_low_voltage_crossings():
-    buses = pd.DataFrame({"country": ["AT", "AT", "DE"]}, index=["at0", "at1", "de0"])
-    lines = pd.DataFrame(
-        {
-            "bus0": ["at0", "at0", "at0"],
-            "bus1": ["at1", "de0", "de0"],
-            "voltage": [110.0, 110.0, 380.0],
-            "operator_clean": [None, None, None],
-        },
-        index=["domestic", "crossing_lv", "crossing_hv"],
-    )
-
-    out = drop_cross_border_lines_lv(lines, buses, max_voltage=220.0)
-
-    assert out.index.tolist() == ["domestic", "crossing_hv"]
-
-
-def test_drop_cross_border_lines_lv_keeps_tso_operated_crossings():
-    """APG-operated 110 kV interconnectors are transmission, not DSO ties."""
-    buses = pd.DataFrame({"country": ["AT", "DE", "DE"]}, index=["at0", "de0", "de1"])
-    lines = pd.DataFrame(
-        {
-            "bus0": ["at0", "at0"],
-            "bus1": ["de0", "de1"],
-            "voltage": [110.0, 110.0],
-            "operator_clean": ["APG", "Netz OÖ"],
-        },
-        index=["crossing_apg", "crossing_dso"],
-    )
-
-    out = drop_cross_border_lines_lv(lines, buses, max_voltage=220.0)
-
-    assert out.index.tolist() == ["crossing_apg"]
-
-
-def test_drop_cross_border_lines_lv_tso_match_is_word_bound():
-    """Only the canonical APG alias counts, not substrings of other names."""
-    buses = pd.DataFrame({"country": ["AT", "DE"]}, index=["at0", "de0"])
-    lines = pd.DataFrame(
-        {
-            "bus0": ["at0", "at0"],
-            "bus1": ["de0", "de0"],
-            "voltage": [110.0, 110.0],
-            "operator_clean": ["APG | Netz NÖ", "GAPGRID"],
-        },
-        index=["crossing_apg_joined", "crossing_other"],
-    )
-
-    out = drop_cross_border_lines_lv(lines, buses, max_voltage=220.0)
-
-    assert out.index.tolist() == ["crossing_apg_joined"]
-
-
-def test_drop_cross_border_lines_lv_requires_operator_column():
-    buses = pd.DataFrame({"country": ["AT"]}, index=["at0"])
-    lines = pd.DataFrame(
-        {"bus0": ["at0"], "bus1": ["at0"], "voltage": [110.0]}, index=["l1"]
-    )
-
-    with pytest.raises(ValueError, match="operator_clean"):
-        drop_cross_border_lines_lv(lines, buses, max_voltage=220.0)
-
-
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -270,6 +206,8 @@ def test_wien_energie_is_not_wiener_netze():
         ("APG", None, False),
         ("Netz OÖ", "0", False),  # DC is not traction
         ("ÖBB-Infrastruktur | APG", "16.7 | 50", False),  # explicit 50 Hz wins
+        ("ÖBB-Infrastruktur", "50;16.7", False),  # shared towers in one OSM value
+        (None, "16.7;16.7", True),
     ],
 )
 def test_is_traction(operator_clean, tag_frequency, expected):
@@ -279,6 +217,8 @@ def test_is_traction(operator_clean, tag_frequency, expected):
 def test_parse_frequencies_handles_joined_and_invalid_values():
     assert parse_frequencies("16.7 | 50") == {16.7, 50.0}
     assert parse_frequencies("50") == {50.0}
+    assert parse_frequencies("50;50;16.7") == {16.7, 50.0}
+    assert parse_frequencies("16,7") == {16.7}
     assert parse_frequencies(None) == set()
     assert parse_frequencies("") == set()
 
@@ -300,3 +240,201 @@ def test_drop_traction_lines_removes_only_traction():
 def test_drop_traction_lines_requires_recovered_columns():
     with pytest.raises(ValueError, match="add_operator_columns"):
         drop_traction_lines(pd.DataFrame({"voltage": [110.0]}))
+
+
+def _buses(rows: dict[str, tuple]) -> pd.DataFrame:
+    """Buses from {id: (voltage, country, x, y)}."""
+    df = pd.DataFrame.from_dict(
+        rows, orient="index", columns=["voltage", "country", "x", "y"]
+    )
+    return df.assign(
+        dc="f", tags=df.index, operator=None, operator_clean=None, tag_frequency=None
+    )
+
+
+def _branches(rows: dict[str, tuple], **columns) -> pd.DataFrame:
+    """Branches from {id: (bus0, bus1, voltage)}."""
+    df = pd.DataFrame.from_dict(
+        rows, orient="index", columns=["bus0", "bus1", "voltage"]
+    )
+    return df.assign(tags=df.index, operator_clean=None, tag_frequency=None, **columns)
+
+
+NO_BRANCHES = _branches({})
+
+
+@pytest.fixture
+def base():
+    """Prebuilt network: two Austrian stations and one HVDC link at 200 kV."""
+    buses = _buses(
+        {
+            "way/1-380": (380, "AT", 14.0, 48.0),
+            "way/2-220": (220, "AT", 15.0, 48.0),
+            "way/3": (200, "IE", -6.7, 53.5),
+            "way/4": (200, "GB", -3.0, 53.2),
+            "way/5-330": (330, "UA", 25.0, 49.0),
+        }
+    )
+    buses.loc[["way/3", "way/4"], "dc"] = "t"
+    return {
+        "buses": buses,
+        "lines": _branches({"way/9-330": ("way/5-330", "way/5-330", 330)}),
+        "links": _branches({"relation/1-200-DC": ("way/3", "way/4", 200)}),
+        "converters": NO_BRANCHES,
+        "transformers": NO_BRANCHES,
+    }
+
+
+@pytest.fixture
+def layer():
+    """Austrian 110 kV layer with one line and one transformer to 380 kV."""
+    return {
+        "buses": _buses(
+            {"way/1-110": (110, "AT", 14.0, 48.0), "way/6-110": (110, "AT", 14.2, 48.0)}
+        ),
+        "lines": _branches({"way/7-110": ("way/1-110", "way/6-110", 110)}),
+        "transformers": _branches({"t1": ("way/1-380", "way/1-110", None)}),
+    }
+
+
+def test_limit_to_countries_keeps_dc_buses_of_any_voltage(base):
+    """F-EG-01-REQ-01 criterion 3: the 200 kV HVDC link keeps both endpoints."""
+    limited = build_osm_network_at.limit_to_countries(base, ["AT", "GB", "IE"])
+
+    assert limited["links"].index.tolist() == ["relation/1-200-DC"]
+    assert {"way/3", "way/4"} <= set(limited["buses"].index)
+    assert limited["lines"].empty
+    assert "way/5-330" not in limited["buses"].index
+
+
+class TestAustrianLayer:
+    """Selection of the Austrian grid below 220 kV from the 110 kV build."""
+
+    @pytest.fixture
+    def built(self):
+        buses = _buses(
+            {
+                "way/1-380": (380, "AT", 14.0, 48.0),
+                "way/1-110": (110, "AT", 14.0, 48.0),
+                "way/2-110": (110, "AT", 14.1, 48.0),
+                "way/3-110": (110, "DE", 13.0, 48.5),
+                "way/4-110": (110, "AT", 14.2, 48.0),
+                "way/5-110": (110, "AT", 14.3, 48.0),
+                "way/6-110": (110, "AT", 14.4, 48.0),
+            }
+        ).drop(columns=["operator", "operator_clean", "tag_frequency"])
+        lines = _branches(
+            {
+                "way/10-110": ("way/1-110", "way/2-110", 110),
+                "way/11-110": ("way/2-110", "way/3-110", 110),
+                "way/12-110": ("way/4-110", "way/5-110", 110),
+                "way/13-110": ("way/2-110", "way/6-110", 110),
+            }
+        ).drop(columns=["operator_clean", "tag_frequency"])
+        for df in (buses, lines):
+            df["tags"] = df.index.str.rsplit("-", n=1).str[0]
+        transformers = _branches(
+            {
+                "way/1-380-110": ("way/1-380", "way/1-110", None),
+                "way/4-110-110": ("way/4-110", "way/1-110", None),
+            }
+        )
+        return {"buses": buses, "lines": lines, "transformers": transformers}
+
+    @pytest.fixture
+    def tags(self):
+        traction = {"operator": "ÖBB", "frequency": "16.7"}
+        return {
+            "way/4": traction,
+            "way/5": traction,
+            "way/6": traction,
+            "way/12": traction,
+            "way/10": {"operator": "APG", "frequency": "50"},
+        }
+
+    def test_domestic_50_hz_lines_only(self, built, tags):
+        layer = build_osm_network_at.austrian_layer(built, tags)
+        assert layer["lines"].index.tolist() == ["way/10-110", "way/13-110"]
+        assert layer["lines"].loc["way/10-110", "operator_clean"] == "APG"
+
+    def test_traction_substation_stays_only_at_a_50_hz_line(self, built, tags):
+        """F-EG-01-REQ-01 criterion 4."""
+        layer = build_osm_network_at.austrian_layer(built, tags)
+        assert set(layer["buses"].index) == {"way/1-110", "way/2-110", "way/6-110"}
+        assert layer["transformers"].index.tolist() == ["way/1-380-110"]
+
+
+class TestJoinTransformers:
+    """Joining the 110 kV layer with the prebuilt network."""
+
+    exceptions = pd.DataFrame({"bus_id": []})
+
+    def join(self, base, layer, upper, exceptions=exceptions):
+        built = pd.concat([upper, layer["buses"]])
+        transformers = layer["transformers"].assign(bus0=upper.index[0])
+        return build_osm_network_at.join_transformers(
+            transformers, built, layer["buses"], base["buses"], exceptions
+        )
+
+    def test_same_station_under_another_id(self, base, layer):
+        upper = _buses({"way/99-380": (380, "AT", 14.001, 48.001)})
+        joined = self.join(base, layer, upper)
+        assert joined["bus0"].tolist() == ["way/1-380"]
+        assert joined["bus1"].tolist() == ["way/1-110"]
+        assert joined["geometry"].tolist() == ["LINESTRING (14.0 48.0, 14.0 48.0)"]
+
+    def test_other_voltage_is_no_match(self, base, layer):
+        upper = _buses({"way/99-220": (220, "AT", 14.0, 48.0)})
+        with pytest.raises(ValueError, match="way/99-220"):
+            self.join(base, layer, upper)
+
+    def test_listed_station_is_dropped(self, base, layer):
+        upper = _buses({"way/99-380": (380, "AT", 14.5, 48.0)})
+        exceptions = pd.DataFrame({"bus_id": ["way/99-380"]})
+        assert self.join(base, layer, upper, exceptions).empty
+
+    def test_stale_exception_fails(self, base, layer):
+        upper = _buses({"way/1-380": (380, "AT", 14.0, 48.0)})
+        exceptions = pd.DataFrame({"bus_id": ["way/99-380"]})
+        with pytest.raises(ValueError, match="Remove their rows"):
+            self.join(base, layer, upper, exceptions)
+
+    def test_split_point_of_a_line_is_no_station(self, base, layer):
+        upper = _buses({"virtual_relation/8:a:1-220": (220, "AT", 14.5, 48.0)})
+        assert self.join(base, layer, upper).empty
+
+
+class TestCheckArchive:
+    """Every violation of the content contract stops the build."""
+
+    @pytest.fixture
+    def network(self, base, layer):
+        base = build_osm_network_at.limit_to_countries(base, ["AT", "GB", "IE"])
+        return build_osm_network_at.overlay(base, layer)
+
+    def test_consistent_network_passes(self, network):
+        build_osm_network_at.check_archive(network)
+        assert (
+            list(network["lines"].columns)
+            == (build_osm_network_at.ARCHIVE_COLUMNS["lines"])
+        )
+
+    def test_missing_bus(self, network):
+        network["buses"] = network["buses"].drop("way/3")
+        with pytest.raises(ValueError, match="links with a missing bus"):
+            build_osm_network_at.check_archive(network)
+
+    def test_low_voltage_line_abroad(self, network):
+        network["buses"].loc["way/6-110", "country"] = "DE"
+        with pytest.raises(ValueError, match="outside Austria"):
+            build_osm_network_at.check_archive(network)
+
+    def test_traction_line(self, network):
+        network["lines"].loc["way/7-110", "tag_frequency"] = "16.7"
+        with pytest.raises(ValueError, match="traction lines"):
+            build_osm_network_at.check_archive(network)
+
+    def test_duplicate_id(self, network):
+        network["buses"] = pd.concat([network["buses"]] * 2)
+        with pytest.raises(ValueError, match="duplicate ids in buses"):
+            build_osm_network_at.check_archive(network)

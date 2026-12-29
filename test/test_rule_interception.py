@@ -48,6 +48,10 @@ PHASE_FILE_EXCEPTIONS = {
 DROPPED_INPUTS: dict[str, dict[str, str]] = {}
 
 
+def _osm_build(config: dict[str, Any]) -> bool:
+    return config["data"]["osm"]["source"] == "build"
+
+
 def _always(config: dict[str, Any]) -> bool:
     return True
 
@@ -72,6 +76,8 @@ def _klien_onwind(config: dict[str, Any]) -> bool:
 # replace (empty for new AT steps) and the condition that enables them.
 REQUIRED_AT_RULES: list[tuple[str, list[str], Callable[[dict[str, Any]], bool]]] = [
     ("base_network_at", ["base_network"], _always),
+    ("clean_osm_data_at", ["clean_osm_data"], _osm_build),
+    ("build_osm_network_raw_at", ["build_osm_network"], _osm_build),
     ("build_nuts3_shapes_at", ["build_nuts3_shapes"], _always),
     ("modify_nuts3_shapes_at", ["build_nuts3_shapes"], _always),
     ("build_powerplants_at", ["build_powerplants"], _always),

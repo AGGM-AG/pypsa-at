@@ -73,13 +73,15 @@ def test_build_trajectories_sums_types_and_sets_nt_plus_as_upper_band():
                 9.0,
                 quantity="e_nom",
             ),  # fmt: skip
-            # Corsica has no modelled country: dropped
-            _capacity("FR15", "Solar", "Rooftop", 2030, 10.0),
+            # a node without a modelled country: dropped
+            _capacity("TR00", "Solar", "Rooftop", 2030, 10.0),
         ]
     )
-    out = build_trajectories(
-        capacities, CARRIER_MAP, read_tyndp_zones(TYNDP_ZONES_CSV), [2030], "NT+"
-    ).set_index(["bus", "pypsa_eur_carrier"])
+    zones = read_tyndp_zones(TYNDP_ZONES_CSV)
+    zones.loc[zones["market_node"] == "TR00", ["country", "zone"]] = ""
+    out = build_trajectories(capacities, CARRIER_MAP, zones, [2030], "NT+").set_index(
+        ["bus", "pypsa_eur_carrier"]
+    )
     assert set(out.index) == {("AT00", "onwind"), ("AT00", "solar rooftop")}
     assert out.loc[("AT00", "onwind"), "p_nom_max"] == 8400.0
     assert (out["p_nom_min"] == 0.0).all()

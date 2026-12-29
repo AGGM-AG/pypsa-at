@@ -366,8 +366,7 @@ exception is `data`, where every AT dataset is registered; its schema is extende
 marked `Block Maintained by PyPSA-AT` comments. AT feature keys outside `mods` today
 (top-level `demand`, `industry.demand_profiles`, `industry.annual_demand_overrides`) move into
 `mods` in the same PR as the schema. Values that PyPSA-AT sets for keys upstream defines
-(e.g. `clustering.administrative`, `sector.heat_demand_scenario`, `solving.constraints`
-limits) stay where upstream defines them.
+(e.g. `clustering.administrative`, `solving.constraints` limits) stay where upstream defines them.
 
 **Acceptance criteria.**
 1. Every configuration key that is not defined by the PyPSA-Eur or PyPSA-DE schema sits under
@@ -449,9 +448,11 @@ that counterfactual runs isolate one feature at a time.
 **Description.** Every feature block under `mods` has `enable` as its first key. Toggles exist
 per feature, not per rule: a rule without its own toggle belongs to a feature or to the AT
 baseline (mandatory data preparation and overrides). Scalar parameters move into the block of
-their feature, which has `enable` first. Inside `mods`, `enable` replaces every alias such as
+their feature, which has `enable` first. The block `mods.demand` groups the updates of the
+Austrian demand: it has its own `enable`, which switches all updates off, and holds one feature
+block per update. Inside `mods`, `enable` replaces every alias such as
 `apply_trajectories` and every plain boolean that switches a feature. The aliases of the blocks
-outside `mods` (`use_nea_demand`, `apply_at_demand`) are retired when their blocks move into
+outside `mods` (`use_nea_demand`) are retired when their blocks move into
 `mods` ([F-WF-01-REQ-02](#f-wf-01-req-02--at-settings-live-under-mods-data-is-the-only-exception)). A block without a reader is removed.
 
 **Acceptance criteria.**
@@ -459,6 +460,8 @@ outside `mods` (`use_nea_demand`, `apply_at_demand`) are retired when their bloc
 2. No scalar value sits directly under `mods`. [T]
 3. Every `enable` key is read by the code of its feature. [T]
 4. Every key under `mods` is read by AT code. [T]
+5. Every update under `mods.demand` is a block that fulfils criteria 1, 3 and 4. An update acts only
+   if its own `enable` and `mods.demand.enable` are both true. [T]
 
 **Depends on.** [F-WF-08-REQ-01](#f-wf-08-req-01--unknown-at-keys-fail-at-parse-time).
 

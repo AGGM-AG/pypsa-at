@@ -10,6 +10,8 @@ electricity datasets (OSM network, NUTS3 shapes, power plants, hydro inflow,
 costs, corridor register).
 """
 
+from zipfile import ZIP_DEFLATED, ZipFile
+
 
 # powerplantmatching 0.8.x tags the large German lignite condensing units
 # Set="CHP", which the inherited PyPSA-DE powerplants_filter then drops. See
@@ -235,55 +237,107 @@ ruleorder: build_renewable_profiles_onwind_klien_at > build_renewable_profiles
 # --- AT OSM network, base network and NUTS3 shapes ---------------------------
 
 
+# The archive `osm-at` is the prebuilt PyPSA-Eur network OSM_BASE plus the Austrian
+# grid below 220 kV (F-EG-01), documented in data/pypsa-at/osm_at_archive.md.
+# `source: build` rebuilds it from raw Overpass files in the data folder:
+# retrieve_osm_raw_at unpacks the published ones (retrieve.smk); without a url in the
+# registry, for a new version, retrieve_osm_data_raw queries the Overpass API.
 if OSM_DATASET["source"] == "build":
+
+    # Upstream rules on Austrian raw data; their upstream jobs cover all countries.
+    use rule clean_osm_data as clean_osm_data_at with:
+        input:
+            **{
+                feature: expand(
+                    f"{OSM_RAW_FOLDER_AT}/{{country}}/{feature}.json",
+                    country=OSM_RAW_COUNTRIES_AT,
+                )
+                for feature in OSM_RAW_FEATURES_AT
+            },
+        output:
+            **{
+                name: resources(f"osm/clean-at/{name}.geojson")
+                for name in rules.clean_osm_data.output.keys()
+            },
+        log:
+            logs("clean_osm_data_at.log"),
+        benchmark:
+            benchmarks("clean_osm_data_at")
+
+    use rule build_osm_network as build_osm_network_raw_at with:
+        input:
+            **{
+                name: resources(f"osm/clean-at/{name}.geojson")
+                for name in rules.clean_osm_data.output.keys()
+            },
+            country_shapes=resources("country_shapes.geojson"),
+        output:
+            **{
+                name: resources(f"osm/raw-at/{Path(path).name}")
+                for name, path in rules.build_osm_network.output.items()
+            },
+        log:
+            logs("build_osm_network_raw_at.log"),
+        benchmark:
+            benchmarks("build_osm_network_raw_at")
+        params:
+            voltages=config_provider("electricity", "voltages"),
+            line_types=config_provider("lines", "types"),
+            # As in the PyPSA-Eur release of OSM_BASE (config.osm-release.yaml)
+            under_construction="remove",
+            remove_after="2026-12-31",
 
     rule build_osm_network_at:
         input:
-            buses=resources("osm/build/buses.csv"),
-            lines=resources("osm/build/lines.csv"),
-            links=resources("osm/build/links.csv"),
-            converters=resources("osm/build/converters.csv"),
-            transformers=resources("osm/build/transformers.csv"),
+            **{
+                f"base_{name}": f"{OSM_BASE['folder']}/{name}.csv"
+                for name in OSM_COMPONENTS_AT
+            },
+            at_buses=resources("osm/raw-at/buses.csv"),
+            at_lines=resources("osm/raw-at/lines.csv"),
+            at_transformers=resources("osm/raw-at/transformers.csv"),
+            exceptions="data/pypsa-at/osm_transformer_exceptions.csv",
             # Raw Overpass JSON carries the `operator` and unmodified `frequency`
             # tags that `clean_osm_data` drops and overwrites respectively.
-            cables_way=expand(
-                f"{OSM_DATASET['folder']}/{{country}}/cables_way.json",
-                country=config_provider("countries"),
+            raw=expand(
+                f"{OSM_RAW_FOLDER_AT}/AT/{{feature}}.json",
+                feature=OSM_RAW_FEATURES_AT,
             ),
-            lines_way=expand(
-                f"{OSM_DATASET['folder']}/{{country}}/lines_way.json",
-                country=config_provider("countries"),
-            ),
-            routes_relation=expand(
-                f"{OSM_DATASET['folder']}/{{country}}/routes_relation.json",
-                country=config_provider("countries"),
-            ),
-            substations_way=expand(
-                f"{OSM_DATASET['folder']}/{{country}}/substations_way.json",
-                country=config_provider("countries"),
-            ),
-            substations_relation=expand(
-                f"{OSM_DATASET['folder']}/{{country}}/substations_relation.json",
-                country=config_provider("countries"),
-            ),
+            code_files=at_code(scripts("pypsa-at/build_osm_network_at.py")),
         output:
-            buses=resources("osm/build-at/buses.csv"),
-            lines=resources("osm/build-at/lines.csv"),
-            links=resources("osm/build-at/links.csv"),
-            converters=resources("osm/build-at/converters.csv"),
-            transformers=resources("osm/build-at/transformers.csv"),
+            **{
+                name: resources(f"osm/build-at/{name}.csv")
+                for name in OSM_COMPONENTS_AT
+            },
         log:
             logs("build_osm_network_at.log"),
         threads: 1
         resources:
-            # Matches clean_osm_data, which parses the same raw JSON files.
             mem_mb=4000,
         params:
             voltages=config_provider("electricity", "voltages"),
+            countries=config_provider("countries"),
         message:
-            "Filtering built OSM network for AT: removing cross-border lines below 220 kV and recovering OSM operators"
+            "Adding the Austrian grid below 220 kV to the prebuilt OSM network"
         script:
             scripts("pypsa-at/build_osm_network_at.py")
+
+    rule zip_osm_raw_at:
+        """Packs the raw Overpass files for the Zenodo release of the AT OSM archive."""
+        input:
+            expand(
+                f"{OSM_RAW_FOLDER_AT}/{{country}}/{{feature}}.json",
+                country=OSM_RAW_COUNTRIES_AT,
+                feature=OSM_RAW_FEATURES_AT,
+            ),
+        output:
+            resources(f"osm/build-at/{OSM_RAW_ZIP_AT}"),
+        log:
+            logs("zip_osm_raw_at.log"),
+        run:
+            with ZipFile(output[0], "w", ZIP_DEFLATED) as archive:
+                for path in input:
+                    archive.write(path, Path(path).relative_to(OSM_RAW_FOLDER_AT))
 
     # The Zenodo map must show the archive contents. resources/networks/base.nc
     # is corridor-filtered (filter_osm_lines_at), so the map gets its own base
@@ -323,8 +377,7 @@ if OSM_DATASET["source"] == "build":
             mem_mb=4000,
         params:
             line_types=config["lines"]["types"],
-            # Shown in the map title; bump together with the Zenodo release.
-            release_version="0.3-at",
+            release_version=OSM_DATASET["version"],
             include_polygons=False,
             export=False,
         message:
@@ -348,6 +401,7 @@ rule filter_osm_lines_at:
     input:
         lines=osm_at_component("lines"),
         buses=osm_at_component("buses"),
+        transformers=osm_at_component("transformers"),
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         electricity_network_overrides="data/pypsa-at/electricity_network_overrides.csv",
         code_files=at_code(scripts("pypsa-at/filter_osm_lines_at.py")),
@@ -360,6 +414,8 @@ rule filter_osm_lines_at:
     threads: 1
     resources:
         mem_mb=2000,
+    params:
+        voltages=config_provider("electricity", "voltages"),
     message:
         "Filtering inter-regional 110 kV corridors from the AT OSM lines"
     script:
