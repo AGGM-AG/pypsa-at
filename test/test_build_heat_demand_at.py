@@ -61,6 +61,7 @@ def snakemake(tmp_path, heat_demand_inputs, request):
         params=SimpleNamespace(
             clustering=request.param,
             planning_horizons=[2025, 2030, 2040, 2050],
+            base_year=2025,
         ),
         output=SimpleNamespace(heat_demand=tmp_path / "heat_demand.csv"),
     )
@@ -92,3 +93,26 @@ def test_main_builds_heat_demand(snakemake, expected_heat_demand):
     result = pd.read_csv(snakemake.output.heat_demand)
 
     pd.testing.assert_frame_equal(result, expected_heat_demand)
+
+
+def test_base_year_is_built_when_it_is_no_horizon(snakemake):
+    """2045 as the only horizon still gets the base year of the recalibration."""
+    snakemake.params.planning_horizons = [2045]
+    build_heat_demand_at.main(snakemake)
+    result = pd.read_csv(snakemake.output.heat_demand)
+    assert sorted(result["year"].unique()) == [2025, 2045]
+
+
+def test_five_year_steps_are_interpolated_linearly():
+    source = pd.DataFrame({2021: [0.0], 2030: [90.0], 2050: [290.0]}, index=["AT111"])
+    result = build_heat_demand_at.build_target_heat_demand(
+        source, [2025, 2030, 2035, 2040, 2045, 2050]
+    )
+    assert result["value"].tolist() == [40.0, 90.0, 140.0, 190.0, 240.0, 290.0]
+
+
+@pytest.mark.parametrize("year", [2020, 2055])
+def test_year_outside_the_rasters_fails(year):
+    source = pd.DataFrame({2021: [0.0], 2050: [290.0]}, index=["AT111"])
+    with pytest.raises(ValueError, match=str(year)):
+        build_heat_demand_at.build_target_heat_demand(source, [year])

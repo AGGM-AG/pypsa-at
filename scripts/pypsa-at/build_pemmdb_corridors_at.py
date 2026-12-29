@@ -63,8 +63,15 @@ TECHNOLOGIES = {
 }
 # utility solar of a country without a band takes the band of a neighbour
 SOLAR_PROXIES = {"BE": "NL", "CH": "AT", "NO": "SE", "SI": "SK"}
-# locations without a source value for a carrier: bound to zero
-ZERO_BANDS = {("GB1", "H2 Electrolysis")}
+# locations without a source value (GB1) or with zero in every year (FR1, Corsica)
+# for a carrier: bound to zero
+ZERO_BANDS = {
+    ("GB1", "H2 Electrolysis"),
+    ("FR1", "H2 Electrolysis"),
+    ("FR1", "battery discharger"),
+    ("FR1", "home battery discharger"),
+    ("FR1", "solar rooftop"),
+}
 
 
 def bands_per_location(bands: pd.DataFrame, location_mapping: dict) -> pd.DataFrame:

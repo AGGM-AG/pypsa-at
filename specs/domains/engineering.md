@@ -809,7 +809,7 @@ converted to one marker style.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT | MUST | [T] | [F-EQ-08](../FEATURE-MAP.md#f-eq-08), [F-EQ-05](../FEATURE-MAP.md#f-eq-05) |
+| AT | MUST | [I] | [F-EQ-08](../FEATURE-MAP.md#f-eq-08), [F-EQ-05](../FEATURE-MAP.md#f-eq-05) |
 
 **User story.** As a reviewer, I want an automated check that runs in every upstream update and
 once a week to find any unmarked change to an upstream file, so that I do not have to diff
@@ -821,10 +821,10 @@ with the PyPSA-DE commit of the last import ([F-EQ-11-REQ-01](#f-eq-11-req-01--p
 outside a marked block. The check is not part of the pull request CI.
 
 **Acceptance criteria.**
-1. The check compares against the upstream commits recorded in the repository. [T]
-2. A difference outside a marked block makes the check fail. [T]
+1. The check compares against the upstream commits recorded in the repository. [I]
+2. A difference outside a marked block makes the check fail. [I]
 
-**Rationale and sources.** The repository records two upstream commits: the PyPSA-Eur
+**Rationale and sources.** The check is a tool, not model logic: it is verified by inspecting its runs, not by unit tests. The repository records two upstream commits: the PyPSA-Eur
 release and the PyPSA-DE import commit ([F-EQ-05-REQ-01](#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts), [F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)).
 
 **Depends on.** [F-EQ-05-REQ-01](#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts) (recorded commits), [F-EQ-08-REQ-01](#f-eq-08-req-01--pypsa-at-edits-in-upstream-files-are-marked).

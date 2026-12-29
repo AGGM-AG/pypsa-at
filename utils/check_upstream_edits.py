@@ -30,10 +30,8 @@ Usage::
 
 from __future__ import annotations
 
-import argparse
 import difflib
 import fnmatch
-import logging
 import re
 import subprocess
 import sys
@@ -42,9 +40,8 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import click
 import yaml
-
-logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM_DIR = Path("data/pypsa-at/upstream")
@@ -205,7 +202,8 @@ def marker_paths(root: Path, settings: dict, ref: str | None = None) -> list[str
     Files with marked blocks, in the working tree or in a git reference.
 
     Files that only quote the marker (``marker_scan_exclude`` in the
-    settings) are left out.
+    settings) and exempt files, which are merged by hand (F-WF-14), are left
+    out.
     """
     args = ["grep", "-l", "-F", _MARKER]
     try:
@@ -216,7 +214,12 @@ def marker_paths(root: Path, settings: dict, ref: str | None = None) -> list[str
         found = []
     paths = [line.split(":", 1)[1] if ref else line for line in found]
     skip = settings["marker_scan_exclude"]
-    return [p for p in paths if not any(fnmatch.fnmatchcase(p, s) for s in skip)]
+    exempt = settings.get("exempt", [])
+    return [
+        p
+        for p in paths
+        if not any(fnmatch.fnmatchcase(p, s) for s in skip) and not is_exempt(p, exempt)
+    ]
 
 
 def scan_blocks(
@@ -355,34 +358,41 @@ def _compare_one(root: Path, store: Path, path: str, commit: str) -> list[str]:
         return [f"{path}: binary file differs from upstream"]
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument(
-        "--blocks-from",
-        metavar="REF",
-        help="git reference, e.g. origin/main before a merge, whose marked blocks "
-        "must all still be present",
-    )
-    args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+@click.command(help=__doc__.split("\n\n")[0])
+@click.option(
+    "--blocks-from",
+    "ref",
+    metavar="REF",
+    help="Git reference, e.g. origin/main before an upstream merge, whose marked "
+    "blocks must all still be present.",
+)
+def main(ref: str | None) -> None:
+    """Run the check and exit with 1 if it finds a problem."""
     settings = load_settings(REPO_ROOT)
     blocks, problems = scan_blocks(REPO_ROOT, marker_paths(REPO_ROOT, settings))
-    if args.blocks_from:
-        ref = args.blocks_from
+    if ref:
+        try:
+            _git(REPO_ROOT, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        except subprocess.CalledProcessError as error:
+            raise click.BadParameter(
+                f"git cannot resolve {ref!r}", param_hint="--blocks-from"
+            ) from error
         before, _ = scan_blocks(REPO_ROOT, marker_paths(REPO_ROOT, settings, ref), ref)
         problems += dropped_blocks(before, blocks)
+    click.echo("Comparing upstream files with the recorded commits ...")
     try:
         problems += compare_with_upstream(REPO_ROOT, settings)
     except subprocess.TimeoutExpired as error:
         problems.append(f"git timed out after {error.timeout} s: {' '.join(error.cmd)}")
     for problem in dict.fromkeys(problems):
-        logger.error(problem)
+        click.secho(problem, fg="red", err=True)
     if problems:
-        logger.error(f"{len(set(problems))} problems found (F-EQ-08).")
-        return 1
-    logger.info("Every upstream edit is marked.")
-    return 0
+        click.secho(
+            f"{len(set(problems))} problems found (F-EQ-08).", fg="red", err=True
+        )
+        sys.exit(1)
+    click.secho("Every upstream edit is marked.", fg="green")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -57,6 +57,8 @@ exempt:
   reason: AT-owned (F-WF-14)
 - pattern: mkdocs.yml
   reason: AT-owned (F-WF-14)
+- pattern: pixi.toml
+  reason: AT-extended, merged by hand without inline blocks (F-WF-14)
 - pattern: pytest.ini
   reason: AT-owned (F-WF-14)
 - pattern: test/conftest.py
@@ -86,6 +88,5 @@ marker_scan_exclude:
 - CLAUDE.md
 - .claude/*
 - utils/check_upstream_edits.py
-- test/test_check_upstream_edits.py
 - data/pypsa-at/upstream/*
 - test/test_upstream_contracts.py

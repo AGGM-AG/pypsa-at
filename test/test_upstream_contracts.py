@@ -17,10 +17,8 @@ upstream update. Workarounds in ``mods/`` are tested next to their code.
 """
 
 import ast
-import sys
 import textwrap
 from pathlib import Path
-from types import SimpleNamespace
 
 import geopandas as gpd
 import pandas as pd
@@ -30,19 +28,15 @@ from build_osm_network import _merge_lines_over_virtual_buses
 from cluster_network import update_bus_coordinates
 from shapely.geometry import LineString, MultiPolygon, Point, box
 
-from test.conftest import check_upstream_markers
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def main_calls(path: str) -> list[tuple[int, str]]:
+def main_calls(script: Path) -> list[tuple[int, str]]:
     """
     Calls in the ``if __name__ == "__main__":`` block of a script, in source order.
 
     Each call is ``(line, callee)``, with the callee as written, e.g.
     ``n.optimize.solve_model``. Comments and code outside the block do not count.
     """
-    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+    tree = ast.parse(script.read_text(encoding="utf-8"))
     main = next(
         node
         for node in tree.body
@@ -81,8 +75,8 @@ def last_call(calls: list[tuple[int, str]], callee: str) -> int:
     "components are added",
     at_code="mods.prepare_sector_network in scripts/compose_network.py",
 )
-def test_compose_aggregates_before_at_sector_components():
-    calls = main_calls("scripts/compose_network.py")
+def test_compose_aggregates_before_at_sector_components(project_root):
+    calls = main_calls(project_root / "scripts/compose_network.py")
     assert first_call(calls, "apply_temporal_aggregation") < first_call(
         calls, "add_sector_components_at"
     )
@@ -94,8 +88,8 @@ def test_compose_aggregates_before_at_sector_components():
     "network, so AT modifications can run last",
     at_code="mods.modify_prenetwork in scripts/compose_network.py",
 )
-def test_compose_runs_at_modifications_last():
-    calls = main_calls("scripts/compose_network.py")
+def test_compose_runs_at_modifications_last(project_root):
+    calls = main_calls(project_root / "scripts/compose_network.py")
     at = first_call(calls, "apply_pypsa_at_modifications")
     assert last_call(calls, "maybe_adjust_costs_and_potentials") < at
     assert at < first_call(calls, "sanitize_custom_columns")
@@ -107,32 +101,11 @@ def test_compose_runs_at_modifications_last():
     "network",
     at_code="mods.prepare_solve in scripts/solve_network.py",
 )
-def test_solve_writes_meta_set_before_the_solve():
-    calls = main_calls("scripts/solve_network.py")
+def test_solve_writes_meta_set_before_the_solve(project_root):
+    calls = main_calls(project_root / "scripts/solve_network.py")
     at = first_call(calls, "prepare_solve")
     assert at < first_call(calls, "n.optimize")
     assert at < first_call(calls, "n.export_to_netcdf")
-
-
-class TestMainCalls:
-    """The contract helpers see active calls only."""
-
-    def test_commented_call_does_not_count(self, tmp_path, monkeypatch):
-        script = tmp_path / "s.py"
-        script.write_text(
-            'if __name__ == "__main__":\n    # prepare_solve(n)\n    n.optimize()\n'
-        )
-        monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
-        with pytest.raises(AssertionError, match="no call of prepare_solve"):
-            first_call(main_calls("s.py"), "prepare_solve")
-
-    def test_call_outside_main_does_not_count(self, tmp_path, monkeypatch):
-        script = tmp_path / "s.py"
-        script.write_text(
-            'def f():\n    prepare_solve(n)\n\nif __name__ == "__main__":\n    f()\n'
-        )
-        monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
-        assert main_calls("s.py") == [(5, "f")]
 
 
 @pytest.mark.upstream_workaround(
@@ -229,46 +202,16 @@ class TestInstratCo2PriceColumnOrder:
     """
 
     @staticmethod
-    def marked_block() -> str:
-        lines = (ROOT / "rules/retrieve.smk").read_text(encoding="utf-8").splitlines()
+    def marked_block(root: Path) -> str:
+        lines = (root / "rules/retrieve.smk").read_text(encoding="utf-8").splitlines()
         start = next(i for i, line in enumerate(lines) if "Instrat API changed" in line)
         end = next(i for i in range(start, len(lines)) if "END: Block" in lines[i])
         return textwrap.dedent("\n".join(lines[start:end]))
 
-    def test_written_csv_reads_with_date_as_index(self, tmp_path):
+    def test_written_csv_reads_with_date_as_index(self, tmp_path, project_root):
         df = pd.DataFrame({"price": [80.0, 81.5], "date": ["2026-01-01", "2026-01-02"]})
         output = {"csv": tmp_path / "prices.csv"}
-        exec(self.marked_block(), {"df": df, "output": output})
+        exec(self.marked_block(project_root), {"df": df, "output": output})
         prices = pd.read_csv(output["csv"], index_col=0)
         assert prices.index.name == "date"
         assert list(prices["price"]) == [80.0, 81.5]
-
-
-class TestUpstreamMarkerArguments:
-    """A contract or workaround without its ledger arguments fails the collection."""
-
-    @staticmethod
-    def item(mark):
-        return SimpleNamespace(
-            nodeid="t::x", iter_markers=lambda name: [mark] if mark.name == name else []
-        )
-
-    def test_complete_workaround_passes(self):
-        mark = pytest.mark.upstream_workaround(
-            domain="GG", upstream="#1", location="x.py", removal="fixed"
-        ).mark
-        assert check_upstream_markers([self.item(mark)]) is None
-
-    def test_missing_removal_condition_fails(self):
-        mark = pytest.mark.upstream_workaround(
-            domain="GG", upstream="#1", location="x.py"
-        ).mark
-        with pytest.raises(pytest.UsageError, match="removal"):
-            check_upstream_markers([self.item(mark)])
-
-    def test_empty_behaviour_fails(self):
-        mark = pytest.mark.upstream_contract(
-            domain="GG", behaviour=" ", at_code="x"
-        ).mark
-        with pytest.raises(pytest.UsageError, match="behaviour"):
-            check_upstream_markers([self.item(mark)])

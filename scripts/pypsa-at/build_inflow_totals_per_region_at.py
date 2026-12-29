@@ -47,6 +47,10 @@ ROR_CAPACITY_TYPES = {
     "Pondage - Turbine": "Pondage - MW",
 }
 
+# TYNDP has no inflow for these locations: their plants share the inflow of
+# another location by capacity. FR1 is Corsica, FR0 mainland France.
+INFLOW_PROXIES = {"FR1": "FR0"}
+
 
 def extract_inflow_totals_tyndp(
     hydro_inflows: pd.DataFrame, capacities: pd.DataFrame
@@ -150,8 +154,9 @@ def normalize_ror(
     market_info_df
         DataFrame containing market info data for hydro technologies
     proxies
-        Countries sharing a market node with another one, from the zone
-        table (``{"XK": "RS"}``)
+        Locations sharing the inflow of another one: countries with a common
+        market node, from the zone table (``{"XK": "RS"}``), and
+        ``INFLOW_PROXIES``
 
     Returns
     -------
@@ -356,7 +361,7 @@ if __name__ == "__main__":
         )
 
         inflow, region_to_country_mapping = normalize_ror(
-            inflow_df, ppl, market_info_df, tyndp_proxies(zones)
+            inflow_df, ppl, market_info_df, tyndp_proxies(zones) | INFLOW_PROXIES
         )
         distributed_inflow_df = distribute_inflow_to_powerplants(
             inflow, ppl, region_to_country_mapping

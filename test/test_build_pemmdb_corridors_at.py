@@ -105,6 +105,19 @@ class TestToRegister:
         rows = _rows([("GB1", "onwind", 2030, 0.0, 10.0)], ["GB1"])
         assert rows.loc[("GB1", "H2 Electrolysis", "max"), "2030"] == 0.0
 
+    def test_corsica_keeps_the_zero_bands_of_tyndp(self):
+        rows = _rows(
+            [("FR1", "onwind", 2030, 0.0, 10.0), ("FR1", "solar rooftop", 2030, 0, 0)],
+            ["FR1"],
+        )
+        for carrier in (
+            "H2 Electrolysis",
+            "battery discharger",
+            "home battery discharger",
+            "solar rooftop",
+        ):
+            assert rows.loc[("FR1", carrier, "max"), "2030"] == 0.0
+
 
 def test_utility_solar_proxy_only_without_own_band():
     bands = _bands(

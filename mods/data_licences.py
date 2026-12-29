@@ -35,7 +35,8 @@ def _reads_energiemosaik(config: dict) -> bool:
 
 
 def _reads_heat_map(config: dict) -> bool:
-    return config["demand"]["heat"]["apply_at_demand"]
+    updates = config["mods"]["demand"]
+    return updates["enable"] and updates["update_heat_nea"]["enable"]
 
 
 def _reads_tyndp_projects(config: dict) -> bool:
