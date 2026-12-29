@@ -18,7 +18,7 @@ def _grids_of_horizon(n: pypsa.Network) -> pd.DataFrame:
     options = {
         "components": "Link",
         "carrier": DISTRIBUTION_GRIDS,
-        "groupby": ["country", *INDEX],
+        "groupby": ["country", "reversed", *INDEX],
         "nice_names": False,
         "drop_zero": False,
     }
@@ -29,7 +29,8 @@ def _grids_of_horizon(n: pypsa.Network) -> pd.DataFrame:
             "annual_cost_eur": n.statistics.capex(**options),
         }
     )
-    return table.query("country == 'AT'").groupby(level=INDEX).sum()
+    # an electricity grid is one Link per direction with the same capacity
+    return table.query("country == 'AT' & not reversed").groupby(level=INDEX).sum()
 
 
 def distribution_grid_report(nc: NetworkCollection) -> pd.DataFrame:

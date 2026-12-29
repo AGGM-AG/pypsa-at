@@ -27,7 +27,8 @@ def _network(links: dict[str, tuple[str, float, float]]) -> pypsa.Network:
             carrier=carrier,
             p_nom=p_nom,
             p_nom_opt=p_nom_opt,
-            capital_cost=10,
+            capital_cost=0 if "reversed" in name else 10,
+            reversed="reversed" in name,
         )
     n.links["p_nom_extendable"] = n.links.p_nom != n.links.p_nom_opt
     return n
@@ -41,12 +42,14 @@ def report():
         "AT11 gas-1980": (gas, 60, 60),
         "AT11 gas-2020": (gas, 40, 40),
         "AT11 power-2025": (power, 0, 200),
+        "AT11 power-reversed-2025": (power, 0, 200),
         "DE1 power-2025": (power, 0, 900),
     }
     later = {
         "AT11 gas-2020": (gas, 40, 40),
         "AT11 gas-2030": (gas, 0, 20),
         "AT11 power-2025": (power, 200, 200),
+        "AT11 power-reversed-2025": (power, 200, 200),
         "AT11 power-2030": (power, 0, 50),
         "DE1 power-2025": (power, 900, 900),
     }
@@ -63,7 +66,7 @@ def test_gas_grid_reports_decommissioned_and_reinvested_capacity(report):
 
 
 def test_electricity_grid_reports_capacity_expansion_and_cost(report):
-    """Verifies F-TC-05-REQ-01."""
+    """Verifies F-TC-05-REQ-01: the reverse Links do not count as capacity."""
     power = report.loc[("electricity distribution grid", "AT11")]
     assert power["capacity_mw"].tolist() == [200, 250]
     assert power["expanded_mw"].tolist() == [200, 50]
