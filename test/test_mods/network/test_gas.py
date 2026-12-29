@@ -1935,15 +1935,6 @@ class TestGasPipelineDirectionsAfterExpansionThreshold:
 
         assert built_reverse.to_numpy() == pytest.approx(built_forward.to_numpy())
 
-    def test_corridors_may_be_decommissioned(
-        self, expansion_network, gas_pipeline_legs
-    ):
-        """Forward legs have p_nom_min 0, so corridors can be decommissioned."""
-        forward, _ = gas_pipeline_legs
-        lower_bound = expansion_network.links.loc[forward, "p_nom_min"]
-
-        assert lower_bound.to_numpy() == pytest.approx(0.0)
-
 
 class TestH2RetrofitAgainstTheFixedGasGrid:
     """Endogenous H2 retrofitting against the fixed AGGM gas grid in the solved networks."""

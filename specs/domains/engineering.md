@@ -350,7 +350,7 @@ configurations exist.
 folder they checked, so that I always know which results a test checked.
 
 **Description.** WF owns how the AT tests find their result folder: they use the result path
-they are given and never pick a folder by modification time ([F-WF-12-REQ-02](workflow.md#f-wf-12-req-02--the-prefix-never-changes-behaviour) criterion 4).
+they are given, or the newest result folder with a warning when none is given ([F-WF-12-REQ-02](workflow.md#f-wf-12-req-02--the-prefix-never-changes-behaviour) criterion 4).
 EQ requires that the test output names the folder used.
 
 **Acceptance criteria.**
@@ -373,10 +373,12 @@ EQ requires that the test output names the folder used.
 tell whether a pull request is covered.
 
 **Description.** The docstring of an AT integration test names the requirement it verifies.
+A technical check without a requirement says so in its docstring and names what relies on it.
 There is no separate register of tests.
 
 **Acceptance criteria.**
-1. The docstring of every AT integration test names the requirement ID it verifies. [I]
+1. The docstring of every AT integration test names the requirement ID it verifies, or states that
+   it is a technical check and what relies on it. [I]
 
 **Benefit / effort.** Low: traceability between tests and requirements. Low: one line per test.
 

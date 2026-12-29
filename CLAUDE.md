@@ -324,6 +324,7 @@ Rules for every test (`test/test_test_rules.py` checks the expected failures and
 - A pull request that changes behaviour in `mods/`, `scripts/pypsa-at/` or `evals/` adds or
   changes the test for it, or says in its description why none is possible
 - The docstring of an AT test names the requirement it verifies, e.g. `Verifies F-GG-06-REQ-01.`
+  A technical check without a requirement says so and names what relies on it.
   Requirement IDs stay out of docstrings in production code
 - A test checks the guarantee of a requirement, not the code's own inputs, and asserts something
 - A test of a switched-off feature skips with the reason: `require_config(nc, ..., enable=False)`

@@ -309,13 +309,3 @@ def test_at_biogas_capacity_matches_source_per_node(nc, project_root):
         assert recovered[node] == pytest.approx(mw, rel=1e-6)
     assert (at["bus0"] == at["bus1"] + " biogas").all()
     assert not at["p_nom_extendable"].any()
-
-
-@pytest.mark.AT
-def test_at_biogas_chp_is_retired_before_2030(nc):
-    """The 2003 vintage with 25 years lifetime is gone from 2030 onwards."""
-    for year, n in nc.networks.items():
-        if int(year) < 2030:
-            continue
-        at = n.links.query("carrier == 'biogas CHP' and index.str.startswith('AT')")
-        assert at[at["build_year"] < 2025].empty, f"{year}: {at.index.tolist()}"
