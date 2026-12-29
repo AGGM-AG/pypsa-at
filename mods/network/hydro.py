@@ -470,38 +470,6 @@ def _modify_inflow_snapshots(n: Network, inflow: xr.DataArray) -> xr.DataArray:
     return inflow
 
 
-def _fill_headroom(
-    series: pd.Series, total: float, lower: float, upper: float, eps: float
-) -> pd.Series:
-    """
-    Raise a clipped series to its original total within its limits.
-
-    Parameters
-    ----------
-    series
-        The series, already clipped to the limits.
-    total
-        The sum to reach.
-    lower
-        The lower limit.
-    upper
-        The upper limit.
-    eps
-        Residual at which the filling stops.
-
-    Returns
-    -------
-    :
-        The filled series.
-    """
-    residual = total - series.sum()
-    while residual > eps:
-        headroom = upper - series
-        series = (series + residual * headroom / headroom.sum()).clip(lower, upper)
-        residual = total - series.sum()
-    return series
-
-
 def _redistribute_peaks(
     df: pd.DataFrame,
     upper: float = 1,
@@ -591,7 +559,13 @@ def _redistribute_peaks(
             # feasible maximum (nearly every hour saturated); fall back to
             # an energy-conserving waterfill of the remaining headroom
             waterfilled.append(column)
-            series = _fill_headroom(series, total, lower, upper, eps)
+            residual = total - series.sum()
+            while residual > eps:
+                headroom = upper - series
+                series = (series + residual * headroom / headroom.sum()).clip(
+                    lower, upper
+                )
+                residual = total - series.sum()
         df[column] = series
     if waterfilled:
         logger.info(

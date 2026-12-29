@@ -27,11 +27,12 @@ jobs:
       run: |
         git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
 
-    - name: Set up Python
-      uses: actions/setup-python@v6
+    - name: Setup Pixi
+      uses: prefix-dev/setup-pixi@v0.11.4
       with:
-        python-version: "3.12"
+        cache: true
+        cache-write: false
 
     - name: Check tag and version information
       run: |
-        python utils/check_release.py "$GITHUB_REF_NAME"
+        pixi run check-release "$GITHUB_REF_NAME"

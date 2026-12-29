@@ -18,6 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import click
+
 ROOT = Path(__file__).resolve().parents[1]
 TAG = re.compile(r"v(?P<version>\d{4}\.(?:0[1-9]|1[0-2])\.(?P<micro>0|[1-9]\d*))")
 DATE = r"\d{4}-\d{2}-\d{2}"
@@ -94,31 +96,31 @@ def version_findings(version: str) -> list[str]:
     ]
 
 
-def main(tag: str) -> int:
+@click.command()
+@click.argument("tag")
+def main(tag: str) -> None:
     """
-    Report every finding for a tag.
+    Check the release tag TAG and the version information of the release.
 
-    Parameters
-    ----------
-    tag
-        Name of the tag.
-
-    Returns
-    -------
-    :
-        Exit code, 1 when there is a finding.
+    TAG has the form vYYYY.0M.MICRO, for example v2027.03.0. The check exits
+    with 1 and lists every finding when the tag is malformed, missing, not
+    annotated or not on main, or when CITATION.cff, README.md or
+    CHANGELOG.AT.md does not state the version.
     """
     match = TAG.fullmatch(tag)
     if match is None:
-        findings = [f"{tag} does not have the form vYYYY.0M.MICRO, e.g. v2027.03.0."]
-    else:
-        findings = tag_findings(tag, int(match["micro"]))
-        findings += version_findings(match["version"])
-    sys.stdout.write("\n".join(findings or [f"{tag} is a valid release."]) + "\n")
-    return 1 if findings else 0
+        raise click.BadParameter(
+            f"{tag} does not have the form vYYYY.0M.MICRO, for example v2027.03.0.",
+            param_hint="TAG",
+        )
+    findings = tag_findings(tag, int(match["micro"]))
+    findings += version_findings(match["version"])
+    for finding in findings:
+        click.secho(finding, fg="red", err=True)
+    if findings:
+        sys.exit(1)
+    click.secho(f"{tag} is a valid release.", fg="green")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Usage: check_release.py <tag>")
-    sys.exit(main(sys.argv[1]))
+    main()

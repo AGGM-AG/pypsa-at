@@ -329,8 +329,9 @@ refactoring pull requests; do not retrofit it on the side.
   mark the test of the workaround with `upstream_workaround` (`test/test_upstream_contracts.py`).
 - **Configuration errors fail loudly.** Read configuration values with `[]`, never with a `.get()`
   default. Tests read the configuration from `n.meta` with brackets or `network_config(n)`.
-- **Keep functions simple.** The cognitive complexity of a new or changed function is at most 10
-  (`pixi run check-complexity`). Split a function instead of raising the limit.
+- **Keep functions simple.** The cognitive complexity of a new function is at most 10, and a
+  changed function above 10 must not get more complex. `pixi run check-complexity` runs
+  `complexipy` against `origin/main`. Split a function instead of raising the limit.
 - **Import `mods` only through its public interface:** `from mods import X`, never
   `from mods.utils import X`; only `test/` may import submodules. `mods/` imports nothing from
   `scripts/pypsa-at/` or `evals/`, and from upstream `scripts/` only the modules that `tach.toml`

@@ -41,7 +41,7 @@ jobs:
         cache: true
         cache-write: ${{ github.ref == 'refs/heads/main' }}
 
-    - name: Check complexity of changed functions
+    - name: Check cognitive complexity of changed functions
       run: |
         pixi run check-complexity
 

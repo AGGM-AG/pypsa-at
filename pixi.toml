@@ -69,7 +69,7 @@ zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
 check-upstream-edits = "python utils/check_upstream_edits.py"
 
 # Coding conventions (F-EQ-20): complexity of changed functions, imports of mods/
-check-complexity = "python utils/check_complexity.py"
+check-complexity = "complexipy --diff origin/main"
 check-imports = "tach check"
 
 # Release tag and version information (F-EQ-15), e.g. pixi run check-release v2027.03.0
