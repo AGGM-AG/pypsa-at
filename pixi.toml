@@ -66,6 +66,7 @@ sync-locks = """
 # thresholds of the zizmor CI gate (.github/workflows/zizmor.yaml) and runs
 # offline so no GitHub token is needed.
 zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
+check-upstream-edits = "python utils/check_upstream_edits.py"
 # --- END: Block Maintained by PyPSA-AT ----------
 
 [dependencies]

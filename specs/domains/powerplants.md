@@ -778,7 +778,7 @@ comparison.
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| EU | MUST | [V] [T] | [F-PP-11](../FEATURE-MAP.md#f-pp-11), [F-PP-09](../FEATURE-MAP.md#f-pp-09), [F-OT-04](../FEATURE-MAP.md#f-ot-04), [F-VC-08-REQ-02](validation-calibration.md#f-vc-08-req-02--a-counterfactual-run-decides-whether-the-base-year-rule-outside-austria-stays) |
+| EU | MUST | [V] [T] | [F-PP-11](../FEATURE-MAP.md#f-pp-11), [F-PP-09](../FEATURE-MAP.md#f-pp-09), [F-OT-04](../FEATURE-MAP.md#f-ot-04), [F-SP-03](../FEATURE-MAP.md#f-sp-03), [F-VC-08-REQ-02](validation-calibration.md#f-vc-08-req-02--a-counterfactual-run-decides-whether-the-base-year-rule-outside-austria-stays) |
 
 **User story.** As an AGGM stakeholder (management), I want the 2025 European fleet as it was, so
 that Austrian imports and exports in the base year are plausible.
@@ -791,6 +791,11 @@ year reads no PEMMDB value as installed capacity; from the first TYNDP year on O
 PP's input data checks and stay active while the interim rule of
 [F-VC-08-REQ-02](validation-calibration.md#f-vc-08-req-02--a-counterfactual-run-decides-whether-the-base-year-rule-outside-austria-stays) pauses VC's validation of foreign results. Hydropower is HY's.
 
+In a country with island nodes ([F-SP-03-REQ-01](spatial-temporal-resolution.md#f-sp-03-req-01--island-and-mainland-splits)), the wind and
+solar fleet stands where the plants are: the capacity of an island node comes from a regional
+statistic, and the mainland node holds the rest of the national capacity. The land potential of
+a node does not decide its existing capacity.
+
 **Acceptance criteria.**
 1. Base-year capacity per non-AT/DE country and technology matches Eurostat `nrg_inf_epc` (IRENA
    where Eurostat has none) within the tolerance VC sets
@@ -799,12 +804,18 @@ PP's input data checks and stay active while the interim rule of
    with Eurostat `nrg_bal_peh`; a deviation above the tolerance VC sets raises at least a
    warning. [V]
 3. The base year reads no PEMMDB value as installed capacity. [T]
+4. In a country with island nodes, base-year wind and solar capacity per node and technology
+   matches the regional statistic within the tolerance of criterion 1, and the nodes sum to the
+   national capacity of the model. [V] [T]
 
 **Rationale and sources.** In the base year `n.statistics.installed_capacity` also
-counts the existing capacity of extendable components.
+counts the existing capacity of extendable components. Regional statistics: SDES (France, with
+Corsica) and Terna (Italy, with Sicily and Sardinia).
 
 **Depends on.** The research check of [F-PP-09-REQ-08](#f-pp-09-req-08--every-fleet-input-is-checked-against-a-reference-dataset) (ENTSO-E Transparency and IAEA PRIS as
-further reference datasets).
+further reference datasets); [F-SP-03-REQ-01](spatial-temporal-resolution.md#f-sp-03-req-01--island-and-mainland-splits)
+(island nodes). Research check: regional wind and solar capacity for the two Danish nodes and
+Northern Ireland.
 
 **Benefit / effort.** Medium: the neighbours' fleets set Austria's trade. Medium: calibration
 per country.
@@ -1000,6 +1011,8 @@ their use: from 2030, Austrian renewable gas production covers their gas over th
 | Eurostat `nrg_bal_peh` (latest year 2024) | [F-PP-07-REQ-02](#f-pp-07-req-02--nuclear-availability-is-one-documented-value), [F-PP-11-REQ-01](#f-pp-11-req-01--the-austrian-base-year-thermal-fleet-reproduces-historical-electricity-heat-and-full-load-hours), [F-PP-11-REQ-03](#f-pp-11-req-03--the-european-base-year-fleet-matches-national-statistics), [F-PP-12-REQ-01](#f-pp-12-req-01--chp-plants-deliver-heat-where-they-do-in-reality) | 2026-11-04 |
 | Eurostat `nrg_inf_epc` (electricity capacity per country and fuel) | [F-PP-09-REQ-03](#f-pp-09-req-03--the-inventory-is-complete-above-a-stated-capacity), [F-PP-09-REQ-08](#f-pp-09-req-08--every-fleet-input-is-checked-against-a-reference-dataset), [F-PP-10-REQ-01](#f-pp-10-req-01--unknown-build-years-follow-historical-additions-else-a-uniform-spread), [F-PP-11-REQ-03](#f-pp-11-req-03--the-european-base-year-fleet-matches-national-statistics) | 2026-11-04 |
 | IRENA capacity statistics (wind, solar) | [F-PP-11-REQ-03](#f-pp-11-req-03--the-european-base-year-fleet-matches-national-statistics) | — |
+| SDES, *Tableau de bord : éolien*, regional and departmental capacity per quarter since 2005, https://www.statistiques.developpement-durable.gouv.fr/tableau-de-bord-eolien-troisieme-trimestre-2026 | [F-PP-11-REQ-03](#f-pp-11-req-03--the-european-base-year-fleet-matches-national-statistics) | 2026-12-29 |
+| Terna, renewable capacity per Italian region | [F-PP-11-REQ-03](#f-pp-11-req-03--the-european-base-year-fleet-matches-national-statistics) | — |
 | powerplantmatching dataset 0.8.1 (pre-matched; dataset `powerplants`) and package 0.8.0 configuration (sources GEM, ENTSO-E, OPSD, GPD, GEO, JRC, BEYONDCOAL, MaStR, EESI and others) | [F-PP-09-REQ-01](#f-pp-09-req-01--one-plant-inventory-for-austria-and-europe), [F-PP-09-REQ-03](#f-pp-09-req-03--the-inventory-is-complete-above-a-stated-capacity), [F-PP-09-REQ-05](#f-pp-09-req-05--source-versions-are-pinned-a-version-bump-is-a-decision-with-a-diff-test), [F-PP-10-REQ-01](#f-pp-10-req-01--unknown-build-years-follow-historical-additions-else-a-uniform-spread), [F-PP-10-REQ-02](#f-pp-10-req-02--plants-with-blocks-of-different-age-retire-block-by-block), [F-PP-10-REQ-04](#f-pp-10-req-04--european-build-years-from-powerplantmatching-checked-for-the-main-plants) | 2026-11-04 |
 | Bundesnetzagentur, Kraftwerksliste (Datenstand 2026-06-26) | [F-PP-11-REQ-02](#f-pp-11-req-02--the-german-base-year-fleet-equals-the-pypsa-de-fleet) | 2026-11-04 |
 | PyPSA-DE (German base-year fleet; nuclear availability 0.85) | [F-PP-07-REQ-02](#f-pp-07-req-02--nuclear-availability-is-one-documented-value), [F-PP-11-REQ-02](#f-pp-11-req-02--the-german-base-year-fleet-equals-the-pypsa-de-fleet) | — |

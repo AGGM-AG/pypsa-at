@@ -96,8 +96,10 @@ localrules:
 
 wildcard_constraints:
     horizon=r"[0-9]{4}",
+    # --- START: Block Maintained by PyPSA-AT ---
     # scenario names never contain "/": keeps {run} out of resource subfolders
     run=r"[^/]+",
+    # --- END: Block Maintained by PyPSA-AT ---
 
 
 include: "rules/common.smk"
@@ -106,6 +108,7 @@ include: "rules/common.smk"
 # Data constants
 OSM_DATASET = dataset_version("osm")
 # --- START: Block Maintained by PyPSA-AT ---
+# AT datasets of data/versions.csv and the AT code folders for rerun triggers
 KLIEN_POTENTIALS = dataset_version("klien_potentials")
 NEA_AT = dataset_version("nea-at")
 ENERGIEBILANZ_AT = dataset_version("energiebilanz-at")
@@ -266,6 +269,7 @@ include: "rules/solve.smk"
 include: "rules/postprocess.smk"
 include: "rules/development.smk"
 # --- START: Block Maintained by PyPSA-AT ---
+# Vendored Open-TYNDP retrieval for the TYNDP 2026 extract build
 include: "rules/open-tyndp/retrieve.smk"  # raw TYNDP 2026 files for the extract build
 
 
@@ -307,6 +311,7 @@ else:
 
 
 # --- START: Block Maintained by PyPSA-AT ---
+# PyPSA-DE layer and AT rules, each included after its upstream counterpart
 include: "rules/pypsa-de/retrieve.smk"
 include: "rules/pypsa-de/modifications.smk"
 
