@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
+import utils.check_upstream_edits as check
 from utils.check_upstream_edits import (
+    GIT_TIMEOUT,
     REPO_ROOT,
     Block,
     check_file,
@@ -39,7 +41,7 @@ class TestParseBlocks:
         current = ["a", START, "# why", "b", END, "c"]
         covered, blocks, problems = parse_blocks("x.py", current)
         assert covered == [False, True, True, True, True, False]
-        assert blocks == [Block("x.py", 2, "why")]
+        assert blocks == [Block("x.py", 2, "why", code=1)]
         assert problems == []
 
     def test_block_without_reason_line_is_a_problem(self):
@@ -92,6 +94,25 @@ class TestCheckFile:
     def test_blank_lines_are_ignored(self):
         current = [*UPSTREAM[:2], "", *UPSTREAM[2:]]
         assert check_file("x.py", "\n".join(UPSTREAM), "\n".join(current)) == []
+
+    def test_line_replaced_by_a_blank_line_fails(self):
+        current = [*UPSTREAM[:3], "", *UPSTREAM[4:]]
+        problems = check_file("x.py", "\n".join(UPSTREAM), "\n".join(current))
+        assert len(problems) == 1
+        assert "deleted outside a block" in problems[0]
+
+    def test_marked_deletion_at_the_start_of_the_file_passes(self):
+        current = [START, "# os is not needed in AT", END, *UPSTREAM[1:]]
+        assert check_file("x.py", "\n".join(UPSTREAM), "\n".join(current)) == []
+
+    def test_marked_deletion_at_the_end_of_the_file_passes(self):
+        current = [*UPSTREAM[:-1], START, "# x is not needed in AT", END]
+        assert check_file("x.py", "\n".join(UPSTREAM), "\n".join(current)) == []
+
+    def test_unmarked_deletion_at_the_end_of_the_file_fails(self):
+        problems = check_file("x.py", "\n".join(UPSTREAM), "\n".join(UPSTREAM[:-1]))
+        assert len(problems) == 1
+        assert "deleted outside a block" in problems[0]
 
 
 class TestRecordedCommits:
@@ -151,6 +172,53 @@ class TestRecordedCommits:
         settings["exempt"] = [{"pattern": "x.py", "reason": "test"}]
         assert compare_with_upstream(at, settings) == []
 
+    def test_deleted_upstream_file_fails(self, repos):
+        at, settings = repos
+        subprocess.run(["git", "-C", str(at), "rm", "-qf", "same.py"], check=True)
+        problems = compare_with_upstream(at, settings)
+        assert "same.py: upstream file deleted outside the exempt list" in problems
+
+    def test_exempt_deleted_upstream_file_passes(self, repos):
+        at, settings = repos
+        subprocess.run(["git", "-C", str(at), "rm", "-qf", "same.py"], check=True)
+        settings["exempt"] = [{"pattern": "*.py", "reason": "test"}]
+        assert compare_with_upstream(at, settings) == []
+
+    def test_release_tag_on_the_recorded_commit_passes(self, repos):
+        at, settings = repos
+        upstream = settings["pypsa_eur"]["url"].removeprefix("file://")
+        commit = settings["pypsa_eur"]["commit"]
+        subprocess.run(
+            ["git", "-C", upstream, "tag", "-a", "v1", "-m", "v1", commit], check=True
+        )
+        settings["pypsa_eur"]["release"] = "v1"
+        assert compare_with_upstream(at, settings) == [
+            "x.py:7: unmarked PyPSA-AT line: y = 2"
+        ]
+
+    def test_release_tag_on_another_commit_fails(self, repos):
+        at, settings = repos
+        upstream = settings["pypsa_eur"]["url"].removeprefix("file://")
+        subprocess.run(["git", "-C", upstream, "tag", "v2"], check=True)
+        settings["pypsa_eur"]["release"] = "v2"
+        problems = compare_with_upstream(at, settings)
+        assert any("release v2 is" in p and "not " in p for p in problems)
+
+    def test_missing_release_tag_fails(self, repos):
+        at, settings = repos
+        settings["pypsa_eur"]["release"] = "v9"
+        problems = compare_with_upstream(at, settings)
+        assert any("release v9 is not found" in p for p in problems)
+
+    def test_stalled_git_fails_the_check(self, monkeypatch):
+        def stalled(*args, **kwargs):
+            raise subprocess.TimeoutExpired(["git", "fetch"], GIT_TIMEOUT)
+
+        monkeypatch.setattr(check, "compare_with_upstream", stalled)
+        monkeypatch.setattr(check, "scan_blocks", lambda *a, **k: ([], []))
+        monkeypatch.setattr(check, "marker_paths", lambda *a, **k: [])
+        assert check.main([]) == 1
+
 
 class TestDroppedBlocks:
     """A marked block that an upstream merge dropped is found (F-EQ-05-REQ-01 c4)."""
@@ -171,6 +239,23 @@ class TestDroppedBlocks:
 
     def test_a_new_block_is_fine(self):
         assert dropped_blocks([], [Block("x.py", 3, "why")]) == []
+
+    def test_an_emptied_block_is_found(self):
+        before = [Block("x.py", 3, "why", code=2)]
+        assert dropped_blocks(before, [Block("x.py", 3, "why", code=0)]) == [
+            "x.py: 1 marked block(s) emptied; reason lines before: ['why']"
+        ]
+
+    def test_block_code_lines_are_counted(self):
+        _, blocks, _ = parse_blocks(
+            "x.py", [START, "# why", "", "a = 1", "# more", END]
+        )
+        assert blocks[0].code == 1
+
+    def test_a_bad_git_reference_fails(self, tmp_path):
+        subprocess.run(["git", "-C", str(tmp_path), "init", "--quiet"], check=True)
+        with pytest.raises(subprocess.CalledProcessError):
+            marker_paths(tmp_path, {"marker_scan_exclude": []}, "no-such-ref")
 
     def test_blocks_of_a_git_reference_are_compared(self, tmp_path):
         def git(*args):

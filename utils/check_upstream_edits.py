@@ -39,7 +39,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
@@ -55,6 +55,7 @@ _MARKER = "Block Maintained by " + "PyPSA-AT"
 START_RE = re.compile(rf"^\s*# --- START: {_MARKER} ---\s*$")
 END_RE = re.compile(rf"^\s*# --- END: {_MARKER} ---\s*$")
 COMMENT_RE = re.compile(r"^\s*#\s*(?P<text>\S.*?)\s*$")
+GIT_TIMEOUT = 600  # seconds; a stalled fetch fails the check instead of hanging
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class Block:
     path: str
     line: int  # 1-based line of the START marker
     reason: str
+    code: int = 0  # lines in the block that are neither blank nor comments
 
 
 def parse_blocks(
@@ -111,6 +113,10 @@ def parse_blocks(
         if END_RE.match(line):
             if start is None:
                 problems.append(f"{path}:{i + 1}: END without START")
+            else:
+                body = lines[start + 1 : i]
+                code = sum(1 for b in body if b.strip() and not COMMENT_RE.match(b))
+                blocks[-1] = replace(blocks[-1], code=code)
             covered[i] = True
             start = None
             continue
@@ -129,10 +135,11 @@ def unmarked_differences(
     """
     Return the differences to upstream that lie outside marked blocks.
 
-    Added or changed lines must be marked. Deleted upstream lines must lie
-    inside a block: the lines on both sides of the gap are marked. Lines that
-    hold only whitespace are ignored, because formatters add them around
-    blocks.
+    Added or changed lines must be marked. Deleted upstream lines, also those
+    replaced by blank lines, must lie inside a block: the lines on both sides
+    of the gap are marked, or the one existing side at the start or end of the
+    file. Lines that hold only whitespace are ignored otherwise, because
+    formatters add them around blocks.
 
     Parameters
     ----------
@@ -160,9 +167,12 @@ def unmarked_differences(
                 problems.append(
                     f"{path}:{j + 1}: unmarked PyPSA-AT line: {current[j].strip()}"
                 )
-        if tag == "delete":
+        if tag == "delete" or not any(line.strip() for line in current[j1:j2]):
             deleted = [line for line in upstream[i1:i2] if line.strip()]
-            inside = 0 < j1 < len(current) and covered[j1 - 1] and covered[j1]
+            before = covered[j1 - 1] if j1 > 0 else None
+            after = covered[j2] if j2 < len(current) else None
+            sides = [side for side in (before, after) if side is not None]
+            inside = bool(sides) and all(sides)
             if deleted and not inside:
                 problems.append(
                     f"{path}:{j1}: upstream lines {i1 + 1}-{i2} deleted outside a block: "
@@ -200,7 +210,9 @@ def marker_paths(root: Path, settings: dict, ref: str | None = None) -> list[str
     args = ["grep", "-l", "-F", _MARKER]
     try:
         found = _git(root, *args, *([ref] if ref else [])).splitlines()
-    except subprocess.CalledProcessError:  # git grep exits 1 without a match
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:  # 1: no match; anything else, e.g. a bad ref
+            raise
         found = []
     paths = [line.split(":", 1)[1] if ref else line for line in found]
     skip = settings["marker_scan_exclude"]
@@ -228,32 +240,47 @@ def scan_blocks(
 
 def dropped_blocks(before: list[Block], after: list[Block]) -> list[str]:
     """
-    Files that have fewer marked blocks than in ``before``.
+    Files that have fewer marked blocks, or fewer blocks with code, than in ``before``.
 
     Blocks are counted per file, so a moved block or a reworded reason line is
-    no drop.
+    no drop. A block that held code and now holds only comments counts as
+    emptied.
     """
     count_after = Counter(b.path for b in after)
+    code_after = Counter(b.path for b in after if b.code)
+    code_before = Counter(b.path for b in before if b.code)
     problems = []
     for path, n in Counter(b.path for b in before).items():
+        reasons = [b.reason for b in before if b.path == path]
         if count_after[path] < n:
-            reasons = [b.reason for b in before if b.path == path]
             problems.append(
                 f"{path}: {n - count_after[path]} marked block(s) gone; "
                 f"reason lines before: {reasons}"
+            )
+        elif code_after[path] < code_before[path]:
+            problems.append(
+                f"{path}: {code_before[path] - code_after[path]} marked block(s) "
+                f"emptied; reason lines before: {reasons}"
             )
     return problems
 
 
 def _git(root: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
+        ["git", "-C", str(root), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=GIT_TIMEOUT,
     ).stdout
 
 
 def _git_bytes(root: Path, *args: str) -> bytes:
     return subprocess.run(
-        ["git", "-C", str(root), *args], check=True, capture_output=True
+        ["git", "-C", str(root), *args],
+        check=True,
+        capture_output=True,
+        timeout=GIT_TIMEOUT,
     ).stdout
 
 
@@ -262,8 +289,27 @@ def fetch(store: Path, url: str, commit: str) -> None:
     _git(store, "fetch", "--quiet", "--no-tags", "--depth=1", url, commit)
 
 
+def release_mismatch(store: Path, url: str, release: str, commit: str) -> list[str]:
+    """A problem if the release tag does not point to the recorded commit."""
+    refs = _git(
+        store, "ls-remote", url, f"refs/tags/{release}", f"refs/tags/{release}^{{}}"
+    )
+    shas = dict(line.split("\t")[::-1] for line in refs.splitlines())
+    tagged = shas.get(f"refs/tags/{release}^{{}}", shas.get(f"refs/tags/{release}"))
+    if tagged == commit:
+        return []
+    return [
+        f"{SETTINGS_FILE}: release {release} is {tagged or 'not found'}, not {commit}"
+    ]
+
+
 def compare_with_upstream(root: Path, settings: dict) -> list[str]:
-    """Compare every upstream file with its recorded upstream commit."""
+    """
+    Compare every upstream file with its recorded upstream commit.
+
+    An upstream file that PyPSA-AT does not have is a problem unless an exempt
+    pattern covers it.
+    """
     eur, de = settings["pypsa_eur"], settings["pypsa_de"]
     exempt = settings["exempt"]
     tracked = set(_git(root, "ls-files").splitlines())
@@ -271,16 +317,26 @@ def compare_with_upstream(root: Path, settings: dict) -> list[str]:
     with tempfile.TemporaryDirectory() as tmp:
         store = Path(tmp)
         _git(store, "init", "--quiet", "--bare")
-        targets = []  # (path, commit)
+        problems, targets = [], []  # targets: (path, commit)
+        if "release" in eur:
+            problems += release_mismatch(
+                store, eur["url"], eur["release"], eur["commit"]
+            )
         fetch(store, eur["url"], eur["commit"])
         upstream_paths = _git(store, "ls-tree", "-r", "--name-only", eur["commit"])
         for path in upstream_paths.splitlines():
-            if path in tracked and path not in de_files and not is_exempt(path, exempt):
+            if path in de_files or is_exempt(path, exempt):
+                continue
+            if path in tracked and (root / path).is_file():
                 targets.append((path, eur["commit"]))
+            else:
+                problems.append(
+                    f"{path}: upstream file deleted outside the exempt list"
+                )
         if de_files:
             fetch(store, de["url"], de["commit"])
             targets += [(path, de["commit"]) for path in sorted(de_files)]
-        return [
+        return problems + [
             problem
             for path, commit in targets
             for problem in _compare_one(root, store, path, commit)
@@ -315,7 +371,10 @@ def main(argv: list[str] | None = None) -> int:
         ref = args.blocks_from
         before, _ = scan_blocks(REPO_ROOT, marker_paths(REPO_ROOT, settings, ref), ref)
         problems += dropped_blocks(before, blocks)
-    problems += compare_with_upstream(REPO_ROOT, settings)
+    try:
+        problems += compare_with_upstream(REPO_ROOT, settings)
+    except subprocess.TimeoutExpired as error:
+        problems.append(f"git timed out after {error.timeout} s: {' '.join(error.cmd)}")
     for problem in dict.fromkeys(problems):
         logger.error(problem)
     if problems:

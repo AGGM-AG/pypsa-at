@@ -16,6 +16,8 @@ lists every contract and workaround, and its result is the status of an
 upstream update. Workarounds in ``mods/`` are tested next to their code.
 """
 
+import ast
+import sys
 import textwrap
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,10 +35,44 @@ from test.conftest import check_upstream_markers
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def line_of(path: str, text: str, start: int = 0) -> int:
-    """Index of the first line at or after ``start`` that contains ``text``."""
-    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
-    return next(i for i in range(start, len(lines)) if text in lines[i])
+def main_calls(path: str) -> list[tuple[int, str]]:
+    """
+    Calls in the ``if __name__ == "__main__":`` block of a script, in source order.
+
+    Each call is ``(line, callee)``, with the callee as written, e.g.
+    ``n.optimize.solve_model``. Comments and code outside the block do not count.
+    """
+    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+    main = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.If) and "__main__" in ast.unparse(node.test)
+    )
+    calls = [
+        (node.lineno, ast.unparse(node.func))
+        for stmt in main.body
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Call)
+    ]
+    return sorted(calls)
+
+
+def first_call(calls: list[tuple[int, str]], callee: str) -> int:
+    """Line of the first call whose callee is ``callee`` or starts with ``callee.``."""
+    lines = [
+        line for line, name in calls if name == callee or name.startswith(f"{callee}.")
+    ]
+    assert lines, f"no call of {callee} in the main block"
+    return lines[0]
+
+
+def last_call(calls: list[tuple[int, str]], callee: str) -> int:
+    """Line of the last call of ``callee``, as in :func:`first_call`."""
+    lines = [
+        line for line, name in calls if name == callee or name.startswith(f"{callee}.")
+    ]
+    assert lines, f"no call of {callee} in the main block"
+    return lines[-1]
 
 
 @pytest.mark.upstream_contract(
@@ -46,9 +82,10 @@ def line_of(path: str, text: str, start: int = 0) -> int:
     at_code="mods.prepare_sector_network in scripts/compose_network.py",
 )
 def test_compose_aggregates_before_at_sector_components():
-    path = "scripts/compose_network.py"
-    aggregation = line_of(path, "n = apply_temporal_aggregation(n")
-    assert aggregation < line_of(path, "add_sector_components_at(n", aggregation)
+    calls = main_calls("scripts/compose_network.py")
+    assert first_call(calls, "apply_temporal_aggregation") < first_call(
+        calls, "add_sector_components_at"
+    )
 
 
 @pytest.mark.upstream_contract(
@@ -58,23 +95,44 @@ def test_compose_aggregates_before_at_sector_components():
     at_code="mods.modify_prenetwork in scripts/compose_network.py",
 )
 def test_compose_runs_at_modifications_last():
-    path = "scripts/compose_network.py"
-    at = line_of(path, "apply_pypsa_at_modifications(n, snakemake)")
-    assert line_of(path, "maybe_adjust_costs_and_potentials(n") < at
-    assert at < line_of(path, "sanitize_custom_columns(n)", at) - 2
+    calls = main_calls("scripts/compose_network.py")
+    at = first_call(calls, "apply_pypsa_at_modifications")
+    assert last_call(calls, "maybe_adjust_costs_and_potentials") < at
+    assert at < first_call(calls, "sanitize_custom_columns")
 
 
 @pytest.mark.upstream_contract(
     domain="WF",
     behaviour="solve_network writes n.meta as set before the solve into the solved "
     "network",
-    at_code="mods.utils.attach_provenance_to_network_meta in scripts/solve_network.py",
+    at_code="mods.prepare_solve in scripts/solve_network.py",
 )
 def test_solve_writes_meta_set_before_the_solve():
-    path = "scripts/solve_network.py"
-    at = line_of(path, "attach_provenance_to_network_meta(n)")
-    assert at < line_of(path, "n.optimize", at)
-    assert at < line_of(path, "n.export_to_netcdf(snakemake.output.network)", at)
+    calls = main_calls("scripts/solve_network.py")
+    at = first_call(calls, "prepare_solve")
+    assert at < first_call(calls, "n.optimize")
+    assert at < first_call(calls, "n.export_to_netcdf")
+
+
+class TestMainCalls:
+    """The contract helpers see active calls only."""
+
+    def test_commented_call_does_not_count(self, tmp_path, monkeypatch):
+        script = tmp_path / "s.py"
+        script.write_text(
+            'if __name__ == "__main__":\n    # prepare_solve(n)\n    n.optimize()\n'
+        )
+        monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+        with pytest.raises(AssertionError, match="no call of prepare_solve"):
+            first_call(main_calls("s.py"), "prepare_solve")
+
+    def test_call_outside_main_does_not_count(self, tmp_path, monkeypatch):
+        script = tmp_path / "s.py"
+        script.write_text(
+            'def f():\n    prepare_solve(n)\n\nif __name__ == "__main__":\n    f()\n'
+        )
+        monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+        assert main_calls("s.py") == [(5, "f")]
 
 
 @pytest.mark.upstream_workaround(

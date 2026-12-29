@@ -145,7 +145,9 @@ def _repository_files() -> dict[str, dict[str, str]]:
 
 def test_every_at_file_is_registered_or_a_modelling_decision() -> None:
     decisions = {DATA_AT + name for name in MODELLING_DECISIONS}
-    registry = {DATA_AT + "versions.csv"}
+    # Registries and tool settings, not data: the dataset registry and the
+    # recorded upstream commits of the upstream-edit check (F-EQ-08-REQ-02).
+    registry = {DATA_AT + "versions.csv", DATA_AT + "upstream/upstream.yaml"}
     assert _tracked(DATA_AT) == decisions | registry | set(_repository_files())
 
 
