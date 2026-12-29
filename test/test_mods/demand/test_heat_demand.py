@@ -151,21 +151,46 @@ def test_district_heat_follows_the_share_table(nc, run_resource):
     assert (pd.DataFrame(shares).diff(axis=1).iloc[:, 1:] >= -1e-9).all(axis=None)
 
 
-def test_existing_boilers_follow_the_decentral_loads(nc):
-    """F-HT-03-REQ-01 AC3: the stock is split like the decentral heat Loads."""
+def test_existing_boilers_are_split_like_the_decentral_loads(nc, run_resource):
+    """
+    F-HT-03-REQ-01 AC3: boilers and heat Loads have the same urban share.
+
+    Read from the stock table, because the network drops assets below the
+    capacity threshold. Upstream assigns heat pumps by their source instead: air
+    to urban and ground to rural areas. No existing boiler is on a bus without a
+    Load.
+    """
     config = _heat_config(nc)
-    network = nc.networks[min(nc.networks.index, key=int)]
-    links = network.links[
+    year = min(nc.networks.index, key=int)
+    network = nc.networks[year]
+    stock = run_resource(
+        network,
+        f"existing_heating_distribution_{year}.csv",
+        header=[0, 1],
+        index_col=0,
+    )
+    stock = stock.loc[
+        stock.index.str.startswith("AT"),
+        stock.columns.get_level_values(1).str.endswith("boiler"),
+    ]
+    stock = stock.T.groupby(level=0).sum().T
+    urban = stock.filter(like="urban decentral").sum(axis=1)
+    stock_share = urban / (urban + stock.filter(like="rural").sum(axis=1))
+
+    heat = run_resource(network, "heat_demand_nea_at.csv").query(f"year == {year}")
+    heat = heat.pivot(index="region", columns="carrier", values="value")
+    urban = heat.filter(like="urban decentral").sum(axis=1)
+    load_share = urban / (urban + heat.filter(like="rural").sum(axis=1))
+    assert stock_share.to_dict() == pytest.approx(load_share.to_dict(), abs=1e-6)
+
+    boilers = network.links[
         network.links.bus1.str.match(r"AT.* (rural|urban decentral) heat$")
-        & network.links.carrier.str.endswith("gas boiler")
+        & network.links.carrier.str.contains("boiler")
         & (network.links.build_year < config["base_year"])
     ]
-    capacity = (links.p_nom * links.efficiency).groupby(links.bus1).sum()
-    demand = network.loads_t.p_set.reindex(columns=capacity.index).fillna(0.0).sum()
-    location = network.buses.location[capacity.index]
-    split = capacity / capacity.groupby(location).transform("sum")
-    expected = demand / demand.groupby(location).transform("sum")
-    assert split.to_dict() == pytest.approx(expected.to_dict(), abs=0.02)
+    assert len(boilers)
+    demand = network.loads_t.p_set.reindex(columns=boilers.bus1.unique()).sum()
+    assert (demand > 0).all(), demand[demand <= 0].index.to_list()
 
 
 def test_district_heat_next_to_fgw(nc, run_resource, record_property):
