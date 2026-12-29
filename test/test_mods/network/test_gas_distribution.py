@@ -346,7 +346,8 @@ class TestSolvedNetworks:
 
     def test_no_compressor_in_the_base_year(self, solved):
         """Verifies F-GG-09-REQ-01."""
-        first, *later = [n for _, n in solved.networks.items()]
+        years = sorted(solved.networks.index, key=int)
+        first, *later = [solved.networks[year] for year in years]
         query = "carrier == @GAS_DISTRIBUTION_COMPRESSOR"
         assert first.links.query(query).empty
         for n in later:
@@ -354,10 +355,11 @@ class TestSolvedNetworks:
 
     def test_grid_does_not_grow_in_the_base_year_and_retires(self, solved):
         """Verifies F-GG-09-REQ-03."""
-        for i, (year, n) in enumerate(solved.networks.items()):
+        base_year = min(int(year) for year in solved.networks.index)
+        for year, n in solved.networks.items():
             grid = n.links.query("carrier == @GAS_DISTRIBUTION_GRID")
             assert (grid.build_year + grid.lifetime > int(year)).all()
-            assert grid.p_nom_extendable.any() == (i > 0)
+            assert grid.p_nom_extendable.any() == (int(year) > base_year)
 
     def test_new_boilers_do_not_pay_the_stand_in(self, solved):
         """Verifies F-GG-09-REQ-02: only boilers off the low-pressure grid pay it."""
@@ -376,5 +378,7 @@ class TestSolvedNetworks:
             low = new.bus0.map(n.buses.carrier) == GAS_LOW_PRESSURE
             if low.all():
                 continue
+            # the reverse Links of the electricity grid cost nothing
+            stand_in = power.capital_cost.max()
             surcharge = new.capital_cost[~low].median() - new.capital_cost[low].median()
-            assert surcharge == pytest.approx(power.capital_cost.median(), rel=1e-3)
+            assert surcharge == pytest.approx(stand_in, rel=1e-3)
