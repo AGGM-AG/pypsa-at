@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
+- The projects that PyPSA-DE adds to the German network development plan have their own folder and switch, `transmission_projects.include.nep_pypsa_de`; switching off `nep` alone no longer removes them
 - Corsica is its own node: `FR1`; mainland France is now `FR0`. The SACOI link no longer connects mainland France with Italy. Region AT225 is fed by the 380 kV station Mellach instead of a 110 kV line
 - New electricity grid archive `osm 0.4-at` (F-EG-01): the prebuilt PyPSA-Eur network 0.8 plus the Austrian 110 kV grid from an OSM extract of 2026-12-28. Content and rebuild: `data/pypsa-at/osm_at_archive.md`. The build fails without 110 kV in `electricity.voltages`
 - Default `run.prefix` is `upstream-merge-v2026p11p1-365H`. The reduced CI test network sets the new switch `mods.full_network.enable: false` instead of relying on the prefix

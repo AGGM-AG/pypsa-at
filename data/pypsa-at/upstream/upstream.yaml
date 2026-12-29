@@ -54,6 +54,10 @@ pypsa_de:
   # PyPSA-DE changes in PyPSA-Eur files, which the import does not touch
   # (F-EQ-11-REQ-02). `place` is the location in PyPSA-DE. Every drop names its decision.
   features:
+  - feature: "German cost assumptions"
+    place: "data/pypsa-de/custom_costs_de.csv"
+    record: keep
+    reason: "second file of the cost chain; changes only through the cost-update gate (F-TC-01-REQ-01)"
   - feature: "German mobility demand (Aladin, UBA and AGEB)"
     place: "rules/pypsa-de/modifications.smk, scripts/pypsa-de/modify_prenetwork.py"
     record: keep

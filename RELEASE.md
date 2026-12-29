@@ -13,7 +13,8 @@ Patch releases follow
 
 ## Prepare
 
-- [ ] Import the PyPSA-DE layer and record both upstream versions
+- [ ] Check for a newer PyPSA-DE commit and import it (`pixi run import-pypsa-de <commit>`). State
+  in the release pull request the PyPSA-DE commit imported last and whether a newer one was checked
   ([F-EQ-11-REQ-01](specs/domains/engineering.md#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported))
 - [ ] Compare specs and code in both directions and update the status column of
   `specs/FEATURE-MAP.md` (`CLAUDE.md`, *Specs and Code Stay in Sync*)
