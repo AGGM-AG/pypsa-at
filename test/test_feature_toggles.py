@@ -203,13 +203,13 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "projects",
     ),
     (
-        "scripts/pypsa-at/overwrite_powerplants.py",
+        "scripts/pypsa-at/overwrite_powerplants_at.py",
         "gas_powerplants_AT",
         "anlagenregister_nuts3",
         "update_gas_capacities_AT",
     ),
     (
-        "scripts/pypsa-at/overwrite_powerplants.py",
+        "scripts/pypsa-at/overwrite_powerplants_at.py",
         "gas_powerplants_AT",
         "gas_targets",
         "update_gas_capacities_AT",

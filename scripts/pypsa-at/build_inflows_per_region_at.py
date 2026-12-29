@@ -2,18 +2,6 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-
-import logging
-
-import pandas as pd
-import xarray as xr
-
-from scripts._helpers import (
-    configure_logging,
-    mock_snakemake,
-    set_scenario_config,
-)
-
 """
 Build hydroelectric inflows time-series for each model region.
 
@@ -31,6 +19,17 @@ Outputs
                          carrier           e.g. due to river inflow in hydro reservoir.
     ===================  ================  =========================================================
 """
+
+import logging
+
+import pandas as pd
+import xarray as xr
+
+from scripts._helpers import (
+    configure_logging,
+    mock_snakemake,
+    set_scenario_config,
+)
 
 logger = logging.getLogger(__name__)
 

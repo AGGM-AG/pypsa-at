@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Views of hourly balances and residual loads."""
+
 from pathlib import Path
 
 from pypsa import NetworkCollection
@@ -157,7 +159,7 @@ def view_timeseries_residual_load(
     config: dict,
 ) -> None:
     """
-    Evaluate and export time series data for the residual load
+    Evaluate and export time series data for the residual load.
 
     This function generates hourly time series showing residual load calculated
     as the load on the respective AC bus (i.e. all withdrawal except electricity
@@ -185,7 +187,7 @@ def view_residual_load_duration_curve(
     config: dict,
 ) -> None:
     """
-    Evaluate and export duration curve data for the residual load
+    Evaluate and export duration curve data for the residual load.
 
     This function generates a hourly duration curve showing residual load calculated
     as the load on the respective AC bus (i.e. all withdrawal except electricity

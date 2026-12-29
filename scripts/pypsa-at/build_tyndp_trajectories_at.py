@@ -28,7 +28,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from mods.utils import read_tyndp_zones, select_tyndp
+from mods import read_tyndp_zones, select_tyndp
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

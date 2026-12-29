@@ -15,17 +15,3 @@ rules:
         "PyPSA/*": ref-pin
         "docker/*": ref-pin
         "*": hash-pin
-    ignore:
-    - release.yaml   # TODO(0.1): remove, release.yaml is unused until the 0.1 release
-  template-injection:
-    ignore:
-    - release.yaml   # TODO(0.1): remove
-  github-app:
-    ignore:
-    - release.yaml   # TODO(0.1): remove
-  excessive-permissions:
-    ignore:
-    - release.yaml   # TODO(0.1): remove
-  artipacked:
-    ignore:
-    - release.yaml   # TODO(0.1): remove

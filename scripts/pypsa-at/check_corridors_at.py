@@ -23,8 +23,7 @@ import logging
 import pypsa
 from snakemake.script import Snakemake
 
-from mods.constraints.corridor_register import read_register
-from mods.constraints.corridors import check_corridors
+from mods import check_corridors, read_register
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)

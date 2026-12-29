@@ -38,9 +38,9 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import PROJECT_STATUS_MAP
-from mods.constraints.project_register import (
-    COLUMNS,
+from mods import (
+    PROJECT_REGISTER_COLUMNS,
+    PROJECT_STATUS_MAP,
     TYNDP_PREFIX,
     apply_overrides,
     split_overrides,
@@ -298,7 +298,7 @@ def register_records(
                 "source_status": project["source_status"],
             }
         )
-    return pd.DataFrame(records, columns=COLUMNS)
+    return pd.DataFrame(records, columns=PROJECT_REGISTER_COLUMNS)
 
 
 def main(snakemake: Snakemake) -> tuple[pd.DataFrame, pd.DataFrame]:

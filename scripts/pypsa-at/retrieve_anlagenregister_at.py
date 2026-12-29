@@ -54,7 +54,7 @@ import pandas as pd
 import requests
 from snakemake.script import Snakemake
 
-from mods.constants import NUTS2_CODES
+from mods import NUTS2_CODES
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)

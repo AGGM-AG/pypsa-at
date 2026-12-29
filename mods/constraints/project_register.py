@@ -90,7 +90,7 @@ from mods.constraints.corridor_register import KEY_COLUMNS, validate_register
 
 logger = logging.getLogger(__name__)
 
-COLUMNS = [
+PROJECT_REGISTER_COLUMNS = [
     "project_id",
     "name",
     "class",
@@ -127,7 +127,7 @@ def empty_register() -> pd.DataFrame:
     :
         Empty frame with the input columns plus ``status`` and ``brownfield``.
     """
-    return pd.DataFrame(columns=COLUMNS + ["status", "brownfield"])
+    return pd.DataFrame(columns=PROJECT_REGISTER_COLUMNS + ["status", "brownfield"])
 
 
 def split_overrides(overrides: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -345,7 +345,9 @@ def _drop_duplicates(records: pd.DataFrame) -> pd.DataFrame:
     if not conflicts.empty:
         details = {
             str(pid): sorted(
-                col for col in COLUMNS if group[col].astype(str).nunique() > 1
+                col
+                for col in PROJECT_REGISTER_COLUMNS
+                if group[col].astype(str).nunique() > 1
             )
             for pid, group in conflicts.groupby("project_id")
         }
@@ -421,10 +423,14 @@ def build_register(
     """
     frames = []
     for part in parts:
-        if missing := [col for col in COLUMNS if col not in part.columns]:
+        if missing := [
+            col for col in PROJECT_REGISTER_COLUMNS if col not in part.columns
+        ]:
             raise ValueError(f"Project records lack the columns {missing}.")
-        frames.append(part[COLUMNS])
-    records = pd.concat([empty_register()[COLUMNS]] + frames, ignore_index=True)
+        frames.append(part[PROJECT_REGISTER_COLUMNS])
+    records = pd.concat(
+        [empty_register()[PROJECT_REGISTER_COLUMNS]] + frames, ignore_index=True
+    )
     if records.empty:
         return empty_register()
     records = apply_overrides(records, overrides)

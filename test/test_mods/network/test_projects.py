@@ -13,7 +13,7 @@ import pytest
 
 from mods.constraints.corridors import apply_corridors
 from mods.constraints.project_register import (
-    COLUMNS,
+    PROJECT_REGISTER_COLUMNS,
     build_register,
     empty_register,
     project_corridor_rows,
@@ -58,7 +58,9 @@ def record(**overrides) -> dict:
 
 def register(*rows) -> pd.DataFrame:
     return build_register(
-        [pd.DataFrame(list(rows), columns=COLUMNS)], NO_OVERRIDES, BASE_YEAR
+        [pd.DataFrame(list(rows), columns=PROJECT_REGISTER_COLUMNS)],
+        NO_OVERRIDES,
+        BASE_YEAR,
     )
 
 

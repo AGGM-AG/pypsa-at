@@ -7,7 +7,7 @@
 import json
 from types import SimpleNamespace
 
-import build_industrial_demand_profiles as build
+import build_industrial_demand_profiles_at as build
 import pandas as pd
 import pytest
 

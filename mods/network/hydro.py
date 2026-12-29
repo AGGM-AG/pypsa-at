@@ -1,3 +1,5 @@
+"""Hydro power: capacities, storage volumes, inflows and run-of-river vintages."""
+
 from logging import getLogger
 from pathlib import Path
 
@@ -19,7 +21,7 @@ ROR_VINTAGE_LIFETIME = 100
 
 def process_hydro(n: Network, snakemake: Snakemake, costs: pd.DataFrame):
     """
-    Entry point for all hydro related mods
+    Entry point for all hydro related mods.
 
     Parameters
     ----------
@@ -476,7 +478,7 @@ def _redistribute_peaks(
     max_iter: int = 500,
 ) -> pd.DataFrame:
     """
-    Redistribute peak values (column-wise) in a dataframe
+    Redistribute peak values (column-wise) in a dataframe.
 
     Values above ``upper`` are clipped and their surplus re-added
     proportionally to the column profile until the residual falls below
@@ -484,7 +486,7 @@ def _redistribute_peaks(
     A column whose sum reaches ``upper * len(df)`` (annual energy at or
     above p_nom x hours) can never absorb the surplus without spillage.
     That should not happen for a correctly calibrated fleet — upstream
-    inflow-total calibration (``build_hydro_inflow_targets``, including its
+    inflow-total calibration (``build_hydro_inflow_targets_at``, including its
     diversion-plant overrides for inter-catchment schemes) is responsible
     for keeping every region's target energy within its p_nom x hours
     envelope. A column violating this bound therefore indicates a data
@@ -534,7 +536,7 @@ def _redistribute_peaks(
             f"spillage: surplus per column {_surplus.to_dict()}. This "
             "indicates a capacity/energy mismatch upstream (missing plant "
             "capacity, a missing diversion override in "
-            "scripts/pypsa-at/build_hydro_inflow_targets.py, or a mis-scaled "
+            "scripts/pypsa-at/build_hydro_inflow_targets_at.py, or a mis-scaled "
             "inflow total) — fix the underlying data rather than suppressing "
             "this error."
         )

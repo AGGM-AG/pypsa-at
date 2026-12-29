@@ -11,6 +11,10 @@ select = [
     'W',   # pycodestyle: Warning
     'I',   # isort
     'D',   # pydocstyle
+    # --- START: Block Maintained by PyPSA-AT ---
+    # The numpy convention below switches D417 off unless it is named here.
+    'D417', # undocumented arguments
+    # --- END: Block Maintained by PyPSA-AT ---
     'UP',  # pyupgrade
     # 'ANN', # flake-8 annotations
     'TID', # flake8-tidy-imports
@@ -35,10 +39,11 @@ ignore = [
 
 
 [lint.per-file-ignores]
+# --- START: Block Maintained by PyPSA-AT ---
 # pydocstyle ignores, which could be enabled in future when existing
-# issues are fixed
-"!**/{xxx.py}" = [
-    'E501', # line too long
+# issues are fixed. PyPSA-AT code follows the numpy docstring convention
+# and is not exempt.
+"!{mods,evals,scripts/pypsa-at}/**" = [
     'D100', # Missing docstring in public module
     'D101', # Missing docstring in public class
     'D102', # Missing docstring in public method
@@ -50,6 +55,8 @@ ignore = [
     'D202', # No blank lines allowed after function docstring
     'D205', # 1 blank line required between summary line and description
     'D400', # First line should end with a period
+    'D406', # Section name should end with a newline
+    'D407', # Missing dashed underline after section
     'D404', # First word of the docstring should not be "This
     'D413', # Missing blank line after last section
     'D415', # First line should end with a period, question mark, or exclamation point
@@ -57,6 +64,11 @@ ignore = [
     # Include once available
     # https://github.com/astral-sh/ruff/issues/2310
     ]
+
+"**" = [
+    'E501', # line too long
+    ]
+# --- END: Block Maintained by PyPSA-AT ---
 
 "scripts/**/__init__.py"= ["F401"]
 
@@ -66,3 +78,9 @@ ignore = [
 
 # The order of imports matters in this file, so we stop ruff from re-ordering them.
 "scripts/lib/validation/config_updates.py"= ["I001", "F401"]
+
+# --- START: Block Maintained by PyPSA-AT ---
+# PyPSA-AT docstrings follow the numpy style.
+[lint.pydocstyle]
+convention = "numpy"
+# --- END: Block Maintained by PyPSA-AT ---

@@ -24,9 +24,10 @@ import logging
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods.constants import HYDRO_CARRIER_MAPPING
-from mods.constraints.corridor_register import KEY_COLUMNS, corridor_rows
-from mods.utils import (
+from mods import (
+    HYDRO_CARRIER_MAPPING,
+    KEY_COLUMNS,
+    corridor_rows,
     read_tyndp_zones,
     resolve_tyndp_locations,
     select_tyndp,
@@ -76,7 +77,7 @@ def _map_index(
     new_name: str | tuple[str, ...] | None = None,
 ) -> pd.DataFrame:
     """
-    Uses a mapping to map a column in a MultiIndex to one or more new MultiIndex columns
+    Uses a mapping to map a column in a MultiIndex to one or more new MultiIndex columns.
 
     If mapping values are tuples, the original level is expanded into multiple
     levels named by `new_name`.
@@ -118,7 +119,7 @@ def _map_index(
 
 def filter_market_data(snakemake: Snakemake, market_data: pd.DataFrame) -> pd.DataFrame:
     """
-    Reduce market data to entries for actually existing powerplants in the model
+    Reduce market data to entries for actually existing powerplants in the model.
 
     Parameters
     ----------

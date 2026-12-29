@@ -58,6 +58,7 @@ class ViewNames(click.ParamType):
     name = "names"
 
     def convert(self, value, param, ctx):
+        """Split a comma-separated option into a list of stripped values."""
         if isinstance(value, list):
             return value
         return [v.strip() for v in value.split(",") if v.strip()]

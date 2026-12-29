@@ -46,7 +46,7 @@ All runs use the commit that is tagged.
 
 ## Publish
 
-- [ ] Tag the commit `vYYYY.0M.MICRO`
+- [ ] Tag the commit `vYYYY.0M.MICRO` (annotated) and check it with `pixi run check-release <tag>`
   ([F-EQ-15-REQ-02](specs/domains/engineering.md#f-eq-15-req-02--calendar-version-numbers))
 - [ ] Publish the GitHub release with the open validation findings
   ([F-EQ-15-REQ-03](specs/domains/engineering.md#f-eq-15-req-03--what-a-release-contains))

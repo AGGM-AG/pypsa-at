@@ -102,6 +102,7 @@ def unravel_gas_import_and_production(
 def block_russian_gas_imports(n: pypsa.Network, snakemake: Snakemake) -> None:
     """
     Block Russian gas imports via Ukrainian land borders and TurkStream.
+
     Two optional route blocks from config mods.block_russian_gas_imports:
 
     - eastern_border_block: countries receiving Russian gas via Ukraine

@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
+"""Views of the heat demand and the final energy demand."""
+
 from pathlib import Path
 
 import pandas as pd
