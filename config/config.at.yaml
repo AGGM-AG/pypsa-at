@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-ht-03-district-heat-shares-365H
+  prefix: feat-f-gg-09-gas-distribution-grid-365H
   name:
   - AT_KN2040
   scenarios:
