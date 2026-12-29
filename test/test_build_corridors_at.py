@@ -71,7 +71,8 @@ def test_adjustments_next_to_the_register_fail(tmp_path):
 
 def test_adjustments_without_the_register_pass(tmp_path):
     adjustments = {"electricity": {"Generator": {"onwind": {"p_nom_max": 2}}}}
-    main(_snakemake(tmp_path, enable=False, adjustments=adjustments))
+    register = main(_snakemake(tmp_path, enable=False, adjustments=adjustments))
+    assert not register.empty
 
 
 def _nuclear_source(path, origin: str) -> str:

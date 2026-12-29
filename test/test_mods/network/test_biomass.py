@@ -32,6 +32,8 @@ def test_ch_solid_biomass_follows_share_schedule(nc):
     The check is written as a ratio instead of absolute potentials, because the
     unscaled ENSPRESO base changes between planning horizons and the two shares do
     not necessarily add up to one.
+
+    Verifies F-EQ-05-REQ-02.
     """
     for n in nc:
         year = network_config(n)["wildcards"]["horizon"]
