@@ -38,47 +38,6 @@ from evals.constants import (
 logger = logging.getLogger(__file__)
 
 
-def temporal_resolution_label(temporal: dict) -> str:
-    """
-    Return the name of the temporal resolution of a run, e.g. ``3H`` or ``1460seg``.
-
-    Parameters
-    ----------
-    temporal
-        The ``clustering.temporal`` section of the run configuration.
-
-    Returns
-    -------
-    :
-        Hours per time step for averaging (``365H``), the number of segments
-        for segmentation (``1460seg``) and ``1H`` without aggregation.
-
-    Raises
-    ------
-    ValueError
-        If more than one method is active, for averaging over calendar offsets
-        without a fixed length (``1MS``), or for representative snapshots,
-        which PyPSA-AT does not use.
-    """
-    active = {method: value for method, value in temporal.items() if value}
-    if not active:
-        return "1H"
-    if len(active) > 1 or "representative" in active:
-        raise ValueError(f"No resolution label for clustering.temporal: {active}.")
-    if "segmentation" in active:
-        return f"{active['segmentation']}seg"
-    offset = pd.tseries.frequencies.to_offset(active["averaging"])
-    if isinstance(offset, pd.offsets.Week):
-        hours = offset.n * 168
-    elif isinstance(offset, pd.offsets.Day):
-        hours = offset.n * 24
-    elif isinstance(offset, pd.offsets.Tick):
-        hours = pd.Timedelta(offset) / pd.Timedelta(hours=1)
-    else:  # calendar offsets, e.g. months, have no fixed length
-        raise ValueError(f"No resolution label for clustering.temporal: {active}.")
-    return f"{hours:g}H"
-
-
 def insert_index_level(
     df: pd.DataFrame | pd.Series,
     value: str,

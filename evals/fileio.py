@@ -38,7 +38,6 @@ from evals.utils import (
     combine_statistics,
     get_location,
     rename_aggregate,
-    temporal_resolution_label,
     to_duration_curve,
 )
 
@@ -326,9 +325,7 @@ class Exporter:
             .get("modify_nuts3_shapes", {})
             .get("clustering", "")
         )
-        resolution_time = temporal_resolution_label(
-            run_config["clustering"]["temporal"]
-        )
+        resolution_time = run_config["clustering"]["temporal"]["averaging"]
 
         with Path("pixi.toml").open("rb") as fh:
             project_settings = tomllib.load(fh)
