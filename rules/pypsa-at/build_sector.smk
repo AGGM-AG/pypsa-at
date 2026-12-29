@@ -307,25 +307,6 @@ rule modify_district_heat_share_at:
         scripts("pypsa-at/modify_district_heat_share_at.py")
 
 
-# The existing heating stock reads the same Austrian shares as the heat Loads.
-use rule build_existing_heating_distribution_de as build_existing_heating_distribution_at with:
-    input:
-        **{
-            **rules.build_existing_heating_distribution_de.input,
-            "district_heat_share": branch(
-                demand_update_enabled("update_heat_nea"),
-                then=resources("district_heat_share_{horizon}-stock_at.csv"),
-                otherwise=resources("district_heat_share_{horizon}.csv"),
-            ),
-        },
-
-
-ruleorder:
-    build_existing_heating_distribution_at
-    > build_existing_heating_distribution_de
-    > build_existing_heating_distribution
-
-
 if NEA_AT["source"] == "build":
 
     rule build_nea_at:
@@ -615,6 +596,12 @@ use rule build_existing_heating_distribution as build_existing_heating_distribut
             "existing_heating": rules.modify_existing_heating.output[
                 "existing_heating"
             ],
+            # the heating stock reads the same Austrian shares as the heat Loads
+            "district_heat_share": branch(
+                demand_update_enabled("update_heat_nea"),
+                then=resources("district_heat_share_{horizon}-stock_at.csv"),
+                otherwise=resources("district_heat_share_{horizon}.csv"),
+            ),
         },
 
 
