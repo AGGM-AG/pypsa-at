@@ -1494,13 +1494,14 @@ existing constraints.
 **User story.** As a reviewer, I want CI to flag functions that are too complex, so that I do
 not have to judge complexity by eye.
 
-**Description.** A pull request fails when it adds or changes a function in `mods/`,
-`scripts/pypsa-at/` or `evals/` whose cognitive complexity, measured with `complexipy`,
-exceeds 10.
+**Description.** A pull request fails when it adds a function in `mods/`, `scripts/pypsa-at/` or
+`evals/` whose cognitive complexity, measured with `complexipy`, exceeds 10, or when it makes a
+function more complex so that it ends above 10.
 
 **Acceptance criteria.**
-1. A pull request that adds or changes a function in `mods/`, `scripts/pypsa-at/` or `evals/`
-   with cognitive complexity above 10 fails a required check. [T]
+1. A pull request that adds a function in `mods/`, `scripts/pypsa-at/` or `evals/` with cognitive
+   complexity above 10, or makes a function more complex so that it ends above 10, fails a
+   required check. [T]
 2. Functions the pull request does not touch are not checked. [T]
 
 **Rationale and sources.** complexipy, https://github.com/rohaquinlop/complexipy.
