@@ -7,7 +7,7 @@
 | [F-EQ-01-REQ-01](#f-eq-01-req-01--which-tests-run-when) | Which tests run when. |
 | [F-EQ-01-REQ-02](#f-eq-01-req-02--standard-test-configurations) | Standard test configurations. |
 | [F-EQ-01-REQ-03](#f-eq-01-req-03--at-tests-report-the-result-folder-they-ran-on) | AT tests report the result folder they ran on. |
-| [F-EQ-01-REQ-04](#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back) | Every [T] requirement maps to a test and back. |
+| [F-EQ-01-REQ-04](#f-eq-01-req-04--at-integration-tests-name-their-requirement) | AT integration tests name their requirement. |
 | [F-EQ-01-REQ-05](#f-eq-01-req-05--tests-check-guarantees-known-defects-are-expected-failures-per-release) | Tests check guarantees; known defects are expected failures per release. |
 | [F-EQ-01-REQ-06](#f-eq-01-req-06--what-we-add-we-test) | What we add, we test. |
 | [F-EQ-01-REQ-07](#f-eq-01-req-07--unit-test-coverage-is-reported) | Unit-test coverage is reported. |
@@ -264,29 +264,32 @@ fixed once.
 **User story.** As an upstream contributor, I want to know which checks run on my change and
 when, so that I run the right ones before I open a pull request.
 
-**Description.** The test matrix is fixed:
+**Description.** The test matrix lists the checks that exist. A feature that adds a check to CI
+adds it here and to `CLAUDE.md`:
 
 | When | What runs |
 |---|---|
 | Pre-commit | Lint and format checks. |
-| Every pull request and daily on `main` | Unit tests; AT10 integration run with the AT tests on its solved networks and the objective pin ([F-EQ-17](../FEATURE-MAP.md#f-eq-17)); compose of the four clusterings ([F-SP-01-REQ-01](spatial-temporal-resolution.md#f-sp-01-req-01--four-clustering-configurations-without-code-changes)); shadow-price test ([F-EQ-21](../FEATURE-MAP.md#f-eq-21)); configuration schema check ([F-WF-08](../FEATURE-MAP.md#f-wf-08)); warning check ([F-EQ-18](../FEATURE-MAP.md#f-eq-18)); complexity and import-boundary checks ([F-EQ-20](../FEATURE-MAP.md#f-eq-20)); marker check ([F-EQ-08](../FEATURE-MAP.md#f-eq-08)); docstring check ([F-EQ-10-REQ-06](#f-eq-10-req-06--the-developer-reference-runs-from-rule-to-script-to-mods-and-evals)); strict docs build ([F-EQ-03](../FEATURE-MAP.md#f-eq-03)). |
+| Every pull request and daily on `main` | Unit tests; AT10 integration run with the AT tests on its solved networks. |
+| Weekly and in every upstream update | Marker check ([F-EQ-08](../FEATURE-MAP.md#f-eq-08)). |
 | Locally before a pull request | The author confirms in the pull request that the proposed changes work as expected. |
 | Before a release | 365H solve of each of the four clusterings ([F-SP-01-REQ-01](spatial-temporal-resolution.md#f-sp-01-req-01--four-clustering-configurations-without-code-changes)); 3H run of the baseline ([F-EQ-15-REQ-03](#f-eq-15-req-03--what-a-release-contains)). |
-| Regular runs on `main` ([F-WF-10-REQ-01](workflow.md#f-wf-10-req-01--regular-runs-on-main)) | The objective pins of [F-EQ-17](../FEATURE-MAP.md#f-eq-17) per scenario and resolution. One documented command runs the same scenario set locally. |
+| Regular runs on `main` ([F-WF-10-REQ-01](workflow.md#f-wf-10-req-01--regular-runs-on-main)) | The baseline at `1460seg` and 3H. One documented command runs it locally; the other scenarios of the regular runs follow with [F-SN-08](../FEATURE-MAP.md#f-sn-08). |
 
 Contributors outside the team run only the CI checks. The CI integration run uses a selected subset of the test scenarios, so that it stays within the time
 budget.
 
 **Acceptance criteria.**
-1. `CLAUDE.md` and the contributor documentation contain the test matrix and the command that
-   runs the regular-run scenarios locally. [I]
+1. `CLAUDE.md` states which existing checks run when and the command that runs the baseline at
+   `1460seg` and 3H locally. [I]
 2. Every check listed for pull requests runs on every pull request to `main` that changes
    code, configuration, data or tests, and in the daily run on `main`; on a draft the integration run
    waits until the pull request is marked as ready. [D]
 3. The CI checks of one pull request finish within 45 minutes. [D]
 
-**Rationale and sources.** The objective pin is part of the AT10 CI
-run, one value per planning horizon ([F-EQ-17-REQ-01](#f-eq-17-req-01--pinned-objectives-reveal-result-changes-and-drift)).
+**Rationale and sources.** Checks of features that are not built yet, such as the objective pins
+([F-EQ-17](../FEATURE-MAP.md#f-eq-17)), join the matrix with their feature. The contributor documentation follows
+with [F-EQ-10](../FEATURE-MAP.md#f-eq-10).
 
 **Depends on.** [F-EQ-02-REQ-01](#f-eq-02-req-01--required-checks-block-the-merge).
 
@@ -360,26 +363,22 @@ EQ requires that the test output names the folder used.
 
 **Benefit / effort.** Low: traceable test results. Low: one line of test output.
 
-### F-EQ-01-REQ-04 — Every [T] requirement maps to a test and back
+### F-EQ-01-REQ-04 — AT integration tests name their requirement
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT | MUST | [T] | [F-EQ-01](../FEATURE-MAP.md#f-eq-01) |
+| AT | MUST | [I] | [F-EQ-01](../FEATURE-MAP.md#f-eq-01) |
 
-**User story.** As a reviewer, I want to see which test verifies a requirement and which
-requirement a test protects, so that I can tell whether a pull request is covered.
+**User story.** As a reviewer, I want to see which requirement a test protects, so that I can
+tell whether a pull request is covered.
 
-**Description.** A test catalogue maps every acceptance criterion tagged [T] to the test that
-verifies it, and every AT integration test to the requirement it protects. Tests without a
-requirement are mapped or removed; [T] criteria without a test are open work. The test
-catalogue is `TRACEABILITY.md`.
+**Description.** The docstring of an AT integration test names the requirement it verifies.
+There is no separate register of tests.
 
 **Acceptance criteria.**
-1. Every AT integration test names the requirement ID it verifies. [T]
-2. A check lists [T] criteria without a test and AT tests without a requirement. [T]
+1. The docstring of every AT integration test names the requirement ID it verifies. [I]
 
-**Benefit / effort.** Low: traceability between requirements and tests. Medium: the existing tests are mapped
-once and a check lists the gaps.
+**Benefit / effort.** Low: traceability between tests and requirements. Low: one line per test.
 
 ### F-EQ-01-REQ-05 — Tests check guarantees; known defects are expected failures per release
 
@@ -395,7 +394,9 @@ not the code's own inputs; it asserts something. A test that reveals a known def
 test suite until the defect is fixed. If the defect is still open when a release is prepared,
 the test gets a strict expected-failure mark before the release; the mark names the finding or
 issue and its condition is the PyPSA-AT version with the defect, so CI is green only for that
-version and fails again for the next one. Each domain writes the acceptance criteria for its
+version and fails again for the next one. Before the first release, a known defect may carry the
+mark with the development version of `CITATION.cff` as its condition. A test of a switched-off
+feature skips with the reason; it is not an expected failure. Each domain writes the acceptance criteria for its
 own documentation and test defects; EQ states only these rules.
 
 **Acceptance criteria.**
@@ -1607,7 +1608,7 @@ None.
 | Automated upstream sync (GitHub Action) | [F-EQ-05](../FEATURE-MAP.md#f-eq-05) intent | EQ, after the MVP |
 | Agent skill for the `pypsa` statistics API | PE domain (dissolved) | EQ, after the MVP |
 | Upstream pull-request backlog: AT fixes offered upstream | — | EQ |
-| Coverage threshold once the test catalogue exists | — | EQ |
+| Coverage threshold | — | EQ |
 | Solving further clusterings (AT35, DE16) in CI | [F-EQ-12](../FEATURE-MAP.md#f-eq-12) intent | EQ / SP |
 | Validator bot that fills the result-change section with a before/after comparison; it needs self-hosted runners, which are out of scope for now | WF domain (retired validator bot) | EQ, after the MVP |
 | Windows support | [F-EQ-07](../FEATURE-MAP.md#f-eq-07) intent | EQ |

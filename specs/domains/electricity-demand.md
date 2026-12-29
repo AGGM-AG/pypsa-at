@@ -117,8 +117,8 @@ the VC tolerance, is [F-ED-08-REQ-01](#f-ed-08-req-01--the-austrian-system-deman
    weights are non-negative. [T]
 2. An integration test checks the sectoral split on a composed network. [T]
 
-**Depends on.** [F-ED-08-REQ-01](#f-ed-08-req-01--the-austrian-system-demand-follows-the-önip-definition-and-is-tested-against-önip) (the ÖNIP test); [F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back) (every [T] criterion maps to
-a named test).
+**Depends on.** [F-ED-08-REQ-01](#f-ed-08-req-01--the-austrian-system-demand-follows-the-önip-definition-and-is-tested-against-önip) (the ÖNIP test); [F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement) (AT integration tests
+name their requirement).
 
 **Benefit / effort.** Medium: the split that feeds every node becomes checkable. Low: tests
 on synthetic and composed networks.
@@ -700,7 +700,7 @@ switched on. Low: sourced regional Loads behind a switch.
 | No negative Loads, removal of the clip | SC §4.18 ([F-SC-05-REQ-01](solve-constraints.md#f-sc-05-req-01--no-negative-loads)) | demand-side cause ([F-ED-07-REQ-01](#f-ed-07-req-01--the-electric-heating-deduction-equals-what-ht-supplies-and-never-exceeds-the-nodes-load)) |
 | Run ledger in `n.meta` | EQ §11 ([F-EQ-05](../FEATURE-MAP.md#f-eq-05)) | demand-specific entries ([F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger)) |
 | Contract-ledger merge walk | EQ §11 ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)) | ED supplies its ledger rows ([F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger)) |
-| Every [T] criterion maps to a named test | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back)) | ED tests follow it ([F-ED-01-REQ-02](#f-ed-01-req-02--tests-check-the-intended-base-load-behaviour)) |
+| AT integration tests name their requirement | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)) | ED tests follow it ([F-ED-01-REQ-02](#f-ed-01-req-02--tests-check-the-intended-base-load-behaviour)) |
 | AGGM estimates for future Austrian demand | IN §4.8 ([F-IN-14](../FEATURE-MAP.md#f-in-14)) | representation; comparison report for VC |
 
 ## Non-goals

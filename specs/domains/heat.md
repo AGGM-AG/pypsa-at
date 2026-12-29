@@ -146,7 +146,7 @@ breaks, so that green CI means the heat demand and fleet are still right.
 **Description.** The integration test compares the solved Loads with a table embedded in the
 test itself, and the unit fixtures contain only *Raumklima und Warmwasser*; neither can detect
 a wrong calibration. Tests state the intended contract, not replicate the code. The
-mapping of every [T] criterion to a named test is EQ's ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back)).
+naming of the requirement in each AT integration test is EQ's ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)).
 
 **Acceptance criteria.**
 1. A unit test fails when process-heat rows of the NEA enter the heat demand, with fixtures that
@@ -1010,7 +1010,7 @@ projections. Low: reporting against collected UBA values.
 | Calibration never by cost tuning | VC §9 ([F-VC-05-REQ-04](validation-calibration.md#f-vc-05-req-04--a-failed-check-is-a-finding-never-a-reason-to-retune)) | applies it ([F-HT-04-REQ-02](#f-ht-04-req-02--the-base-year-is-calibrated-by-fixed-vintages-never-by-costs)) |
 | Store tables for the coldest-week DH supply per technology, heat-pump electricity peak and heat-Load peak per horizon at 3H, the vented heat per heat system and horizon, and the gas for heat | WF §7.5 ([F-WF-16-REQ-02](workflow.md#f-wf-16-req-02--vented-heat-is-reported), [F-WF-16-REQ-03](workflow.md#f-wf-16-req-03--heat-reporting-tables-per-horizon-at-3h)) | defines the quantities: gas for heat and the CHP fuel allocation ([F-HT-08-REQ-05](#f-ht-08-req-05--gas-used-for-heat-is-reported-per-horizon)); venting is an intended slack for must-run heat |
 | Dataset pinning; the test that no dataset resolves to `latest` | DA §5 ([F-DA-02](../FEATURE-MAP.md#f-da-02), [F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)) | names datasets ([F-HT-02-REQ-03](#f-ht-02-req-03--heat-inputs-have-pinned-versions-and-archive-rows)) |
-| Mapping of every [T] criterion to a named test | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--every-t-requirement-maps-to-a-test-and-back)) | applies to the [T] criteria of this file |
+| Naming of the requirement in each AT integration test | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)) | applies to the AT integration tests of this file |
 | Merge walk through the contract ledger | EQ §11 ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)) | supplies the heat rows ([F-HT-02-REQ-01](#f-ht-02-req-01--upstream-heat-behaviour-is-pinned-in-the-contract-ledger)) |
 
 ## Non-goals
