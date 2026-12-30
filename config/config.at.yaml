@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-sp-01-clustering-configurations-365H
+  prefix: fix-steel-coal-at-365H
   name:
   - AT_KN2040
   scenarios:
@@ -227,7 +227,7 @@ data:
     version: 2025-v1
   energiebilanz-at:
     source: archive
-    version: 2025-v1
+    version: 2025-v2
   anlagenregister:
     source: archive
     version: 2026-08

@@ -337,7 +337,11 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
         If the year is missing for any Bundesland or an item is not in the table.
     """
     if missing := sorted(set(GATE_ITEMS) - set(energiebilanz["item"])):
-        raise ValueError(f"The Energiebilanz table lacks the items {missing}.")
+        raise ValueError(
+            f"The Energiebilanz table lacks the items {missing}. It may be an old "
+            "copy from the download cache: delete the cached file and the data "
+            "folder of the dataset."
+        )
     items = energiebilanz.loc[
         energiebilanz["item"].isin(GATE_ITEMS)
         & energiebilanz["nuts"].isin(NUTS2_CODES.values())
