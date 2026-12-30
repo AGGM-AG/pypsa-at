@@ -265,7 +265,6 @@ use rule compose_network as compose_network_at with:
         ),
         block_russian_gas_imports=config_provider("mods", "block_russian_gas_imports"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         nea_at_version=config_provider("data", "nea-at", "version"),
         heat_map_version=config_provider("data", "heat_demand_at", "version"),
         district_heat_version=config_provider("data", "district-heat-at", "version"),

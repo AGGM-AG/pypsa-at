@@ -23,7 +23,7 @@ import pypsa
 from pypsa.costs import annuity
 from snakemake.script import Snakemake
 
-from mods.clustering.utils import combine_regions_by_clustering
+from mods.clustering.utils import clustering_name, combine_regions_by_clustering
 from mods.constants import GAS_LOW_PRESSURE
 
 logger = getLogger(__name__)
@@ -277,7 +277,7 @@ def add_compressor_links(
 def _read_grid(snakemake: Snakemake) -> pd.DataFrame:
     """Read the grid capacity per region and build year at the model regions."""
     grid = pd.read_csv(snakemake.input.gas_distribution_grid, comment="#")
-    clustering = snakemake.params.custom_clustering
+    clustering = clustering_name(snakemake.params.admin_levels)
     return pd.concat(
         combine_regions_by_clustering(
             vintage.set_index("region")[["capacity_mw"]], clustering

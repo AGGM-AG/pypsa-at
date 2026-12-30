@@ -15,6 +15,50 @@ status, and at least the 2030 summary from 2030 on (F-EG-05-REQ-01 criterion 4,
 F-EG-06-REQ-01 criterion 2). Market nodes map to model locations through the zone table
 (F-OT-02-REQ-01); a border inside one location is dropped, a border with a
 node outside the run is dropped.
+
+Rule
+----
+build_tyndp_transmission_trajectories_at
+
+Input
+-----
+ntc : parquet
+    NTC table of the TYNDP extract, from ``retrieve_tyndp_extract_at``.
+ntc_projects : csv
+    NTC increase per project, from ``build_tyndp_projects_at``; empty if the
+    TYNDP projects are off.
+network : nc
+    Clustered network, from ``cluster_network``.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+
+Params
+------
+tyndp : dict
+    Settings of ``mods.tyndp``.
+countries : list of str
+    Countries of the run.
+planning_horizons : list of int
+    Horizons of the run.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+projects : dict
+    Settings of ``mods.projects``, which name the included project statuses.
+
+Output
+------
+tyndp_transmission_trajectories : csv
+    NTC per border, direction and horizon. Read by ``compose_network_at`` and
+    ``solve_network_at``.
+
+See Also
+--------
+mods.constraints.project_register.included_statuses
+mods.utils.get_relevant_links_and_lines
+mods.utils.read_tyndp_zones
+mods.utils.resolve_tyndp_locations
+mods.utils.sanity_check_links_and_lines
+mods.utils.select_tyndp
 """
 
 import logging
@@ -309,7 +353,6 @@ def main(snakemake) -> None:
     zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
-        snakemake.params.custom_clustering,
         zones,
         countries=snakemake.params.countries,
     )

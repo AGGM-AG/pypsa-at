@@ -49,7 +49,6 @@ use rule solve_network as solve_network_at with:
         # licence of the result, written into n.meta
         result_licence=lambda w: result_licence(get_config(w)),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         # read by the mods constraints (F-WF-07-REQ-02)
         mods=config_provider("mods"),
 
