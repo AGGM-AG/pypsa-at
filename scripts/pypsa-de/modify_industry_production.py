@@ -76,7 +76,9 @@ if __name__ == "__main__":
             .multiply(1000)
         )
 
-    logger.info(f"German industry demand {year} before modification")
+    logger.info(
+        "German industry demand before modification",
+    )
     logger.info(
         existing_industry.loc[
             "DE",
@@ -135,7 +137,7 @@ if __name__ == "__main__":
         "DE", ["Electric arc", "Integrated steelworks", "DRI + Electric arc"]
     ] = ratio * ariadne.loc["Production|Steel", year]
 
-    logger.info(f"German demand {year} after modification")
+    logger.info("German demand after modification")
     logger.info(
         existing_industry.loc[
             "DE",

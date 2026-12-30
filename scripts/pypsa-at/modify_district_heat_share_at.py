@@ -2,74 +2,122 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Apply recalibrated Austrian urban fractions to district heat shares."""
+"""
+Replace the Austrian district-heat shares and urban fractions.
+
+The heat buses and Loads read one table and the existing heating stock another
+one. Both get the same Austrian shares; the other countries stay unchanged.
+
+Rule
+----
+modify_district_heat_share_at
+
+Input
+-----
+district_heat_share_at : csv
+    Austrian shares per region and horizon, from ``recalibrate_heat_demand_at``.
+district_heat_share : csv
+    Shares of all regions for the Loads, from ``modify_district_heat_share``.
+stock : csv
+    Shares of all regions for the heating stock, from
+    ``build_district_heat_share``.
+
+Wildcards
+---------
+horizon : int
+    Planning horizon.
+
+Output
+------
+district_heat_share : csv
+    Shares with the Austrian rows replaced. Read by ``compose_network_at``.
+stock : csv
+    Stock shares with the Austrian rows replaced. Read by
+    ``build_existing_heating_distribution_at``.
+"""
 
 import pandas as pd
 from snakemake.script import Snakemake
 
 
-def combine_district_heat_share(
-    district_heat_share: pd.DataFrame,
-    urban_fraction_at: pd.DataFrame,
-    planning_horizon: int | str,
+def replace_austrian_shares(
+    table: pd.DataFrame, shares_at: pd.DataFrame, planning_horizon: int
 ) -> pd.DataFrame:
     """
-    Replace Austrian urban fractions for one planning horizon.
+    Replace the Austrian rows of a district-heat share table.
 
     Parameters
     ----------
-    district_heat_share
-        DataFrame with district heating shares and urban fractions.
-    urban_fraction_at
-        DataFrame containing urban fraction for austrian regions
+    table
+        Upstream district-heat shares and urban fractions per region.
+    shares_at
+        Austrian shares with the columns ``region``, ``year``, ``district`` and
+        ``urban``.
     planning_horizon
-        Planning horizon year for the current data
+        Planning horizon of the table.
 
     Returns
     -------
     :
-        The modified DataFrame with district heating shares and urban fractions
-    """
-    new_urban_fraction = urban_fraction_at[str(planning_horizon)].reindex(
-        district_heat_share.index
-    )
-    at_rows = district_heat_share.index.astype(str).str.startswith("AT")
-    update_district_fraction = (
-        at_rows & district_heat_share["urban fraction"].eq(0) & new_urban_fraction.gt(0)
-    )
+        The table with the Austrian shares.
 
-    result = district_heat_share.copy()
-    result.loc[at_rows, "urban fraction"] = new_urban_fraction.loc[at_rows]
-    result.loc[update_district_fraction, "district fraction of node"] = (
-        new_urban_fraction.loc[update_district_fraction]
-    )
+    Raises
+    ------
+    ValueError
+        If the Austrian regions of both tables differ.
+    """
+    shares = shares_at.query("year == @planning_horizon").set_index("region")
+    regions = table.index[table.index.str.startswith("AT")]
+    if set(regions) != set(shares.index):
+        raise ValueError(
+            f"Austrian regions without a district-heat share in {planning_horizon}: "
+            f"{sorted(set(regions) ^ set(shares.index))}."
+        )
+    result = table.copy()
+    result.loc[regions, "district fraction of node"] = shares["district"]
+    result.loc[regions, "urban fraction"] = shares["urban"]
     return result
+
+
+def decentral_shares(shares_at: pd.DataFrame) -> pd.DataFrame:
+    """
+    Austrian shares for the existing heating stock.
+
+    The stock holds decentral technologies only, and upstream splits all of them
+    by the urban fraction. The urban part of the decentral heat keeps the split of
+    the stock equal to the split of the decentral heat Loads. Otherwise boilers
+    would stand on ``urban decentral heat`` buses without a Load.
+
+    Parameters
+    ----------
+    shares_at
+        Austrian shares with the columns ``district`` and ``urban``.
+
+    Returns
+    -------
+    :
+        The shares with ``urban`` as the urban part of the decentral heat.
+    """
+    urban = (shares_at["urban"] - shares_at["district"]) / (1 - shares_at["district"])
+    return shares_at.assign(urban=urban)
 
 
 def main(snakemake: Snakemake) -> None:
     """
-    Main function to read, write and transform data.
-
-    Combines urban heat fraction for a given district heat share file with at values.
+    Write both tables of one planning horizon with the Austrian shares.
 
     Parameters
     ----------
     snakemake
-        The Snakemake workflow object providing inputs, params, and config.
-
-    Returns
-    -------
-    :
-        Exports the result
+        The Snakemake workflow object providing inputs, wildcards and outputs.
     """
-    district_heat_share = pd.read_csv(snakemake.input.district_heat_share, index_col=0)
-    urban_fraction_at = pd.read_csv(snakemake.input.urban_fraction_at, index_col=0)
-    result = combine_district_heat_share(
-        district_heat_share,
-        urban_fraction_at,
-        snakemake.wildcards.horizon,
-    )
-    result.to_csv(snakemake.output.district_heat_share)
+    shares_at = pd.read_csv(snakemake.input.district_heat_share_at)
+    tables = {"district_heat_share": shares_at, "stock": decentral_shares(shares_at)}
+    for name, shares in tables.items():
+        table = pd.read_csv(snakemake.input[name], index_col=0)
+        replace_austrian_shares(table, shares, int(snakemake.wildcards.horizon)).to_csv(
+            snakemake.output[name]
+        )
 
 
 if __name__ == "__main__":

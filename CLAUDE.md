@@ -30,6 +30,10 @@ Grid Management AG).
 - `scripts/*.py` (except `scripts/pypsa-at/`)
 - `rules/` (except `rules/pypsa-at/`)
 - `config/config.default.yaml`, `config/config.de.yaml`
+- `scripts/pypsa-de/`, `rules/pypsa-de/`, `data/pypsa-de/`: the PyPSA-DE layer. Imported with
+  `pixi run import-pypsa-de <commit>`, which merges the PyPSA-DE changes; AT code goes elsewhere, edits here into marked blocks.
+  Files left out and the keep-or-drop record of every PyPSA-DE feature are in
+  `data/pypsa-at/upstream/upstream.yaml` (F-EQ-11)
 
 Edits in upstream files encapsulate PyPSA-AT code with inline comments: 
 ```python

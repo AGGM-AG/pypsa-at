@@ -320,6 +320,51 @@ rule retrieve_heat_demand_at:
         copy2(input.tif, output.tif)
 
 
+rule retrieve_district_heat_networks_at:
+    input:
+        networks=storage(f"{DISTRICT_HEAT_AT['url']}/data/FW-Netze.csv"),
+    output:
+        networks=f"{DISTRICT_HEAT_AT['folder']}/FW-Netze.csv",
+    retries: 2
+    message:
+        "Retrieving the Austrian district-heat network list"
+    run:
+        copy2(input.networks, output.networks)
+
+
+for layer in DISTRICT_HEAT_LAYERS.values():
+
+    rule:
+        name:
+            f"retrieve_district_heat_areas_{layer.lower()}_at"
+        output:
+            areas=f"{DISTRICT_HEAT_AT['folder']}/{layer}.gml",
+        retries: 2
+        params:
+            url=f"{DISTRICT_HEAT_AT['url']}/mapserv",
+            layer=layer,
+        message:
+            "Retrieving the Austrian district-heat areas {params.layer}"
+        run:
+            response = requests.get(
+                params.url,
+                params={
+                    "SERVICE": "WFS",
+                    "VERSION": "1.1.0",
+                    "REQUEST": "GetFeature",
+                    "TYPENAME": f"ms:{params.layer}",
+                },
+                timeout=300,
+            )
+            response.raise_for_status()
+            # the server reports its errors as a document with status 200
+            if f"<ms:{params.layer}>".encode() not in response.content:
+                raise ValueError(
+                    f"The Heat Map server sent no areas for {params.layer}."
+                )
+            Path(output.areas).write_bytes(response.content)
+
+
 if WIND_POWER_AT["source"] == "primary":
 
     rule retrieve_wind_power_at:

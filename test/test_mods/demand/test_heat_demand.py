@@ -120,6 +120,100 @@ def test_heat_profiles_are_complete(nc, run_resource):
         assert idle.empty, f"{year}: boilers that can never run {list(idle)}"
 
 
+def test_district_heat_follows_the_share_table(nc, run_resource):
+    """
+    F-HT-03-REQ-01 AC2/AC3, -REQ-02 AC1/AC3 on the solved networks.
+
+    The buses, the Loads and the recorded shares agree, and no share falls.
+    """
+    config = _heat_config(nc)
+    path = config["district_heat_share"][config["scenario"]]
+    shares = {}
+    for year, network in sorted(nc.networks.items(), key=lambda item: int(item[0])):
+        potential = run_resource(network, "district_heat_potential_at.csv")
+        expected = potential.query("has_network and potential_share > 0")["region"]
+        buses = network.buses.query("carrier == @DISTRICT_HEAT").location
+        assert set(buses[buses.str.startswith("AT")]) == set(expected), year
+
+        carriers = [DISTRICT_HEAT, "urban decentral heat", "rural heat"]
+        regions = _regions(network)
+        heat = regions.str.startswith("AT") & network.loads.carrier.isin(carriers)
+        annual = _annual_heat(network, network.meta["heat"]["district_heating_loss"])
+        annual = annual[heat].groupby([regions[heat], network.loads.carrier[heat]])
+        annual = annual.sum().unstack(fill_value=0.0)
+        share = annual[DISTRICT_HEAT] / annual.sum(axis=1)
+        recorded = network.meta["heat"]["district_heat"]["regional_share"]
+        assert share.to_dict() == pytest.approx(recorded), year
+        if int(year) in path:
+            national = annual[DISTRICT_HEAT].sum() / annual.sum(axis=None)
+            assert national == pytest.approx(path[int(year)]), year
+        shares[int(year)] = share
+    assert (pd.DataFrame(shares).diff(axis=1).iloc[:, 1:] >= -1e-9).all(axis=None)
+
+
+def test_existing_boilers_are_split_like_the_decentral_loads(nc, run_resource):
+    """
+    F-HT-03-REQ-01 AC3: boilers and heat Loads have the same urban share.
+
+    Read from the stock table, because the network drops assets below the
+    capacity threshold. Upstream assigns heat pumps by their source instead: air
+    to urban and ground to rural areas. No existing boiler is on a bus without a
+    Load.
+    """
+    config = _heat_config(nc)
+    year = min(nc.networks.index, key=int)
+    network = nc.networks[year]
+    stock = run_resource(
+        network,
+        f"existing_heating_distribution_{year}.csv",
+        header=[0, 1],
+        index_col=0,
+    )
+    stock = stock.loc[
+        stock.index.str.startswith("AT"),
+        stock.columns.get_level_values(1).str.endswith("boiler"),
+    ]
+    stock = stock.T.groupby(level=0).sum().T
+    urban = stock.filter(like="urban decentral").sum(axis=1)
+    stock_share = urban / (urban + stock.filter(like="rural").sum(axis=1))
+
+    heat = run_resource(network, "heat_demand_nea_at.csv").query(f"year == {year}")
+    heat = heat.pivot(index="region", columns="carrier", values="value")
+    urban = heat.filter(like="urban decentral").sum(axis=1)
+    load_share = urban / (urban + heat.filter(like="rural").sum(axis=1))
+    assert stock_share.to_dict() == pytest.approx(load_share.to_dict(), abs=1e-6)
+
+    boilers = network.links[
+        network.links.bus1.str.match(r"AT.* (rural|urban decentral) heat$")
+        & network.links.carrier.str.contains("boiler")
+        & (network.links.build_year < config["base_year"])
+    ]
+    assert len(boilers)
+    demand = network.loads_t.p_set.reindex(columns=boilers.bus1.unique()).sum()
+    assert (demand > 0).all(), demand[demand <= 0].index.to_list()
+
+
+def test_district_heat_next_to_fgw(nc, run_resource, record_property):
+    """
+    F-HT-03-REQ-01 AC4: share of useful heat next to the share of dwellings.
+
+    The distance to FGW is reported and never fails; only the model share has to
+    be a share.
+    """
+    _heat_config(nc)
+    report = {"FGW 2024, share of dwellings": references.FGW_2024_DWELLINGS_SHARE}
+    for year, network in nc.networks.items():
+        heat = run_resource(network, "heat_demand_nea_at.csv")
+        heat = heat.query(f"year == {year} and carrier != @AGRICULTURE_HEAT")
+        central = heat.query("carrier == @DISTRICT_HEAT")["value"].sum()
+        report[f"model {year}, share of useful heat"] = round(
+            central / heat["value"].sum(), 3
+        )
+        assert 0 < report[f"model {year}, share of useful heat"] < 1
+    record_property("district_heat_vs_fgw", report)
+    logger.info(f"Austrian district heat: {report}")
+
+
 def test_heat_inputs_are_recorded(nc):
     """F-HT-02-REQ-01 AC2, -REQ-08 AC2: ``n.meta`` names the inputs."""
     config = _heat_config(nc)
@@ -322,7 +416,12 @@ def _apply(
         "district_heating_loss": LOSS,
         "degree_days": {2013: 110.0, 2025: 100.0},
         "agriculture_scenario": "WAM",
+        "district_heat_share": {"Transition": {2030: 0.3, 2050: 0.4}},
     }
+    shares = tmp_path / "district_heat_share_at.csv"
+    pd.DataFrame(
+        {"region": "AT211", "year": [2030, 2040], "district": [0.3, 0.35], "urban": 0.5}
+    ).to_csv(shares, index=False)
     apply_heat_demand(
         n,
         SimpleNamespace(
@@ -332,10 +431,13 @@ def _apply(
                 energy_totals_year=2023,
                 nea_at_version="2025-v1",
                 heat_map_version="unknown",
+                district_heat_version="unknown",
             ),
             wildcards=SimpleNamespace(horizon="2030"),
             input=SimpleNamespace(
-                heat_demand_nea_at=path, heating_efficiencies=efficiencies
+                heat_demand_nea_at=path,
+                heating_efficiencies=efficiencies,
+                district_heat_share_at=shares,
             ),
         ),
     )
@@ -467,6 +569,27 @@ def test_meta_records_the_heat_inputs(tmp_path):
     assert meta["district_heating_loss"] == LOSS
     assert meta["degree_days"] == {"2013": 110.0, "2025": 100.0}
     assert meta["boiler_efficiencies"]["services"]["gas"] == 0.8
+    assert meta["district_heat"] == {
+        "version": "unknown",
+        "national_share": {"2030": 0.3, "2050": 0.4},
+        "regional_share": {"AT211": 0.3},
+    }
+
+
+def test_load_without_demand_is_static(tmp_path):
+    """
+    The PyPSA-DE profile constraint divides by the peak of every hourly Load.
+
+    Technical check for F-HT-03-REQ-01 AC2, which allows such regions. A region whose urban fraction equals its district-heat share has no urban
+    decentral heat, but may have boilers from an earlier horizon.
+    """
+    n = _heat_network(WEIGHTINGS["365H"], dict.fromkeys(SYSTEMS, 0.3))
+    _apply(n, tmp_path, targets={**TARGETS, "urban decentral heat": 0.0})
+    load = "AT211 urban decentral heat"
+    assert load not in n.loads_t.p_set
+    assert n.loads.p_set[load] == 0
+    limits = n.links_t.p_max_pu[f"{load} gas boiler-2030"]
+    assert limits.eq(0).all()
 
 
 def test_degree_day_ratio():

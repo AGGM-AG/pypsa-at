@@ -168,7 +168,7 @@ def update_new_boiler_profiles(n: pypsa.Network, loads: pd.Index) -> None:
         columns = boilers.intersection(n.links_t[attr].columns)
         if columns.empty:
             continue
-        demand = n.loads_t.p_set[n.links.bus1[columns]]
+        demand = n.loads_t.p_set.reindex(columns=n.links.bus1[columns], fill_value=0.0)
         demand.columns = columns
         peak = demand.max()
         n.links_t[attr][columns] = demand.div(peak.where(peak > 0, 1.0))
@@ -212,7 +212,9 @@ def add_district_heating_losses(
     n.loads_t.p_set[dynamic] /= 1 - loss
 
 
-def attach_heat_to_network_meta(n: pypsa.Network, snakemake: Snakemake) -> None:
+def attach_heat_to_network_meta(
+    n: pypsa.Network, snakemake: Snakemake, shares: pd.DataFrame
+) -> None:
     """
     Record the inputs of the Austrian heat demand in ``n.meta["heat"]``.
 
@@ -222,6 +224,9 @@ def attach_heat_to_network_meta(n: pypsa.Network, snakemake: Snakemake) -> None:
         Network, modified in place.
     snakemake
         The Snakemake workflow object providing inputs and params.
+    shares
+        District-heat shares of this horizon with the columns ``region`` and
+        ``district``.
     """
     params = snakemake.params
     settings = params.mods["demand"]["update_heat_nea"]
@@ -246,6 +251,16 @@ def attach_heat_to_network_meta(n: pypsa.Network, snakemake: Snakemake) -> None:
         },
         "district_heating_loss": float(settings["district_heating_loss"]),
         "agriculture_scenario": settings["agriculture_scenario"],
+        "district_heat": {
+            "version": str(params.district_heat_version),
+            "national_share": {
+                str(year): float(share)
+                for year, share in settings["district_heat_share"][
+                    settings["scenario"]
+                ].items()
+            },
+            "regional_share": shares.set_index("region")["district"].to_dict(),
+        },
     }
 
 
@@ -279,8 +294,9 @@ def apply_heat_demand(n: pypsa.Network, snakemake: Snakemake) -> None:
     if not (updates["enable"] and settings["enable"]):
         n.meta["heat"] = {"enable": False}
         return
-    attach_heat_to_network_meta(n, snakemake)
     year = int(snakemake.wildcards.horizon)
+    shares = pd.read_csv(snakemake.input.district_heat_share_at)
+    attach_heat_to_network_meta(n, snakemake, shares.query("year == @year"))
     demand = pd.read_csv(snakemake.input.heat_demand_nea_at)
     demand = demand.query("year == @year")
     if demand.empty:
@@ -306,7 +322,8 @@ def apply_heat_demand(n: pypsa.Network, snakemake: Snakemake) -> None:
     heat = names.query("carrier != @AGRICULTURE_HEAT").index
     supplied = targets.index[targets > 0]
     p_set = heat_profiles(n, supplied, heat).mul(targets[supplied], axis=1)
-    p_set = p_set.reindex(columns=names.index, fill_value=0.0)
+    # A Load without demand stays static: the PyPSA-DE profile constraint of the
+    # existing boilers divides by the peak of every hourly Load.
     others = n.loads_t.p_set.drop(columns=names.index, errors="ignore")
     n.loads_t.p_set = pd.concat([others, p_set], axis=1)
     n.loads.loc[names.index, "p_set"] = 0.0

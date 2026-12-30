@@ -181,7 +181,7 @@ def heat_demand_at_raster_path(scenario, year):
 
 
 def heat_demand_at_inputs(w):
-    scenario = config_provider("mods", "demand", "update_heat_nea", "scenario")(w)
+    scenario = heat_map_scenario(w)
     return [
         heat_demand_at_raster_path("WEM", 2021),
         heat_demand_at_raster_path(scenario, 2030),
@@ -193,6 +193,7 @@ rule build_heat_demand_at:
     input:
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         heatmaps=heat_demand_at_inputs,
+        code_files=at_code(scripts("pypsa-at/build_heat_demand_at.py")),
     output:
         heat_demand=resources("heat_demand_at.csv"),
     log:
@@ -212,9 +213,40 @@ rule build_heat_demand_at:
         scripts("pypsa-at/build_heat_demand_at.py")
 
 
+def heat_map_scenario(w):
+    return config_provider("mods", "demand", "update_heat_nea", "scenario")(w)
+
+
+rule build_district_heat_potential_at:
+    input:
+        nuts3_shapes=resources("nuts3_shapes.geojson"),
+        heatmap=lambda w: heat_demand_at_raster_path(heat_map_scenario(w), 2050),
+        areas=lambda w: (
+            f"{DISTRICT_HEAT_AT['folder']}/{DISTRICT_HEAT_LAYERS[heat_map_scenario(w)]}.gml"
+        ),
+        networks=f"{DISTRICT_HEAT_AT['folder']}/FW-Netze.csv",
+        code_files=at_code(scripts("pypsa-at/build_district_heat_potential_at.py")),
+    output:
+        potential=resources("district_heat_potential_at.csv"),
+    log:
+        logs("build_district_heat_potential_at.log"),
+    benchmark:
+        benchmarks("build_district_heat_potential_at")
+    threads: 1
+    resources:
+        mem_mb=4000,
+    params:
+        clustering=custom_clustering_at,
+    message:
+        "Building the Austrian district-heat potential per region"
+    script:
+        scripts("pypsa-at/build_district_heat_potential_at.py")
+
+
 rule recalibrate_heat_demand_at:
     input:
         heat_demand=resources("heat_demand_at.csv"),
+        district_heat_potential=resources("district_heat_potential_at.csv"),
         nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         nuts3_shapes=resources("nuts3_shapes.geojson"),
         heating_efficiencies=resources("heating_efficiencies.csv"),
@@ -229,7 +261,7 @@ rule recalibrate_heat_demand_at:
         ],
     output:
         heat_demand=resources("heat_demand_nea_at.csv"),
-        urban_fraction_at=resources("urban_fraction_at.csv"),
+        district_heat_share=resources("district_heat_share_at.csv"),
     log:
         logs("recalibrate_heat_demand_at.log"),
     benchmark:
@@ -253,10 +285,15 @@ rule recalibrate_heat_demand_at:
 
 rule modify_district_heat_share_at:
     input:
-        urban_fraction_at=resources("urban_fraction_at.csv"),
+        district_heat_share_at=resources("district_heat_share_at.csv"),
         district_heat_share=resources("district_heat_share_{horizon}-modified.csv"),
+        # PyPSA-DE reads the unmodified table for the heating stock, so the rows of
+        # the other countries come from it
+        stock=resources("district_heat_share_{horizon}.csv"),
+        code_files=at_code(scripts("pypsa-at/modify_district_heat_share_at.py")),
     output:
         district_heat_share=resources("district_heat_share_{horizon}-modified_at.csv"),
+        stock=resources("district_heat_share_{horizon}-stock_at.csv"),
     log:
         logs("modify_district_heat_share_at_{horizon}.log"),
     benchmark:
@@ -265,7 +302,7 @@ rule modify_district_heat_share_at:
     resources:
         mem_mb=1000,
     message:
-        "Replacing Austrian urban fractions for one planning horizon."
+        "Replacing Austrian district-heat shares for one planning horizon."
     script:
         scripts("pypsa-at/modify_district_heat_share_at.py")
 
@@ -495,3 +532,77 @@ rule build_tyndp_h2_imports_at:
         "Building TYNDP H2 import corridors for {wildcards.horizon}"
     script:
         scripts("pypsa-at/build_tyndp_h2_imports_at.py")
+
+
+# PyPSA-DE patches the following PyPSA-Eur rules in place. PyPSA-AT keeps the
+# PyPSA-Eur rule files unpatched and connects the PyPSA-DE outputs here.
+
+
+rule modify_industry_sector_ratios_at:
+    input:
+        industry_sector_ratios=resources("industry_sector_ratios.csv"),
+        idees=rules.retrieve_jrc_idees.output["directory"],
+        code_files=at_code(scripts("pypsa-at/modify_industry_sector_ratios_at.py")),
+    output:
+        industry_sector_ratios=resources("industry_sector_ratios-modified.csv"),
+    log:
+        logs("modify_industry_sector_ratios_at.log"),
+    resources:
+        mem_mb=1000,
+    params:
+        industry=config_provider(
+            "industry",
+            subset=[
+                "reference_year",
+                "steam_biomass_fraction",
+                "steam_hydrogen_fraction",
+                "steam_electricity_fraction",
+            ],
+        ),
+    script:
+        scripts("pypsa-at/modify_industry_sector_ratios_at.py")
+
+
+use rule build_industry_sector_ratios_intermediate as build_industry_sector_ratios_intermediate_at with:
+    input:
+        **{
+            **rules.build_industry_sector_ratios_intermediate.input,
+            "industry_sector_ratios": rules.modify_industry_sector_ratios_at.output[
+                "industry_sector_ratios"
+            ],
+        },
+
+
+ruleorder: build_industry_sector_ratios_intermediate_at > build_industry_sector_ratios_intermediate
+
+
+use rule build_industrial_production_per_node as build_industrial_production_per_node_at with:
+    input:
+        **{
+            **rules.build_industrial_production_per_node.input,
+            "industrial_production_per_country_tomorrow": resources(
+                "industrial_production_per_country_tomorrow_{horizon}-modified.csv"
+            ),
+        },
+
+
+ruleorder: build_industrial_production_per_node_at > build_industrial_production_per_node
+
+
+use rule build_existing_heating_distribution as build_existing_heating_distribution_at with:
+    input:
+        **{
+            **rules.build_existing_heating_distribution.input,
+            "existing_heating": rules.modify_existing_heating.output[
+                "existing_heating"
+            ],
+            # the heating stock reads the same Austrian shares as the heat Loads
+            "district_heat_share": branch(
+                demand_update_enabled("update_heat_nea"),
+                then=resources("district_heat_share_{horizon}-stock_at.csv"),
+                otherwise=resources("district_heat_share_{horizon}.csv"),
+            ),
+        },
+
+
+ruleorder: build_existing_heating_distribution_at > build_existing_heating_distribution

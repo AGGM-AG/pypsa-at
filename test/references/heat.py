@@ -52,6 +52,11 @@ PJ_TO_TWH = 1 / 3.6
 # households (55.6 TWh) and services (16.4 TWh) in 2021 (F-HT-02-REQ-06 AC3)
 HEAT_MAP_2021_USEFUL_HEAT_TWH = 72.0
 
+# FGW, Gas und Fernwärme in Österreich - Zahlenspiegel 2025 (August 2025), retrieved
+# 2026-10-27: share of dwellings with district heat in 2024 (F-HT-03-REQ-01 AC4).
+# The model has no dwellings; it gives the share of useful heat, services included.
+FGW_2024_DWELLINGS_SHARE = 0.29
+
 # UBA REP-0995 Tab. 14 p. 56, final energy of the sector Gebäude, PJ
 UBA_REP0995_BUILDINGS_PJ: dict[str, dict[int, float]] = {
     "WEM": {2023: 374.0, 2030: 369.0, 2040: 364.0, 2050: 361.0},

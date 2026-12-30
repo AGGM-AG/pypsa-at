@@ -26,6 +26,15 @@ class _IncludeConfig(ConfigModel):
         True,
         description="Whether to integrate the German network development plan dataset.",
     )
+    # --- START: Block Maintained by PyPSA-AT ---
+    # PyPSA-DE adds these projects to the table of PyPSA-Eur in the folder nep.
+    # PyPSA-AT keeps that table unpatched, so they need a key of their own. The
+    # position after nep keeps the order in which duplicates are dropped.
+    nep_pypsa_de: bool = Field(
+        False,
+        description="Whether to integrate the projects of the German network development plan that PyPSA-DE adds (PyPSA-AT).",
+    )
+    # --- END: Block Maintained by PyPSA-AT ---
     manual: bool = Field(
         True,
         description="Whether to integrate the manually added transmission projects. They are taken from the previously existing links_tyndp.csv file.",

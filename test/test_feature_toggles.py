@@ -102,7 +102,10 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_electricity_base_load_at": {"electricity_base_load"},
     "retrieve_energiemosaik_at": {"electricity_base_load"},
     "build_heat_demand_at": {"update_heat_nea"},
+    "build_district_heat_potential_at": {"update_heat_nea"},
     "modify_district_heat_share_at": {"update_heat_nea"},
+    "retrieve_district_heat_areas_transition_2050_90_55_at": {"update_heat_nea"},
+    "retrieve_district_heat_networks_at": {"update_heat_nea"},
     "recalibrate_heat_demand_at": {"update_heat_nea"},
     "retrieve_heat_demand_at": {"update_heat_nea"},
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
@@ -158,6 +161,7 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "nuts3_wind"): "klien_potential_limits",
     ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
     ("compose_network_at", "heat_demand_nea_at"): "update_heat_nea",
+    ("compose_network_at", "district_heat_share_at"): "update_heat_nea",
     ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
     (
         "solve_network_at",
@@ -275,6 +279,12 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "mods/demand/heat_demand.py",
         "apply_heat_demand",
         "heat_demand_nea_at",
+        "update_heat_nea",
+    ),
+    (
+        "mods/demand/heat_demand.py",
+        "apply_heat_demand",
+        "district_heat_share_at",
         "update_heat_nea",
     ),
     (
