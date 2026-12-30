@@ -612,6 +612,38 @@ class TestShares:
         assert set(terms.index) == set(ocgt)
         assert (terms < 0).all()
 
+    def test_biomethane_in_the_distribution_grid_counts_as_green_gas(self):
+        """
+        Verifies F-RG-01-REQ-02: biomethane counts where it enters the grid, and
+        gas between the pressure levels is no production.
+        """
+        n = _eag_network()
+        n.add("Bus", "AT1 low", carrier="gas low pressure", country="AT")
+        n.add("Bus", "AT1 biogas", carrier="biogas", country="AT")
+        ports = {"bus2": "", "bus3": "", "bus4": "", "p_nom": 10}
+        for carrier, bus0, bus1 in [
+            ("biogas to gas", "AT1 biogas", "AT1 low"),
+            ("gas distribution grid", "AT1 gas", "AT1 low"),
+            ("gas distribution compressor", "AT1 low", "AT1 gas"),
+        ]:
+            n.add(
+                "Link", f"AT1 {carrier}", bus0=bus0, bus1=bus1, carrier=carrier, **ports
+            )
+        n.optimize.create_model()
+        eag.constraint_domestic_fuels(n, _snakemake(_mods()), 2030)
+        con = n.model.constraints["GlobalConstraint-green-gas-production-AT-2030"]
+        terms = pd.Series(
+            con.lhs.coeffs.values.ravel(), index=con.lhs.vars.values.ravel()
+        )
+        labels = n.model.variables["Link-p"].labels
+        signs = {
+            name: terms.get(int(label), 0) > 0
+            for name in n.links.index
+            for label in labels.sel(name=name).values.ravel()
+            if int(label) in terms.index
+        }
+        assert signs == {"AT1 biogas to gas": True, "AT1 OCGT": False}
+
     def test_domestic_fuels_without_fuel_use_stops_the_run(self):
         n = _eag_network()
         n.remove("Link", "AT1 OCGT")

@@ -730,9 +730,9 @@ capacity, costs and age can be attached to it.
 
 **Description.**
 Each Austrian region has a low-pressure gas bus. A low-pressure link connects the regional gas
-bus with it and supplies the distribution grid; households, services and small businesses take
-their gas from the low-pressure bus, while large industry connected to high pressure or
-transmission takes it from the regional gas bus. The optimiser must keep the capacity that the
+bus with it and supplies the distribution grid. Decentral gas heating, i.e. gas boilers and micro-CHP
+of households, services and small businesses, takes its gas from the low-pressure bus. All industry,
+power plants and district heating plants take it from the regional gas bus. The optimiser must keep the capacity that the
 consumers on the low-pressure bus need. Gas flows from high to low pressure without compression.
 Feeding gas back from the low-pressure bus to the regional gas bus needs a compressor, which is its
 own link with an investment cost and electricity use. Biomethane from upgrading enters at the
@@ -754,13 +754,19 @@ vintages and decommissioning in [F-GG-09-REQ-03](#f-gg-09-req-03--distribution-g
 6. Synthetic methane and BioSNG enter at the regional gas bus. [T]
 
 **Rationale and sources.** Upstream has no gas distribution component. The distribution
-grid is therefore modelled as a low-pressure link per region.
+grid is therefore modelled as a low-pressure link per region. The consumer groups follow an AGGM
+decision (2026-12-29): the model has no split of industry by pressure level, so all industry counts
+as connected to high pressure or transmission.
 
 **Depends on.** [F-GG-17-REQ-01](#f-gg-17-req-01--no-gas-demand-in-regions-without-a-gas-grid); §4.7 Heat sector, §4.8 Industry demand (consumer groups).
 Research check, done before implementation: investment cost and electricity use of a small
 compressor station from distribution to transmission pressure, if possible from AGGM. The entry "CH4 (g)
 fill compressor station" of the technology data does not fit: it is scaled from a hydrogen compressor
 for a 6 GW pipeline.
+
+**Temporary exception.** Lungau (AT321) and Osttirol (AT333) have no corridor to the Austrian gas grid. Until
+[F-GG-17-REQ-01](#f-gg-17-req-01--no-gas-demand-in-regions-without-a-gas-grid) removes their gas demand, they have no low-pressure bus, and their decentral gas
+heating stays on the regional gas bus with the electricity-grid stand-in.
 
 **External dependencies and stakeholders.** Austrian DSOs; AGGM (distribution areas).
 
@@ -782,8 +788,9 @@ transmission. The model therefore depicts the distribution grid as its own cost 
 Austria, carried by the low-pressure link of [F-GG-09-REQ-01](#f-gg-09-req-01--low-pressure-methane-distribution-grid), at a level that matches a ground
 truth. The comparison of the cost level and of the distribution share with the AGGM ONE100
 study, and the licence clearance of the ONE100 data, are specified in [F-TC-05-REQ-01](technology-costs.md#f-tc-05-req-01--distribution-grid-costs-match-a-ground-truth-for-gas-and-electricity). Consumers
-pay for the pressure levels they use: households, services and small businesses carry the
-low-pressure grid; large industry connected to high pressure or transmission does not.
+pay for the pressure levels they use: decentral gas heating carries the low-pressure grid; industry,
+power plants and district heating plants do not. The existing grid is a sunk investment and pays operation
+and maintenance only; reinvested capacity also pays the annuity of its investment.
 
 **Acceptance criteria.**
 1. Austrian gas distribution grid costs are a separate, reported cost item, carried by the
@@ -791,6 +798,8 @@ low-pressure grid; large industry connected to high pressure or transmission doe
    electricity-grid stand-in on Austrian decentral gas boilers and micro-CHP is removed, so gas
    heating pays its distribution grid once. [T]
 2. Each gas consumer group carries the costs of the pressure levels it uses. [T]
+3. Existing capacity carries operation and maintenance costs only; reinvested capacity carries
+   operation and maintenance costs and the annuity of its investment. [T]
 
 **Rationale and sources.** Upstream adds the electricity distribution grid cost, times a factor,
 to decentral gas boilers and micro-CHP only, and industry and other consumers carry none.
@@ -835,7 +844,9 @@ to this link.
 
 **Rationale and sources.** The low-pressure link gets regional brownfield vintages, binned like
 power plants; the vintage heuristic resembles the one used for existing wind capacities. AGGM
-holds data on the age of the distribution grids per region.
+holds data on the age of the distribution grids per region. Until AGGM delivers them, a public estimate
+stands in: the capacity of the decentral gas boilers per region, with an assumed age distribution that is
+older in the east than in the west. The estimate does not prove criterion 1.
 
 **Depends on.** [F-GG-09-REQ-01](#f-gg-09-req-01--low-pressure-methane-distribution-grid); [F-GG-09-REQ-02](#f-gg-09-req-02--distribution-grid-costs-and-their-allocation) (reinvestment cost); [F-GG-11-REQ-01](#f-gg-11-req-01--pipeline-build-years-and-costs). Research check: base-year
 low-pressure capacity and age per region from AGGM data, and the reinvestment cost per

@@ -9,7 +9,13 @@ from pathlib import Path
 import pandas as pd
 from pypsa import NetworkCollection
 
-from evals.constants import BusCarrier, DataModel, Group, TradeTypes
+from evals.constants import (
+    GAS_LOW_PRESSURE,
+    BusCarrier,
+    DataModel,
+    Group,
+    TradeTypes,
+)
 from evals.constants import DataModel as DM
 from evals.fileio import Exporter
 from evals.stats import collect_myopic_statistics
@@ -565,6 +571,31 @@ def simple_residual_load(
     exporter.export(result_path, config["global"]["subdir"])
 
 
+def drop_absent_low_pressure(
+    nc: NetworkCollection, bus_carrier: list[str]
+) -> list[str]:
+    """
+    Leave out the low-pressure gas buses in runs without a gas distribution grid.
+
+    The statistics of PyPSA raise an error for a bus carrier the network lacks.
+
+    Parameters
+    ----------
+    nc
+        The loaded networks.
+    bus_carrier
+        Bus carriers of a view.
+
+    Returns
+    -------
+    :
+        The bus carriers to evaluate.
+    """
+    if any(GAS_LOW_PRESSURE in set(n.buses.carrier) for _, n in nc.networks.items()):
+        return bus_carrier
+    return [carrier for carrier in bus_carrier if carrier != GAS_LOW_PRESSURE]
+
+
 def _parse_view_config_items(nc: NetworkCollection, config: dict) -> tuple:
     """
     Parse and extract view configuration items for statistics collection.
@@ -600,6 +631,8 @@ def _parse_view_config_items(nc: NetworkCollection, config: dict) -> tuple:
     bus_carrier = (
         config["view"]["bus_carrier"] or None
     )  # replace '' by None because TOML has no None type
+    if isinstance(bus_carrier, list):
+        bus_carrier = drop_absent_low_pressure(nc, bus_carrier)
     transmission_techs = get_transmission_techs(nc, bus_carrier)
     transmission_comps = [comp for comp, carr in transmission_techs]
     transmission_carrier = [carr for comp, carr in transmission_techs]

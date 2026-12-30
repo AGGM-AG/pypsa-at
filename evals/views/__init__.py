@@ -36,6 +36,7 @@ from evals.views.demand import (
     view_demand_heat_system,
     view_demand_heat_total,
 )
+from evals.views.distribution_grids import view_distribution_grids
 from evals.views.sankey import view_sankey
 
 __all__ = [
@@ -65,6 +66,8 @@ __all__ = [
     "view_timeseries_methane",
     "view_timeseries_electricity",
     "view_timeseries_carbon",
+    # distribution grids
+    "view_distribution_grids",
     # energy flow
     "view_sankey",
     # residual load
