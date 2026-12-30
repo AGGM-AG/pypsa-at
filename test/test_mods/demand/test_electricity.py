@@ -243,6 +243,12 @@ def test_split_deducts_road_electricity_after_2018(unsplit, energy_totals):
     assert energy.to_dict() == pytest.approx({"AT111": 19.0, "DE1": 19.5})
 
 
+def test_split_ignores_numerical_errors_below_zero(unsplit, energy_totals):
+    energy_totals.loc["DE1", "electricity rail"] = -1e-9
+    el.base_load_load_splitting(unsplit, energy_totals, load_year=2013)
+    assert (unsplit.loads_t.p_set["DE1 electricity for rail"] == 0).all()
+
+
 def test_split_stops_on_negative_sectoral_energy(unsplit, energy_totals):
     energy_totals.loc["DE1", "electricity services space"] = 4.0
     with pytest.raises(ValueError, match="DE1 'electricity for services' -1.400 TWh"):

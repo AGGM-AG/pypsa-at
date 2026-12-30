@@ -28,6 +28,9 @@ logger = logging.getLogger(__name__)
 #: Last load year whose measured load holds no relevant EV charging.
 LAST_LOAD_YEAR_WITHOUT_EVS = 2018
 
+#: Negative sectoral energy in TWh (1 MWh) that counts as a numerical error.
+NEGATIVE_ENERGY_TOLERANCE = 1e-6
+
 
 def base_load_year(n: pypsa.Network, load: dict[str, Any]) -> int:
     """
@@ -65,8 +68,8 @@ def _sectoral_energies(pwet: pd.DataFrame) -> pd.DataFrame:
     Raises
     ------
     ValueError
-        If a sectoral energy is negative, because the source data are then
-        inconsistent.
+        If a sectoral energy is negative beyond numerical errors, because the
+        source data are then inconsistent.
     """
     energies = pd.DataFrame(
         {
@@ -85,14 +88,14 @@ def _sectoral_energies(pwet: pd.DataFrame) -> pd.DataFrame:
             "agriculture electricity": pwet["total agriculture electricity"],
         }
     )
-    negative = energies.stack().loc[lambda energy: energy < 0]
+    negative = energies.stack().loc[lambda energy: energy < -NEGATIVE_ENERGY_TOLERANCE]
     if not negative.empty:
         amounts = ", ".join(
             f"{node} '{carrier}' {energy:.3f} TWh"
             for (node, carrier), energy in negative.items()
         )
         raise ValueError(f"Negative sectoral electricity in the base load: {amounts}")
-    return energies
+    return energies.clip(lower=0)
 
 
 def _deduct_road_electricity(
