@@ -67,6 +67,7 @@ sync-locks = """
 # offline so no GitHub token is needed.
 zizmor = "zizmor --offline --min-severity medium --min-confidence high ."
 check-upstream-edits = "python utils/check_upstream_edits.py"
+import-pypsa-de = "python utils/import_pypsa_de.py"
 
 # Coding conventions (F-EQ-20): complexity of changed functions, imports of mods/
 check-complexity = "complexipy --diff origin/main"
