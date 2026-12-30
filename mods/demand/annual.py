@@ -32,9 +32,10 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
     """
     Apply configured TWh/a totals as flat weighted Load power.
 
-    The prepared CSV is filtered to the current planning year, mapped to Load
-    carriers, aggregated by region and carrier, and written to static or
-    dynamic ``p_set`` depending on how the matching Load is represented.
+    The prepared CSV holds every planning horizon. It is filtered to the current
+    one, mapped to Load carriers, aggregated by region and carrier, and written
+    to static or dynamic ``p_set`` depending on how the matching Load is
+    represented.
 
     Parameters
     ----------
@@ -52,34 +53,19 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
     Raises
     ------
     ValueError
-        If a carrier has no Load mapping, a positive target has no Load or a
-        Load without energy in its profile, or a target matches several Loads.
+        If the horizon has no totals, a carrier has no Load mapping, a positive
+        target has no Load or a Load without energy in its profile, or a target
+        matches several Loads.
     """
-    cfg = snakemake.params.annual_demand_overrides
-    year = int(snakemake.wildcards.horizon)
-    if not cfg["enable"] or year not in cfg["target_years"]:
+    updates = snakemake.params.mods["demand"]
+    settings = updates["annual_demand_overrides"]
+    if not (updates["enable"] and settings["enable"]):
         return
 
     totals = pd.read_csv(snakemake.input.annual_demand_overrides)
-    totals = totals[totals["year"].eq(year)]
-    mapping = snakemake.params.carrier_to_load_mapping
-
-    pairs = set(zip(totals["sector"], totals["carrier"]))
-    unmapped = sorted(p for p in pairs if p[1] not in mapping.get(p[0], {}))
-    if unmapped:
-        raise ValueError(
-            f"No demand.carrier_to_load_mapping entry for {unmapped} "
-            "(F-IN-01-REQ-04 criterion 1)."
-        )
-    totals["load_carrier"] = [
-        mapping[sector][carrier]
-        for sector, carrier in zip(totals["sector"], totals["carrier"])
-    ]
-
-    targets = totals.groupby(
-        ["region", "load_carrier"],
-        as_index=False,
-    )["value_TWh"].sum()
+    targets = load_targets(
+        totals, int(snakemake.wildcards.horizon), settings["carrier_to_load_mapping"]
+    )
 
     load_regions = region_by_load(n)
     total_weight = n.snapshot_weightings["generators"].sum()
@@ -107,6 +93,41 @@ def apply_annual_demand_overrides(n: pypsa.Network, snakemake: Snakemake) -> Non
         n.loads_t.p_set.loc[:, dynamic_names] *= factor
         n.loads.loc[dynamic_names, "p_set"] = 0.0
         n.loads.loc[names.difference(dynamic_names), "p_set"] = value / total_weight
+
+
+def load_targets(totals: pd.DataFrame, year: int, mapping: dict) -> pd.DataFrame:
+    """
+    Return the annual target of every region and Load carrier in one horizon.
+
+    Parameters
+    ----------
+    totals
+        Annual totals per year, region and demand carrier.
+    year
+        Planning horizon.
+    mapping
+        Demand carrier -> Load carrier.
+
+    Returns
+    -------
+    :
+        Columns region, load_carrier and value_TWh.
+
+    Raises
+    ------
+    ValueError
+        If the horizon has no totals or a carrier has no Load mapping.
+    """
+    totals = totals.query("year == @year")
+    if totals.empty:
+        raise ValueError(f"The annual demand totals have no rows for {year}.")
+    if unmapped := sorted(set(totals["carrier"]) - set(mapping)):
+        raise ValueError(
+            "No mods.demand.annual_demand_overrides.carrier_to_load_mapping entry "
+            f"for {unmapped} (F-IN-01-REQ-04 criterion 1)."
+        )
+    totals = totals.assign(load_carrier=totals["carrier"].map(mapping))
+    return totals.groupby(["region", "load_carrier"], as_index=False)["value_TWh"].sum()
 
 
 def check_target_loads(

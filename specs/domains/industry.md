@@ -30,7 +30,7 @@
 | [F-IN-10-REQ-01](#f-in-10-req-01--austrian-industry-is-distributed-by-site-data) | Austrian industry demand is distributed to NUTS3 by plant sites, weighted by energy use; LFiP and AIT keys can be selected once implemented. |
 | [F-IN-10-REQ-02](#f-in-10-req-02--the-austrian-site-distribution-stays-constant) | Every horizon uses the base-year distribution of each Austrian industry sector. |
 | [F-IN-10-REQ-03](#f-in-10-req-03--industry-outside-austria-keeps-the-site-based-key) | Outside Austria, industry is distributed by the upstream site-based key, with a documented exception list of nodes with explicit shares. |
-| [F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-built-reproducibly-from-a-versioned-archive) | The NEFI Excel and IAMC files live in one versioned archive; a deterministic script builds the IAMC data; the workflow reads the archive. |
+| [F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-one-documented-iamc-table-in-the-repository) | The NEFI values for POI and ZEM are one IAMC table in the repository; a deterministic script converts the workbook of AIT, which is not public. |
 | [F-IN-12-REQ-01](#f-in-12-req-01--a-carrier-gets-a-for-industry-bus-only-for-a-stated-reason) | A carrier gets a `for industry` bus only where a CC option, CO2 attribution or on-site supply attaches to it. |
 | [F-IN-12-REQ-02](#f-in-12-req-02--low-temperature-heat-for-industry-is-district-heat-delivered-to-sites) | Low-temperature heat for industry is district heat delivered to industrial sites; ambient heat is not part of it. |
 | [F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked) | Solid biomass for industry contains no combustible waste; the fossil CO2 of waste burnt behind the gate is booked as an emission. |
@@ -119,14 +119,14 @@ Medium: independent test data.
 **User story.** As an external researcher, I want each run to state which industry data
 versions it used, so that I can reproduce it.
 
-**Description.** Every industry dataset (NEA, Energiebilanz items, NEFI archive, FfE
+**Description.** Every industry dataset (NEA, Energiebilanz items, NEFI table, FfE
 profiles, AGGM profile aggregates, site keys) has a pinned version with an archive row in
 the dataset registry ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)). A new NEA edition, in particular NEA 2025 after its release, and a new
-NEFI archive version enter only by a deliberate version bump. The base year uses the latest
+NEFI table version enter only by a deliberate version bump. The base year uses the latest
 published and pinned NEA. The dataset versions of a run are recorded in `n.meta["data"]`.
 
 **Acceptance criteria.**
-1. A version bump of the NEA or the NEFI archive comes with a diff of the Austrian totals per
+1. A version bump of the NEA or the NEFI table comes with a diff of the Austrian totals per
    carrier and sector. [I]
 
 **Benefit / effort.** Low: reproducibility without effect on results. Low: registry rows and one
@@ -380,14 +380,16 @@ the guard and their tests.
 an Austrian scenario, so that hydrogen and gas demand reflect Austrian industry plans.
 
 **Description.** After the base year, the final energy of each Austrian industry sector and
-carrier follows the NEFI scenario named in the configuration (BAU, POI or ZEM); the baseline
-uses POI. The shift to
+carrier follows the NEFI scenario named in the configuration (POI or ZEM); the baseline
+uses POI. BAU is not part of the data; selecting it stops the build. The shift to
 best-in-class final energy carriers comes from NEFI. The Austrian industry Loads of every
 horizon are set late in the workflow from the NEFI final energy per sector and carrier,
 distributed to regions by [F-IN-10](../FEATURE-MAP.md#f-in-10), as the base year is set from the NEA. NEFI gives
 national values: each Bundesland keeps its 2025 share per sector and carrier, and a carrier the
-sector did not use in 2025 takes the Bundesland's share of the sector's total energy. Items on the
-gate boundary that NEFI does not report follow the sector's NEFI energy use. In all this the upstream
+sector did not use in 2025 takes the Bundesland's share of the sector's total energy. NEFI coal for
+steel contains the input of coke ovens and blast furnaces, and NEFI gas for chemicals the feedstock gas,
+so neither is added again. Oil feedstock follows its own NEFI row; NEFI reports it for POI only, and ZEM
+uses the same row. Solar heat is produced behind the gate and is no Load. In all this the upstream
 production chain is not modified for Austria, so its heuristics (sector ratios, by-product
 netting) do not reach the Austrian Loads. The path is set per sector, not per region. NEFI
 is the only path source for Austria: the EU-wide industry path keys of the configuration
@@ -402,13 +404,14 @@ and 2030 never reflect a change in data boundary.
 NEFI values enter unscaled. The NEFI and NEA levels differ in the base year (industrial
 electricity 2025: NEFI POI 32.9 TWh, Energiebilanz 25.8 TWh), so part of the change from 2025 to
 2030 is a difference between the sources; it is reported ([F-IN-01-REQ-09](#f-in-01-req-09--nefi-2025-is-a-validation-check-of-the-base-year)) and not corrected.
-The only conversion of a NEFI value is the one to the plant gate: where NEFI electricity includes
-autoproduction, the base-year autoproduction ([F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)) is deducted as a constant in every
+Until [F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate) and [F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked) are built, every horizon counts
+autoproduction and combustible waste as the base year does. The only later conversion of a NEFI value is
+the one to the plant gate: where NEFI electricity includes autoproduction, the base-year autoproduction ([F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)) is deducted as a constant in every
 horizon.
 
 **Acceptance criteria.**
-1. One configuration key selects the NEFI scenario by its short name (BAU, POI, ZEM); the
-   default is POI. [T]
+1. One configuration key selects the NEFI scenario by its short name (POI, ZEM); the
+   default is POI, and a scenario or horizon that the data do not have stops the build. [T]
 2. Austrian final energy per sector and carrier in each horizon equals the NEFI value of the
    chosen scenario, apart from combustible waste ([F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked)), the conversion to
    the plant gate and the configured scaling of
@@ -825,31 +828,35 @@ heuristic places industry that is not there; each exception states its source.
 **Benefit / effort.** Low: it moves industry between few non-Austrian nodes. Low: an exception
 list.
 
-### F-IN-11-REQ-01 — The NEFI data are built reproducibly from a versioned archive
+### F-IN-11-REQ-01 — The NEFI data are one documented IAMC table in the repository
 
 | Region | Obligation | Verification | Traces |
 |---|---|---|---|
-| AT | MUST | [T] | [F-IN-11](../FEATURE-MAP.md#f-in-11), [F-IN-05](../FEATURE-MAP.md#f-in-05), [F-DA-02](../FEATURE-MAP.md#f-da-02) |
+| AT | MUST | [T] [I] | [F-IN-11](../FEATURE-MAP.md#f-in-11), [F-IN-05](../FEATURE-MAP.md#f-in-05), [F-DA-02](../FEATURE-MAP.md#f-da-02) |
 
-**User story.** As an external researcher, I want the NEFI data to come from a versioned
-archive and a deterministic build, so that the Austrian path is reproducible.
+**User story.** As an external researcher, I want the NEFI data as an open table with the script that
+made it, so that I can check the Austrian path.
 
-**Description.** The NEFI Excel files and the IAMC results are one versioned Zenodo archive.
-One deterministic Python script in PyPSA-AT, based on inwe-boku/ESM_scenario_preprocessing,
-builds the IAMC data from the Excel files without LLM processing at run time. The archive
-source reads the IAMC file directly. File names carry the data version. The yaml
-description of the IAMC variables follows later; the build does not depend on it.
+**Description.** The NEFI values the model reads are one table in the IAMC layout,
+`data/pypsa-at/nefi.csv`: final energy per sector and carrier, oil feedstock and steel production per
+route for POI and ZEM. AIT provides them as an Excel workbook that is not public. One deterministic
+Python script in PyPSA-AT, based on infra-ensure/ESM_scenario_preprocessing, converts the workbook; it
+stops on unknown labels and on sectors whose carriers miss their total. No rule runs it: AGGM runs it by
+hand for a new edition. For chemicals in POI the table takes the values of the workbook's `test` sheet,
+because the sector table breaks after 2025 and does not add up with the other sectors.
+
+AIT allowed the publication of the figures in writing and named no licence. Until AIT and
+Montanuniversität Leoben answer, the registry marks the table as `permission requested` without
+commercial use.
 
 **Acceptance criteria.**
-1. Building from the Excel files reproduces the archived IAMC file. [T]
-2. The NEFI dataset has a pinned archive row in the dataset registry ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned)). [T]
-3. Scenario names in the data are the short names BAU, POI, ZEM. [T]
-
-**Depends on.** Research check: the Zenodo archive of the updated NEFI data (not yet created),
-done before implementation.
+1. Converting the workbook reproduces the table in the repository; the pull request of an edition states
+   the result. [I]
+2. The NEFI table has a row in the dataset registry with its licence status ([F-DA-04-REQ-01](data.md#f-da-04-req-01--the-documentation-lists-every-data-source-pypsa-at-adds-from-the-at-registry)). [T]
+3. Scenario names in the data are the short names POI and ZEM, and each covers all 13 sectors. [T]
 
 **Benefit / effort.** Low: reproducibility of the NEFI input without effect on results. Medium:
-a deterministic build script and the archive.
+a deterministic build script.
 
 ### F-IN-12-REQ-01 — A carrier gets a `for industry` bus only for a stated reason
 
@@ -1196,8 +1203,8 @@ Low: one report.
 | Statistik Austria Energiebilanz Österreich, 1970–2025, published 2026-10-30 | Non-energy use, blast-furnace and coke-oven input, autoproducer input and output per Bundesland ([F-IN-01-REQ-07](#f-in-01-req-07--the-austrian-base-year-comes-from-the-nea-on-the-gate-boundary), [F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate), [F-IN-07-REQ-02](#f-in-07-req-02--ammonia-and-plants-with-on-site-reforming-are-counted-at-the-gate), [F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)) | 2026-11-10 |
 | Eurostat `nrg_bal_c`, dataset 2026-08-27, latest year 2024 | AT 2024: FC_IND_E 287,858 TJ; FC_IND_NE 75,870 TJ (of which gas 11,031 TJ); TI_BF_E 71,132 TJ; FC_IND_CPC_E gas 17,306 TJ ([F-IN-01-REQ-07](#f-in-01-req-07--the-austrian-base-year-comes-from-the-nea-on-the-gate-boundary)) | 2026-11-10 |
 | IEA / OECD / Eurostat Energy Statistics Manual, 2005, ch. 3, pp. 66–67 | Methane used as feedstock for ammonia and methanol is non-energy use ([F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate)) | 2026-11-10 |
-| NEFI modelling results, updated version; shared with AGGM by e-mail, with written permission to use them in PyPSA-AT; to be published as a new Zenodo archive holding the Excel file and the processed IAMC CSV; supersedes *Pathway to Industrial Decarbonisation*, Nov 2022, Zenodo 10.5281/zenodo.14130568 | Scenarios BAU, POI, ZEM per sector and carrier to 2050 ([F-IN-01-REQ-09](#f-in-01-req-09--nefi-2025-is-a-validation-check-of-the-base-year), [F-IN-05-REQ-01](#f-in-05-req-01--the-austrian-path-follows-the-nefi-scenario-chosen-in-the-configuration), [F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-built-reproducibly-from-a-versioned-archive)) | 2026-11-10 |
-| inwe-boku/ESM_scenario_preprocessing, MIT, last push 2026-11-10 | Base of the NEFI build step, Excel to IAMC ([F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-built-reproducibly-from-a-versioned-archive)) | 2026-11-10 |
+| NEFI modelling results of AIT, updated version of 2026-08-31; Excel workbook shared with AGGM and not public, publication of the figures allowed in writing, licence not stated; supersedes *Pathway to Industrial Decarbonisation*, Nov 2022, Zenodo 10.5281/zenodo.14130568 | Scenarios POI and ZEM per sector and carrier to 2050 ([F-IN-01-REQ-09](#f-in-01-req-09--nefi-2025-is-a-validation-check-of-the-base-year), [F-IN-05-REQ-01](#f-in-05-req-01--the-austrian-path-follows-the-nefi-scenario-chosen-in-the-configuration), [F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-one-documented-iamc-table-in-the-repository)) | 2026-11-10 |
+| infra-ensure/ESM_scenario_preprocessing (formerly inwe-boku), MIT, pull requests 28 and 29 | Base of the NEFI build step, Excel to IAMC ([F-IN-11-REQ-01](#f-in-11-req-01--the-nefi-data-are-one-documented-iamc-table-in-the-repository)) | 2026-11-10 |
 | JRC-IDEES 2023, `2023-v1`, CC BY 4.0, DOI 10.2905/JRC.JPXYRT8 | Production and sector ratios outside Austria ([F-IN-05-REQ-02](#f-in-05-req-02--production-outside-austria)) | 2026-11-10 |
 | Hotmaps industrial sites, `version-1.1`, CC BY 4.0, ETS/E-PRTR 2014 | Distribution key outside Austria ([F-IN-10-REQ-03](#f-in-10-req-03--industry-outside-austria-keeps-the-site-based-key)) | 2026-11-10 |
 | EEA Industrial Emissions Directive and E-PRTR, ver. 16.0, 2026-02-20, CC BY 4.0 | Candidate key outside Austria ([F-IN-10-REQ-03](#f-in-10-req-03--industry-outside-austria-keeps-the-site-based-key)) | 2026-11-10 |

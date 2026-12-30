@@ -14,7 +14,7 @@ from mods.demand.annual import apply_annual_demand_overrides
 from mods.utils import network_config
 from test.conftest import require_config
 
-MAPPING = {"industry": {"electricity": "industry electricity", "methane": "gas"}}
+MAPPING = {"electricity": "industry electricity", "methane": "gas"}
 
 # Provisional tolerance of the base-year checks per carrier and Bundesland until
 # VC fixes it (F-VC-05-REQ-05); owner decision D5 on #272.
@@ -77,15 +77,22 @@ def network(weightings: list[float], dynamic: bool) -> pypsa.Network:
     return n
 
 
-def apply(n, tmp_path, rows: list[dict]):
+def apply(n, tmp_path, rows: list[dict], horizon: int = 2025):
     path = tmp_path / "overrides.csv"
     pd.DataFrame(rows).to_csv(path, index=False)
     snakemake = SimpleNamespace(
         params=SimpleNamespace(
-            annual_demand_overrides={"enable": True, "target_years": [2025]},
-            carrier_to_load_mapping=MAPPING,
+            mods={
+                "demand": {
+                    "enable": True,
+                    "annual_demand_overrides": {
+                        "enable": True,
+                        "carrier_to_load_mapping": MAPPING,
+                    },
+                }
+            }
         ),
-        wildcards=SimpleNamespace(horizon="2025"),
+        wildcards=SimpleNamespace(horizon=str(horizon)),
         input=SimpleNamespace(annual_demand_overrides=path),
     )
     apply_annual_demand_overrides(n, snakemake)
@@ -172,8 +179,39 @@ def test_profile_without_energy_stops(tmp_path):
 
 def test_unmapped_carrier_stops(tmp_path):
     n = network([1.0, 1.0], dynamic=False)
-    with pytest.raises(ValueError, match="No demand.carrier_to_load_mapping entry"):
+    with pytest.raises(ValueError, match="carrier_to_load_mapping entry"):
         apply(n, tmp_path, [row("plasma", 1.0)])
+
+
+def test_horizon_without_totals_stops(tmp_path):
+    """
+    A horizon never keeps the upstream Loads silently.
+
+    Verifies F-IN-05-REQ-01.
+    """
+    n = network([1.0, 1.0], dynamic=False)
+    with pytest.raises(ValueError, match="no rows for 2030"):
+        apply(n, tmp_path, [row("methane", 1.0)], horizon=2030)
+
+
+@pytest.mark.parametrize("dynamic", [True, False], ids=["profile", "flat"])
+def test_upstream_path_does_not_reach_the_loads(tmp_path, dynamic):
+    """
+    Whatever energy the EU-wide path gives a Load, the total replaces it.
+
+    Verifies F-IN-05-REQ-01.
+    """
+    loads = []
+    for upstream in (1.0, 5.0):
+        n = network([4380.0] * 2, dynamic)
+        n.loads["p_set"] = upstream
+        n.loads_t.p_set *= upstream
+        apply(n, tmp_path, [row("electricity", 3.0), row("methane", 0.0)])
+        loads.append(annual_energy(n))
+    assert loads[0].to_dict() == pytest.approx(loads[1].to_dict())
+    assert loads[0].to_dict() == pytest.approx(
+        {"AT111 industry electricity": 3.0, "AT111 gas": 0.0}
+    )
 
 
 def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
@@ -229,8 +267,9 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
     The expected values come from the Energiebilanz, not from the NEA tables
     the build script reads, nor from its output.
     """
+    require_config(nc, "mods", "demand", enable=False)
     override_config = require_config(
-        nc, "industry", "annual_demand_overrides", enable=False
+        nc, "mods", "demand", "annual_demand_overrides", enable=False
     )
     data = require_config(nc, "data", "energiebilanz-at")
     path = (
@@ -245,7 +284,7 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
 
     checked = False
     for year, n in nc.networks.items():
-        if int(year) not in override_config["target_years"]:
+        if int(year) != override_config["base_year"]:
             continue
         expected = reference(energiebilanz, int(year))
         actual = model_loads(n).reindex(expected.index, fill_value=0.0)
@@ -271,4 +310,51 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
             assert off.empty, f"{year}: deviation above {REFERENCE_RTOL:.0%}:\n{off}"
         checked = True
 
-    assert checked, "No network for the configured target years."
+    assert checked, "No network for the base year."
+
+
+# NEFI carrier -> Austrian industry Load carrier, written for this test
+# independently of the build script. Solar heat is produced behind the gate.
+NEFI_LOADS = {
+    "Electricity": "industry electricity",
+    "Methane": "gas for industry",
+    "Hydrogen": "H2 for industry",
+    "Biomass": "solid biomass for industry",
+    "Waste": "solid biomass for industry",
+    "District Heating": "low-temperature heat for industry",
+    "Coal and Coke": "coal for industry",
+    "Oil": "naphtha for industry",
+    "Oil Feedstock": "naphtha for industry",
+}
+
+
+def nefi_reference(table: pd.DataFrame, scenario: str, year: int) -> pd.Series:
+    """National energy per Load carrier (TWh); oil feedstock always from POI."""
+    carrier = table["variable"].str.split("|").str[-1]
+    feedstock = carrier.eq("Oil Feedstock")
+    rows = table[
+        table["variable"].str.startswith("Demand|Industry|")
+        & table["scenario"].eq(scenario).where(~feedstock, table["scenario"].eq("POI"))
+    ]
+    return rows.groupby(carrier.map(NEFI_LOADS))[str(year)].sum()
+
+
+@pytest.mark.AT
+def test_austrian_industry_loads_follow_the_nefi_scenario(nc, project_root):
+    """
+    Every horizon after the base year carries the NEFI energy per Load carrier.
+
+    Verifies F-IN-05-REQ-01.
+    """
+    require_config(nc, "mods", "demand", enable=False)
+    settings = require_config(
+        nc, "mods", "demand", "annual_demand_overrides", enable=False
+    )
+    table = pd.read_csv(project_root / "data" / "pypsa-at" / "nefi.csv")
+    later = [y for y in nc.networks if int(y) > settings["base_year"]]
+    assert later, "No network after the base year."
+    for year in later:
+        expected = nefi_reference(table, settings["scenario"], int(year))
+        actual = model_loads(nc.networks[year]).groupby(level=1).sum()
+        actual = actual.reindex(expected.index, fill_value=0.0)
+        assert actual.to_dict() == pytest.approx(expected.to_dict(), abs=1e-3), year

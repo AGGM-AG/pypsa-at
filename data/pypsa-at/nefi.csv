@@ -1,0 +1,242 @@
+model,scenario,region,variable,unit,2025,2030,2035,2040,2045,2050
+NEFI,POI,Austria,Demand|Industry|Chemicals|Biomass,TWh/yr,0.705312,0.440320,0.880640,1.761280,3.522560,3.522560
+NEFI,POI,Austria,Demand|Industry|Chemicals|Coal and Coke,TWh/yr,0.239938,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Chemicals|District Heating,TWh/yr,0.696575,0.709470,0.720751,0.726601,0.730306,0.731640
+NEFI,POI,Austria,Demand|Industry|Chemicals|Electricity,TWh/yr,5.489329,6.302723,7.169360,8.051222,8.980089,9.924564
+NEFI,POI,Austria,Demand|Industry|Chemicals|Hydrogen,TWh/yr,0.000000,1.875994,2.827994,4.962992,6.866992,8.021985
+NEFI,POI,Austria,Demand|Industry|Chemicals|Methane,TWh/yr,8.624583,8.097691,7.943471,5.393511,4.600446,2.154368
+NEFI,POI,Austria,Demand|Industry|Chemicals|Oil,TWh/yr,0.121105,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Chemicals|Oil Feedstock,TWh/yr,13.300000,12.769500,10.626213,8.628241,5.149369,0.884644
+NEFI,POI,Austria,Demand|Industry|Chemicals|Solar Thermal,TWh/yr,0.011795,0.019577,0.028265,0.037737,0.048141,0.059525
+NEFI,POI,Austria,Demand|Industry|Chemicals|Waste,TWh/yr,0.690780,0.729318,0.769592,0.807641,0.847053,0.887810
+NEFI,POI,Austria,Demand|Industry|Construction|Biomass,TWh/yr,0.406949,0.541562,0.691246,0.854152,1.031596,1.181148
+NEFI,POI,Austria,Demand|Industry|Construction|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Construction|District Heating,TWh/yr,0.053633,0.056892,0.060314,0.063588,0.066997,0.070541
+NEFI,POI,Austria,Demand|Industry|Construction|Electricity,TWh/yr,0.798547,1.000103,1.220808,1.454839,1.708248,1.982201
+NEFI,POI,Austria,Demand|Industry|Construction|Hydrogen,TWh/yr,0.000000,0.025220,0.053429,0.084473,0.118710,0.206432
+NEFI,POI,Austria,Demand|Industry|Construction|Methane,TWh/yr,0.287945,0.272592,0.219098,0.158108,0.093253,0.014958
+NEFI,POI,Austria,Demand|Industry|Construction|Oil,TWh/yr,1.799915,1.560608,1.322984,1.045283,0.732370,0.381373
+NEFI,POI,Austria,Demand|Industry|Construction|Solar Thermal,TWh/yr,0.005735,0.007492,0.009434,0.011514,0.013780,0.016240
+NEFI,POI,Austria,Demand|Industry|Construction|Waste,TWh/yr,0.004564,0.006792,0.009207,0.011763,0.014498,0.017419
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Biomass,TWh/yr,0.119914,0.130423,0.141645,0.160797,0.168984,0.177304
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Coal and Coke,TWh/yr,0.034856,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|District Heating,TWh/yr,0.320536,0.329776,0.338358,0.344441,0.349506,0.353400
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Electricity,TWh/yr,2.605810,3.132603,3.688331,4.250171,4.830802,5.426887
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Hydrogen,TWh/yr,0.017271,0.040687,0.066272,0.093712,0.123325,0.176637
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Methane,TWh/yr,2.764377,2.636453,2.324215,1.954850,1.557727,1.080535
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Oil,TWh/yr,0.097291,0.000461,0.000372,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Solar Thermal,TWh/yr,0.012805,0.014641,0.016670,0.018814,0.021159,0.023719
+NEFI,POI,Austria,Demand|Industry|Food and Beverages|Waste,TWh/yr,0.000074,0.000062,0.000048,0.000034,0.000017,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Biomass,TWh/yr,0.009512,0.005238,0.005238,0.001285,0.001285,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Coal and Coke,TWh/yr,26.577311,14.550495,14.291639,3.400977,3.295115,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|District Heating,TWh/yr,0.081879,0.045093,0.045093,0.011065,0.011065,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Electricity,TWh/yr,2.431493,3.361049,3.361049,4.220909,4.220909,4.500505
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Hydrogen,TWh/yr,0.229945,0.253272,0.633181,3.162860,6.170352,9.893306
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Methane,TWh/yr,4.576682,7.242706,7.242706,7.023431,4.338026,1.195736
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Oil,TWh/yr,0.025066,0.013804,0.013804,0.003387,0.003387,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Iron and Steel|Waste,TWh/yr,0.425743,0.234467,0.234467,0.057533,0.057533,0.000000
+NEFI,POI,Austria,Demand|Industry|Machinery|Biomass,TWh/yr,0.118483,0.149833,0.185209,0.279013,0.296591,0.315128
+NEFI,POI,Austria,Demand|Industry|Machinery|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Machinery|District Heating,TWh/yr,0.279891,0.312123,0.347426,0.384132,0.423970,0.467131
+NEFI,POI,Austria,Demand|Industry|Machinery|Electricity,TWh/yr,4.049717,4.539388,5.064248,5.597445,6.161416,6.755985
+NEFI,POI,Austria,Demand|Industry|Machinery|Hydrogen,TWh/yr,0.018982,0.045331,0.074810,0.107129,0.142711,0.206823
+NEFI,POI,Austria,Demand|Industry|Machinery|Methane,TWh/yr,1.412661,1.314871,1.089116,0.799921,0.512882,0.150232
+NEFI,POI,Austria,Demand|Industry|Machinery|Oil,TWh/yr,0.146266,0.051466,0.041555,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Machinery|Solar Thermal,TWh/yr,0.057476,0.066572,0.076676,0.087442,0.099269,0.112233
+NEFI,POI,Austria,Demand|Industry|Machinery|Waste,TWh/yr,0.000273,0.000232,0.000185,0.000130,0.000068,0.000000
+NEFI,POI,Austria,Demand|Industry|Mining|Biomass,TWh/yr,0.086190,0.143309,0.206000,0.273300,0.346232,0.425120
+NEFI,POI,Austria,Demand|Industry|Mining|Coal and Coke,TWh/yr,0.003658,0.003058,0.000037,0.000026,0.000013,0.000000
+NEFI,POI,Austria,Demand|Industry|Mining|District Heating,TWh/yr,0.000834,0.001107,0.001410,0.001737,0.002094,0.002484
+NEFI,POI,Austria,Demand|Industry|Mining|Electricity,TWh/yr,2.281925,2.625241,3.000042,3.391606,3.814436,4.270080
+NEFI,POI,Austria,Demand|Industry|Mining|Hydrogen,TWh/yr,0.000000,0.015889,0.033193,0.051734,0.071643,0.122726
+NEFI,POI,Austria,Demand|Industry|Mining|Methane,TWh/yr,1.562721,1.344230,1.100138,0.824120,0.524495,0.154168
+NEFI,POI,Austria,Demand|Industry|Mining|Oil,TWh/yr,0.075373,0.071890,0.067826,0.062821,0.057187,0.050880
+NEFI,POI,Austria,Demand|Industry|Mining|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Mining|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Biomass,TWh/yr,0.015316,0.019813,0.024805,0.038144,0.040294,0.042559
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Coal and Coke,TWh/yr,0.018464,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|District Heating,TWh/yr,0.019116,0.020962,0.022947,0.024956,0.027097,0.029374
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Electricity,TWh/yr,1.294821,1.535009,1.793397,2.060570,2.344542,2.645707
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Hydrogen,TWh/yr,0.000000,0.009847,0.020582,0.032089,0.044447,0.076144
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Methane,TWh/yr,1.053250,0.945561,0.808527,0.638522,0.465502,0.256593
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Oil,TWh/yr,0.009347,0.006669,0.000117,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Ferrous Metals|Waste,TWh/yr,0.050830,0.052861,0.054947,0.056805,0.058694,0.060609
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Biomass,TWh/yr,0.570955,0.059674,0.057484,0.027336,0.026495,0.026382
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Coal and Coke,TWh/yr,0.711291,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|District Heating,TWh/yr,0.062103,0.193012,0.332016,0.476097,0.617018,0.682640
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Electricity,TWh/yr,2.775998,2.704887,3.932127,2.528392,3.179702,4.007812
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Hydrogen,TWh/yr,0.000633,0.000000,0.000000,0.000000,0.000000,0.434968
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Methane,TWh/yr,3.418604,2.252447,2.257082,1.791775,1.788628,1.346001
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Oil,TWh/yr,0.112311,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Solar Thermal,TWh/yr,0.179771,0.191801,0.307939,0.205015,0.255479,0.266341
+NEFI,POI,Austria,Demand|Industry|Non-Metallic Minerals|Waste,TWh/yr,4.127006,3.518872,3.389749,1.611982,1.562376,1.555685
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Biomass,TWh/yr,0.103440,0.112656,0.122501,0.142377,0.148001,0.153790
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Specified|District Heating,TWh/yr,0.119565,0.125106,0.130765,0.135861,0.140993,0.146143
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Electricity,TWh/yr,1.369219,1.483563,1.598895,1.706058,1.811562,1.914551
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Hydrogen,TWh/yr,0.000000,0.003645,0.007521,0.011573,0.015814,0.026717
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Methane,TWh/yr,0.346754,0.311758,0.245725,0.164948,0.092795,0.007596
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Oil,TWh/yr,0.027126,0.002122,0.001669,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Solar Thermal,TWh/yr,0.004324,0.005187,0.006119,0.007087,0.008116,0.009207
+NEFI,POI,Austria,Demand|Industry|Non-Specified|Waste,TWh/yr,0.022826,0.023972,0.025149,0.026226,0.027317,0.028419
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Biomass,TWh/yr,11.292968,10.424665,10.000815,8.305415,7.033865,2.795365
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|District Heating,TWh/yr,0.220289,0.220289,0.220289,0.220289,0.220289,0.220289
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Electricity,TWh/yr,6.186393,7.508736,8.426408,9.497480,10.183265,12.301884
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Hydrogen,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Methane,TWh/yr,5.048656,3.388242,2.258828,1.129414,0.564707,0.000000
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Oil,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Pulp and Paper|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Textiles|Biomass,TWh/yr,0.012767,0.020612,0.026172,0.048367,0.047379,0.036162
+NEFI,POI,Austria,Demand|Industry|Textiles|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Textiles|District Heating,TWh/yr,0.006084,0.006955,0.007908,0.008903,0.009979,0.011140
+NEFI,POI,Austria,Demand|Industry|Textiles|Electricity,TWh/yr,0.410275,0.474474,0.542176,0.610247,0.680823,0.746202
+NEFI,POI,Austria,Demand|Industry|Textiles|Hydrogen,TWh/yr,0.000000,0.000000,0.003075,0.006508,0.010329,0.024042
+NEFI,POI,Austria,Demand|Industry|Textiles|Methane,TWh/yr,0.301001,0.281645,0.246112,0.186679,0.145720,0.096962
+NEFI,POI,Austria,Demand|Industry|Textiles|Oil,TWh/yr,0.013172,0.003198,0.000617,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Textiles|Solar Thermal,TWh/yr,0.000395,0.000573,0.000772,0.000988,0.001225,0.001485
+NEFI,POI,Austria,Demand|Industry|Textiles|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Biomass,TWh/yr,0.014625,0.018272,0.022388,0.031100,0.034173,0.037521
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|District Heating,TWh/yr,0.222300,0.241637,0.262455,0.283444,0.305861,0.329771
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Electricity,TWh/yr,1.048629,1.155968,1.261277,1.355694,1.442487,1.518900
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Hydrogen,TWh/yr,0.001310,0.003128,0.005162,0.007392,0.009847,0.014271
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Methane,TWh/yr,0.368018,0.340168,0.283774,0.217451,0.142242,0.044093
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Oil,TWh/yr,0.021242,0.007543,0.006090,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Solar Thermal,TWh/yr,0.001879,0.004553,0.007623,0.011074,0.014961,0.021985
+NEFI,POI,Austria,Demand|Industry|Transport Equipment|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|Biomass,TWh/yr,3.720250,3.797234,3.822261,3.841277,3.825512,3.800750
+NEFI,POI,Austria,Demand|Industry|Wood|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|District Heating,TWh/yr,0.835600,0.888951,0.944966,0.998765,1.054731,1.112848
+NEFI,POI,Austria,Demand|Industry|Wood|Electricity,TWh/yr,2.290982,2.697309,3.122788,3.548168,3.984306,4.428278
+NEFI,POI,Austria,Demand|Industry|Wood|Hydrogen,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|Methane,TWh/yr,0.528996,0.454715,0.362700,0.250005,0.132102,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|Oil,TWh/yr,0.075778,0.021920,0.017672,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,POI,Austria,Demand|Industry|Wood|Waste,TWh/yr,0.111809,0.117548,0.123579,0.129271,0.135205,0.141383
+NEFI,POI,Austria,Production|Industry|Iron and Steel|Imported HBI,Mt/yr,0.000000,3.100000,3.100000,5.967568,5.967568,6.900000
+NEFI,POI,Austria,Production|Industry|Iron and Steel|Primary,Mt/yr,6.900000,6.900000,6.900000,6.900000,6.900000,6.900000
+NEFI,POI,Austria,Production|Industry|Iron and Steel|Secondary EAF,Mt/yr,0.710000,0.710000,0.710000,0.710000,0.710000,0.710000
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Biomass,TWh/yr,0.688529,0.705396,3.362560,7.072366,10.828347,17.021925
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Coal and Coke,TWh/yr,0.234229,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|District Heating,TWh/yr,0.680431,0.682383,0.682108,0.676094,0.667567,0.656398
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Electricity,TWh/yr,5.296639,5.950019,6.622002,7.274670,7.934730,8.572802
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Hydrogen,TWh/yr,0.936112,2.726967,5.354216,9.298090,16.057767,23.276315
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Methane,TWh/yr,8.259845,8.618509,8.205484,7.068073,5.243232,2.554102
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Oil,TWh/yr,0.118408,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Solar Thermal,TWh/yr,0.011558,0.018930,0.026957,0.035478,0.044590,0.054287
+NEFI,ZEM,Austria,Demand|Industry|Chemicals|Waste,TWh/yr,0.674343,0.700984,0.727982,0.751534,0.774988,0.798218
+NEFI,ZEM,Austria,Demand|Industry|Construction|Biomass,TWh/yr,0.477537,0.637993,0.814075,1.002935,1.277357,1.340211
+NEFI,ZEM,Austria,Demand|Industry|Construction|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Construction|District Heating,TWh/yr,0.053289,0.056285,0.059400,0.062326,0.065336,0.068425
+NEFI,ZEM,Austria,Demand|Industry|Construction|Electricity,TWh/yr,0.772389,0.951583,1.144500,1.345214,1.657294,1.785037
+NEFI,ZEM,Austria,Demand|Industry|Construction|Hydrogen,TWh/yr,0.000000,0.047709,0.100375,0.157591,0.346695,0.379447
+NEFI,ZEM,Austria,Demand|Industry|Construction|Methane,TWh/yr,0.295570,0.288595,0.238570,0.182130,0.122654,0.047164
+NEFI,ZEM,Austria,Demand|Industry|Construction|Oil,TWh/yr,1.710724,1.408703,1.112854,0.777186,0.016300,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Construction|Solar Thermal,TWh/yr,0.006070,0.007999,0.010070,0.012223,0.014495,0.016882
+NEFI,ZEM,Austria,Demand|Industry|Construction|Waste,TWh/yr,0.004516,0.006676,0.008989,0.011404,0.013955,0.016642
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Biomass,TWh/yr,0.159499,0.197812,0.239370,1.068307,1.180056,1.298865
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Coal and Coke,TWh/yr,0.034916,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|District Heating,TWh/yr,0.322427,0.332797,0.342442,0.349474,0.355365,0.359938
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Electricity,TWh/yr,2.476154,2.900450,3.333494,3.751444,4.162368,4.559176
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Hydrogen,TWh/yr,0.026059,0.061590,0.100608,0.142622,0.188088,0.269858
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Methane,TWh/yr,2.863883,2.796858,2.554134,1.478754,1.087280,0.618449
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Oil,TWh/yr,0.097801,0.000465,0.000376,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Solar Thermal,TWh/yr,0.012881,0.014775,0.016871,0.019089,0.021514,0.024157
+NEFI,ZEM,Austria,Demand|Industry|Food and Beverages|Waste,TWh/yr,0.000074,0.000062,0.000048,0.000034,0.000018,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Biomass,TWh/yr,0.009512,0.005656,0.005656,0.001285,0.001285,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Coal and Coke,TWh/yr,26.577311,15.709567,15.430091,3.400977,3.295115,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|District Heating,TWh/yr,0.081879,0.048685,0.048685,0.011065,0.011065,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Electricity,TWh/yr,2.431493,3.270282,3.270282,4.220909,4.220909,4.500505
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Hydrogen,TWh/yr,0.229945,7.666193,8.076365,16.081927,16.237295,18.235440
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Methane,TWh/yr,4.576682,4.352920,4.352920,4.099323,4.099323,4.024736
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Oil,TWh/yr,0.025066,0.014904,0.014904,0.003387,0.003387,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Iron and Steel|Waste,TWh/yr,0.425743,0.253145,0.253145,0.057533,0.057533,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Biomass,TWh/yr,0.118939,0.150775,0.186809,0.282167,0.300495,0.319791
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Machinery|District Heating,TWh/yr,0.282173,0.316151,0.353463,0.392414,0.434756,0.480677
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Electricity,TWh/yr,3.986245,4.432478,4.910883,5.395496,5.908159,6.448624
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Hydrogen,TWh/yr,0.026665,0.063799,0.105463,0.151244,0.201722,0.292629
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Methane,TWh/yr,1.510887,1.476828,1.325648,1.115383,0.913528,0.647224
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Oil,TWh/yr,0.147005,0.051874,0.041996,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Solar Thermal,TWh/yr,0.057945,0.067431,0.078008,0.089327,0.101795,0.115487
+NEFI,ZEM,Austria,Demand|Industry|Machinery|Waste,TWh/yr,0.000274,0.000233,0.000186,0.000131,0.000069,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Mining|Biomass,TWh/yr,0.045391,0.073735,0.132005,0.157394,0.184814,0.214377
+NEFI,ZEM,Austria,Demand|Industry|Mining|Coal and Coke,TWh/yr,0.003620,0.003006,0.000037,0.000025,0.000013,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Mining|District Heating,TWh/yr,0.000828,0.001095,0.001389,0.001702,0.002042,0.002409
+NEFI,ZEM,Austria,Demand|Industry|Mining|Electricity,TWh/yr,2.153796,2.403704,2.673655,2.950013,3.245200,3.559702
+NEFI,ZEM,Austria,Demand|Industry|Mining|Hydrogen,TWh/yr,0.000000,0.017467,0.036242,0.056091,0.077120,0.131128
+NEFI,ZEM,Austria,Demand|Industry|Mining|Methane,TWh/yr,1.710412,1.596143,1.469243,1.320266,1.159416,0.943795
+NEFI,ZEM,Austria,Demand|Industry|Mining|Oil,TWh/yr,0.065237,0.054693,0.017181,0.011831,0.006107,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Mining|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Mining|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Biomass,TWh/yr,0.015026,0.019201,0.023742,0.036047,0.037588,0.039179
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Coal and Coke,TWh/yr,0.018029,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|District Heating,TWh/yr,0.020049,0.022513,0.025139,0.027789,0.030574,0.033486
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Electricity,TWh/yr,1.177512,1.329336,1.486454,1.640346,1.797001,1.955777
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Hydrogen,TWh/yr,0.000000,0.028405,0.058436,0.089634,0.122086,0.205552
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Methane,TWh/yr,1.109764,1.024067,0.916225,0.782354,0.652229,0.461785
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Oil,TWh/yr,0.009132,0.006414,0.000112,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Ferrous Metals|Waste,TWh/yr,0.049632,0.050826,0.052002,0.052891,0.053739,0.054538
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Biomass,TWh/yr,0.558257,0.573001,0.587703,0.607888,0.615521,0.622467
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Coal and Coke,TWh/yr,0.701185,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|District Heating,TWh/yr,0.009469,0.011020,0.012683,0.014389,0.016190,0.018084
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Electricity,TWh/yr,2.403033,2.973677,3.546600,4.107462,4.662941,5.010427
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Hydrogen,TWh/yr,0.001847,0.092978,0.190228,0.292129,0.398966,0.671045
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Methane,TWh/yr,3.482155,3.981076,3.824468,3.576641,3.311959,2.847514
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Oil,TWh/yr,0.109670,0.077760,0.011136,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Metallic Minerals|Waste,TWh/yr,4.037454,4.088593,4.140624,4.187124,4.233637,4.279917
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Biomass,TWh/yr,0.102349,0.109814,0.116925,0.131274,0.132429,0.132827
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|District Heating,TWh/yr,0.112899,0.113585,0.113811,0.112969,0.111572,0.109573
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Electricity,TWh/yr,1.257204,1.289736,1.313820,1.321996,1.319878,1.306800
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Hydrogen,TWh/yr,0.000000,0.005095,0.010055,0.014747,0.019137,0.030569
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Methane,TWh/yr,0.353934,0.324000,0.269724,0.207089,0.156561,0.099869
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Oil,TWh/yr,0.025592,0.001924,0.001450,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Solar Thermal,TWh/yr,0.004083,0.004710,0.005326,0.005893,0.006423,0.006903
+NEFI,ZEM,Austria,Demand|Industry|Non-Specified|Waste,TWh/yr,0.021467,0.021626,0.021699,0.021570,0.021336,0.020987
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Biomass,TWh/yr,11.429163,11.543913,11.659815,11.776880,11.895121,12.014549
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|District Heating,TWh/yr,0.222945,0.225184,0.227445,0.229728,0.232035,0.234364
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Electricity,TWh/yr,3.596585,4.976210,5.795754,6.620179,7.056901,7.496302
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Hydrogen,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Methane,TWh/yr,5.109544,3.463533,2.332205,1.177810,0.594818,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Oil,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Pulp and Paper|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Biomass,TWh/yr,0.013622,0.021819,0.027689,0.049174,0.048533,0.038536
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Textiles|District Heating,TWh/yr,0.005974,0.006749,0.007580,0.008426,0.009322,0.010266
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Electricity,TWh/yr,0.384925,0.429732,0.475072,0.518048,0.560412,0.592458
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Hydrogen,TWh/yr,0.000000,0.000000,0.002943,0.006150,0.009635,0.022132
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Methane,TWh/yr,0.310091,0.297587,0.272357,0.226083,0.199292,0.170809
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Oil,TWh/yr,0.012877,0.003084,0.000591,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Solar Thermal,TWh/yr,0.000388,0.000556,0.000740,0.000935,0.001145,0.001369
+NEFI,ZEM,Austria,Demand|Industry|Textiles|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Biomass,TWh/yr,0.014699,0.018416,0.022626,0.031508,0.034699,0.038177
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|District Heating,TWh/yr,0.220325,0.238094,0.257044,0.275861,0.295744,0.316712
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Electricity,TWh/yr,1.043793,1.147039,1.247042,1.334657,1.412690,1.477919
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Hydrogen,TWh/yr,0.001577,0.003773,0.006238,0.008945,0.011931,0.017307
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Methane,TWh/yr,0.384606,0.366985,0.324059,0.271695,0.211090,0.134504
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Oil,TWh/yr,0.021343,0.007603,0.006155,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Solar Thermal,TWh/yr,0.001894,0.004612,0.007756,0.011313,0.015341,0.022622
+NEFI,ZEM,Austria,Demand|Industry|Transport Equipment|Waste,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|Biomass,TWh/yr,3.950917,4.189103,4.390118,4.596310,4.782394,4.974289
+NEFI,ZEM,Austria,Demand|Industry|Wood|Coal and Coke,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|District Heating,TWh/yr,0.830240,0.879460,0.930651,0.978942,1.028583,1.079463
+NEFI,ZEM,Austria,Demand|Industry|Wood|Electricity,TWh/yr,2.004078,2.203323,2.398597,2.574001,2.736919,2.883502
+NEFI,ZEM,Austria,Demand|Industry|Wood|Hydrogen,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|Methane,TWh/yr,0.525591,0.449831,0.357177,0.245028,0.128819,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|Oil,TWh/yr,0.075255,0.021656,0.017378,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|Solar Thermal,TWh/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Demand|Industry|Wood|Waste,TWh/yr,0.110834,0.115867,0.121106,0.125925,0.130890,0.135989
+NEFI,ZEM,Austria,Production|Industry|Iron and Steel|Imported HBI,Mt/yr,0.000000,0.000000,0.000000,0.000000,0.000000,0.000000
+NEFI,ZEM,Austria,Production|Industry|Iron and Steel|Primary,Mt/yr,6.900000,6.900000,6.900000,6.900000,6.900000,6.900000
+NEFI,ZEM,Austria,Production|Industry|Iron and Steel|Secondary EAF,Mt/yr,0.710000,0.710000,0.710000,0.710000,0.710000,0.710000

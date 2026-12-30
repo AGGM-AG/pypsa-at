@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-sp-01-clustering-configurations-365H
+  prefix: feat-f-in-05-nefi-industry-path-365H
   name:
   - AT_KN2040
   scenarios:
@@ -174,33 +174,7 @@ industry:
     2045: 1.0
     2050: 1.0
 
-  # AT-owned normalized temporal demand profiles (see mods/demand/industrial_demand.py).
-  demand_profiles:
-    enable: true
-    carrier_mapping:
-      elec: industry electricity
-
-  annual_demand_overrides:
-    enable: true
-    target_years: [2025] # years to overwrite with the NEA data of the same year
-    source_category: Produzierender Bereich # include only industrial production for now
-    # key used where the site key of a sector has no weight in a Bundesland;
-    # null stops the build instead (F-IN-01-REQ-04)
-    key_fallback: population
-
 demand:
-  carrier_to_load_mapping:
-    industry:
-      electricity: industry electricity
-      solid biomass: solid biomass for industry
-      methane: gas for industry
-      hydrogen: H2 for industry
-      low-temperature heat: low-temperature heat for industry
-      naphtha: naphtha for industry
-      coal: coal for industry # coke arrives as coal equivalent
-      waste: solid biomass for industry
-      methanol: industry methanol
-      ammonia: NH3
   transport:
     use_nea_demand: true
 
@@ -278,6 +252,9 @@ data:
   gas-network-at:
     source: archive
     version: 2026-09
+  nefi-at:
+    source: archive
+    version: 2026-08
   gas-storage-at:
     source: archive
     version: 2026-07
@@ -652,6 +629,37 @@ mods:
         2013: 3705.82
         2025: 3339.18
       agriculture_scenario: WAM  # UBA REP-0995 path of agriculture heat: WAM or WEM
+    # Austrian industry Loads per carrier. The base year follows the NEA and the
+    # Energiebilanz, every later horizon the NEFI scenario (data/pypsa-at/nefi.csv).
+    # The upstream keys of the industry path (St_primary_fraction, DRI_fraction, ...)
+    # then drive the other countries only.
+    # enable: false: the upstream industry Loads apply.
+    annual_demand_overrides:
+      enable: true
+      # NEFI scenario: POI (Pathway of Industry, baseline) or ZEM (Zero Emission).
+      scenario: POI
+      base_year: 2025  # year of the statistics
+      source_category: Produzierender Bereich  # NEA category of the industry sectors
+      # key used where the site key of a sector has no weight in a Bundesland;
+      # null stops the build instead
+      key_fallback: population
+      carrier_to_load_mapping:
+        electricity: industry electricity
+        solid biomass: solid biomass for industry
+        methane: gas for industry
+        hydrogen: H2 for industry
+        low-temperature heat: low-temperature heat for industry
+        naphtha: naphtha for industry
+        coal: coal for industry  # coke arrives as coal equivalent
+        waste: solid biomass for industry
+        methanol: industry methanol
+        ammonia: NH3
+
+  # Hourly profiles of the industry Loads from FfE load shapes, for every country.
+  industrial_demand_profiles:
+    enable: true
+    carrier_mapping:
+      elec: industry electricity
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to

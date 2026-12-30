@@ -245,7 +245,7 @@ _SCHEMA_XFAILS = {
         PYPSA_AT_VERSION == "0.1.0-alpha",
         reason=(
             "F-WF-08: AT config keys (mods, demand, "
-            "clustering.administrative.AT, industry.annual_demand_overrides, "
+            "clustering.administrative.AT, "
             "solving.constraints.limits_volume_min, ...) have no schema models "
             "in scripts/lib/validation/config yet."
         ),

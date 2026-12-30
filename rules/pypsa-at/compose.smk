@@ -130,11 +130,11 @@ use rule compose_network as compose_network_at with:
             then=resources("klien_ror_corridor.csv"),
         ),
         industrial_demand_profiles=branch(
-            config_provider("industry", "demand_profiles", "enable"),
+            config_provider("mods", "industrial_demand_profiles", "enable"),
             then=resources("industrial_demand_profiles.csv"),
         ),
         annual_demand_overrides=branch(
-            config_provider("industry", "annual_demand_overrides", "enable"),
+            demand_update_enabled("annual_demand_overrides"),
             then=resources("industrial_demand_overrides.csv"),
         ),
         # former modify_prenetwork_at
@@ -232,8 +232,6 @@ use rule compose_network as compose_network_at with:
         ),
         aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
-        carrier_to_load_mapping=config_provider("demand", "carrier_to_load_mapping"),
-        annual_demand_overrides=config_provider("industry", "annual_demand_overrides"),
         update_hydro_capacities_AT=config_provider("mods", "update_hydro_capacities_AT"),
         aviation_demand_factor=config_provider("mods", "aviation_demand_factor"),
         bev_dsm_start_year=config_provider("mods", "bev_dsm_start_year"),

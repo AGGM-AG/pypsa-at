@@ -85,11 +85,18 @@ def keys():
     )
 
 
+def build(nea, energiebilanz, keys, year=2025, key_fallback=None):
+    """Regional base-year demand and the excluded source rows."""
+    base, excluded = bni.base_year_totals(
+        nea, energiebilanz, year, "Produzierender Bereich"
+    )
+    demand, _ = bni.build_demand(base, pd.DataFrame(), keys, [year], year, key_fallback)
+    return demand.query("value_TWh > 0"), excluded
+
+
 @pytest.fixture
 def result(nea, energiebilanz, keys):
-    return bni.build_demand(
-        nea, energiebilanz, keys, [2025], "Produzierender Bereich", None
-    )
+    return build(nea, energiebilanz, keys)
 
 
 def totals(table, by):
@@ -156,14 +163,12 @@ def test_sector_keys_split_within_bundesland(result):
 def test_missing_key_stops_without_fallback(nea, energiebilanz, keys):
     keys = keys.drop(columns="Other non-classified")
     with pytest.raises(ValueError, match="No distribution key"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
 
 
 def test_missing_key_uses_configured_fallback(nea, energiebilanz, keys):
     keys = keys.assign(**{"Other non-classified": [1, 3, 0, 0]})
-    demand, _ = bni.build_demand(
-        nea, energiebilanz, keys, [2025], "Produzierender Bereich", "population"
-    )
+    demand, _ = build(nea, energiebilanz, keys, key_fallback="population")
     bau = demand.query("nea_sector == 'Bau' and region.str.startswith('AT13')")
     assert bau.set_index("region")["value_TWh"].to_dict() == pytest.approx(
         {"AT131": 3.0, "AT132": 3.0}
@@ -173,24 +178,24 @@ def test_missing_key_uses_configured_fallback(nea, energiebilanz, keys):
 def test_unmapped_nea_carrier_stops(nea, energiebilanz, keys):
     nea.loc[0, "Energieträger"] = "Plasma"
     with pytest.raises(ValueError, match=r"NEA carriers without mapping: \['Plasma'\]"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
 
 
 def test_unmapped_energiebilanz_carrier_with_energy_stops(nea, energiebilanz, keys):
     energiebilanz.loc[0, "carrier"] = "Plasma"
     with pytest.raises(ValueError, match="Energiebilanz carriers without mapping"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
 
 
 def test_unmapped_sector_stops(nea, energiebilanz, keys):
     nea.loc[0, "Bereich"] = "Raumfahrt"
     with pytest.raises(ValueError, match="NEA sectors without mapping"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
 
 
 def test_missing_year_stops(nea, energiebilanz, keys):
     with pytest.raises(ValueError, match="no 'Produzierender Bereich' data for 2030"):
-        bni.build_demand(nea, energiebilanz, keys, [2030], "Produzierender Bereich")
+        build(nea, energiebilanz, keys, 2030)
 
 
 def test_sector_table_lists_every_nea_sector_once():
@@ -253,31 +258,34 @@ def test_no_load_mapping_carries_coke_one_to_one():
     import yaml
 
     config = yaml.safe_load((ROOT / "config" / "config.at.yaml").read_text())
-    mapping = config["demand"]["carrier_to_load_mapping"]["industry"]
+    settings = config["mods"]["demand"]["annual_demand_overrides"]
+    mapping = settings["carrier_to_load_mapping"]
     assert "coke" not in mapping
     produced = set(bni.NEA_CARRIERS.values()) | set(bni.ENERGIEBILANZ_CARRIERS.values())
     assert produced - {None, "coke"} <= set(mapping)
 
 
-def test_base_year_reads_no_nefi_input():
-    """F-IN-01-REQ-09 criterion 2: the base-year rule reads NEA and Energiebilanz only."""
-    rules = (ROOT / "rules" / "pypsa-at" / "build_sector.smk").read_text()
-    rule = rules.split("rule build_industrial_demand_overrides_at:")[1]
-    inputs = rule.split("output:")[0]
-    assert "nefi" not in inputs.lower()
-    assert "nea_at" in inputs
-    assert "energiebilanz_at" in inputs
+def test_base_year_reads_no_nefi_value(nea, energiebilanz, keys):
+    """Verifies F-IN-01-REQ-09."""
+    base, _ = bni.base_year_totals(nea, energiebilanz, 2025, "Produzierender Bereich")
+    without, _ = bni.build_demand(base, pd.DataFrame(), keys, [2025], 2025)
+    energy = pd.DataFrame(
+        [["Bau", "Electricity", 999.0, 999.0]],
+        columns=["sector", "source_carrier", 2025, 2030],
+    )
+    both, _ = bni.build_demand(base, energy, keys, [2025, 2030], 2025, "population")
+    assert both.query("year == 2025").compare(without).empty
 
 
 def test_bundesland_without_the_year_stops(nea, energiebilanz, keys):
     older = nea.loc[nea["NUTS-2 Code"].eq("AT13")].assign(year=2024)
     nea = pd.concat([nea.loc[nea["NUTS-2 Code"].ne("AT13")], older])
     with pytest.raises(ValueError, match=r"NEA 2025 has no rows for .*\['AT13'\]"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
 
 
 def test_bundesland_without_gate_items_in_the_year_stops(nea, energiebilanz, keys):
     extra = energiebilanz.iloc[[0]].assign(nuts="AT13", year=2024)
     energiebilanz = pd.concat([energiebilanz, extra])
     with pytest.raises(ValueError, match=r"Energiebilanz 2025 has no rows"):
-        bni.build_demand(nea, energiebilanz, keys, [2025], "Produzierender Bereich")
+        build(nea, energiebilanz, keys)
