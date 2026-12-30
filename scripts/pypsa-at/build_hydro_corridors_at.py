@@ -13,10 +13,61 @@ horizon scope, upper bound, measured at port 0. Source years are interpolated
 to the planning horizons; no year or region is padded with zero, so a country,
 carrier or horizon without a source value has no bound.
 
-Outputs
--------
+Rule
+----
+build_hydro_corridors_at
 
-- ``resources/corridors/hydro.csv``: register rows, one column per planning horizon.
+Input
+-----
+pemmdb_capacities : parquet
+    PEMMDB capacities of the TYNDP extract, from ``retrieve_tyndp_extract_at``;
+    empty without TYNDP data.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+powerplants : csv
+    Power plants of the run, from ``overwrite_powerplants_at``.
+klien_ror_corridor : csv
+    Run-of-river corridor per region, from ``build_klien_ror_corridor_at``; empty
+    if the Austrian hydro update is off.
+costs : csv
+    Technology costs, from ``process_cost_data``.
+
+Params
+------
+countries : list of str
+    Countries of the run.
+planning_horizons : list of int
+    Horizons of the run.
+consider_efficiency_classes : bool
+    Whether power plants are grouped by efficiency.
+aggregation_strategies : dict
+    How attributes of aggregated power plants combine.
+exclude_carriers : list of str
+    Carriers that are not aggregated.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+update_hydro_capacities_AT : bool
+    Whether the Austrian hydro fleet follows the KLIEN and PEMMDB data.
+tyndp : dict
+    Settings of ``mods.tyndp``.
+skip_countries : list of str
+    Countries without PEMMDB corridors.
+renewable_carriers : list of str
+    Renewable carriers of the run.
+
+Output
+------
+corridors : csv
+    Register rows, one column per planning horizon. Read by
+    ``build_corridors_at``.
+
+See Also
+--------
+mods.constraints.corridor_register.corridor_rows
+mods.utils.read_tyndp_zones
+mods.utils.resolve_tyndp_locations
+mods.utils.select_tyndp
+mods.utils.tyndp_proxies
 """
 
 import logging
@@ -368,9 +419,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
         )
     )
 
-    location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-    )
+    location_mapping = resolve_tyndp_locations(snakemake.params.admin_levels, zones)
     market_info = _map_index(market_info, location_mapping, "region")
     market_info = _map_index(
         market_info, HYDRO_CARRIER_MAPPING, "carrier", ("carrier", "variable", "sense")

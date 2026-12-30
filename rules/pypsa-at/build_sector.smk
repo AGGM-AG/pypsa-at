@@ -105,7 +105,7 @@ rule modify_brownfield_gas_network_at:
         mem_mb=4000,
     params:
         length_factor=config_provider("links", "length_factor"),
-        custom_clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
         modify_brownfield_gas_network_AT=config_provider(
             "mods", "modify_brownfield_gas_network_AT", "enable"
         ),
@@ -206,7 +206,7 @@ rule build_heat_demand_at:
     params:
         planning_horizons=config_provider("planning_horizons"),
         base_year=config_provider("mods", "demand", "update_heat_nea", "base_year"),
-        clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
     message:
         "Building Austrian NUTS3 heat demand from heatmaps"
     script:
@@ -236,7 +236,7 @@ rule build_district_heat_potential_at:
     resources:
         mem_mb=4000,
     params:
-        clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
     message:
         "Building the Austrian district-heat potential per region"
     script:
@@ -272,7 +272,7 @@ rule recalibrate_heat_demand_at:
     params:
         planning_horizons=config_provider("planning_horizons"),
         cluster_heat_buses=config_provider("sector", "cluster_heat_buses"),
-        modify_nuts3_shapes=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
         heat_demand=config_provider("mods", "demand", "update_heat_nea"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),
         snapshots=config_provider("snapshots"),
@@ -439,7 +439,7 @@ rule build_kfz_bestand_at:
     resources:
         mem_mb=2000,
     params:
-        clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),
     message:
         "Building regional Statistik Austria vehicle stock data"

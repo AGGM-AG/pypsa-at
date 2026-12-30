@@ -274,6 +274,7 @@ adds it here and to `CLAUDE.md`:
 |---|---|
 | Pre-commit | Lint and format checks. |
 | Every pull request and daily on `main` | Unit tests; AT10 integration run with the AT tests on its solved networks. |
+| Daily in AGGM's GitLab | The networks of the four clusterings compose ([F-SP-01-REQ-01](spatial-temporal-resolution.md#f-sp-01-req-01--four-clustering-configurations-without-code-changes)). |
 | Weekly and in every upstream update | Marker check ([F-EQ-08](../FEATURE-MAP.md#f-eq-08)). |
 | Locally before a pull request | The author confirms in the pull request that the proposed changes work as expected. |
 | Before a release | 365H solve of each of the four clusterings ([F-SP-01-REQ-01](spatial-temporal-resolution.md#f-sp-01-req-01--four-clustering-configurations-without-code-changes)); 3H run of the baseline ([F-EQ-15-REQ-03](#f-eq-15-req-03--what-a-release-contains)). |

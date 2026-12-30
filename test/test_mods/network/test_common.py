@@ -153,19 +153,21 @@ def _clipping_snakemake(
     base_load_enabled: bool,
     segmentation: int | bool = False,
     averaging: str | bool = "24h",
+    full_network: bool = True,
+    horizon: int = 2040,
 ) -> SimpleNamespace:
     if segmentation:
         averaging = False
     return SimpleNamespace(
         params=SimpleNamespace(
-            full_network=True,
+            full_network=full_network,
             clustering={
                 "temporal": {"averaging": averaging, "segmentation": segmentation}
             },
-            custom_clustering="AT35DE5",
+            admin_levels={"AT": 3, "DE": 3},
             mods={"electricity_base_load": {"enable": base_load_enabled}},
         ),
-        wildcards=SimpleNamespace(horizon="2040"),
+        wildcards=SimpleNamespace(horizon=str(horizon)),
     )
 
 
@@ -225,6 +227,27 @@ def test_clipping_segmented_skips_austrian_loads_with_base_load_override():
         clip_negative_loads_for_edge_cases(
             n, _clipping_snakemake(base_load_enabled=True, segmentation=2920)
         )
+
+
+@pytest.mark.parametrize("horizon", [2025, 2030, 2050])
+def test_reduced_network_clips_negative_h2_for_industry_in_every_horizon(horizon):
+    """Verifies F-IN-03-REQ-01."""
+    n = pypsa.Network()
+    n.add("Bus", ["DEE H2 for industry", "AT314 H2 for industry"])
+    n.add(
+        "Load",
+        n.buses.index,
+        bus=n.buses.index,
+        carrier="H2 for industry",
+        p_set=[-3.0, 4.0],
+    )
+    clip_negative_loads_for_edge_cases(
+        n,
+        _clipping_snakemake(
+            base_load_enabled=True, full_network=False, horizon=horizon
+        ),
+    )
+    assert n.loads["p_set"].tolist() == [0.0, 4.0]
 
 
 def test_clipping_raises_without_averaging_or_segmentation():

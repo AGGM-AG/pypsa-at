@@ -43,8 +43,7 @@ import pypsa
 from pypsa.descriptors import nominal_attrs
 from snakemake.script import Snakemake
 
-from mods.clustering.constants import DE5_GROUPS
-from mods.constants import PROJECT_SECTORS
+from mods.constants import DE5_GROUPS, PROJECT_SECTORS
 from mods.constraints.project_register import (
     capacity_in_model_units,
     included_statuses,
@@ -85,7 +84,7 @@ def resolve_location(code: str, locations: pd.Index | list[str]) -> str:
     A NUTS code resolves to the one location that is a prefix of it:
     ``AT332`` gives ``AT332`` (AT35) or ``AT33`` (AT10), ``CZ020`` gives
     ``CZ``. In the DE5 clusterings, German codes resolve through
-    :data:`mods.clustering.constants.DE5_GROUPS` (NUTS 1 to macro region).
+    :data:`mods.constants.DE5_GROUPS` (NUTS 1 to macro region).
     An exact location label, such as an island node ``IT1``, resolves to
     itself.
 

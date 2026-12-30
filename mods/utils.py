@@ -613,7 +613,6 @@ def tyndp_proxies(zones: pd.DataFrame) -> dict[str, str]:
 
 def resolve_tyndp_locations(
     admin_levels: dict,
-    custom_clustering: str | bool,
     zones: pd.DataFrame,
     carrier: str = "electricity",
     countries: list[str] | None = None,
@@ -622,9 +621,8 @@ def resolve_tyndp_locations(
     Resolve the market nodes of the zone table to the locations of the run.
 
     A split node (``IT0``/``IT1``/``IT2``, ``DK0``/``DK1``, ...) only exists
-    if the custom clustering is active and the country is clustered at
-    administrative level 1; for any other level the node collapses to the
-    plain country code, so locations missing from the network never enter
+    if the country is clustered at administrative level 1; for any other level
+    the node collapses to the plain country code, so locations missing from the network never enter
     the workflow. A node of the first country of a shared market node maps to
     that country (``RS00`` -> ``RS``). A node outside the countries of the
     run maps to ``None`` and is logged.
@@ -634,9 +632,6 @@ def resolve_tyndp_locations(
     admin_levels
         Per-country administrative clustering levels from
         ``config.clustering.administrative``.
-    custom_clustering
-        The custom clustering name from ``config.mods.modify_nuts3_shapes``
-        or a falsy value if the custom clustering is disabled.
     zones
         The zone table, as read by :func:`read_tyndp_zones`.
     carrier
@@ -660,7 +655,7 @@ def resolve_tyndp_locations(
         if not country or (countries is not None and country not in countries):
             mapping[node] = None
             ignored.append(node)
-        elif zone != country and custom_clustering and admin_levels.get(country) != 1:
+        elif zone != country and admin_levels.get(country) != 1:
             mapping[node] = country
         else:
             mapping[node] = zone

@@ -62,43 +62,43 @@ class TestReader:
 
 class TestResolve:
     def test_split_nodes_with_level_one(self):
-        mapping = resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES)
+        mapping = resolve_tyndp_locations(SPLIT, ZONES)
         assert mapping["ITSI"] == "IT1"
         assert mapping["ITN1"] == "IT0"
         assert mapping["DKE1"] == "DK1"
         assert mapping["UKNI"] == "GB1"
 
     def test_split_nodes_collapse_without_level_one(self):
-        mapping = resolve_tyndp_locations({"IT": 0, "DK": 0}, "AT35DE5", ZONES)
+        mapping = resolve_tyndp_locations({"IT": 0, "DK": 0}, ZONES)
         assert mapping["ITSI"] == "IT"
         assert mapping["DKE1"] == "DK"
 
     def test_austria_and_germany(self):
-        mapping = resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES)
+        mapping = resolve_tyndp_locations(SPLIT, ZONES)
         assert mapping["AT00"] == "AT"
         assert mapping["DE00"] == "DE"
 
     def test_shared_node_maps_to_first_country(self):
-        assert resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES)["RS00"] == "RS"
+        assert resolve_tyndp_locations(SPLIT, ZONES)["RS00"] == "RS"
 
     def test_nodes_outside_the_run_are_none(self):
-        mapping = resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES, countries=["AT"])
+        mapping = resolve_tyndp_locations(SPLIT, ZONES, countries=["AT"])
         assert mapping["AT00"] == "AT"
         assert mapping["TR00"] is None
         assert mapping["FR00"] is None
 
     def test_corsica_is_one_node_apart_from_mainland_france(self):
-        mapping = resolve_tyndp_locations({"FR": 1}, "AT35DE5", ZONES)
+        mapping = resolve_tyndp_locations({"FR": 1}, ZONES)
         assert mapping["FR00"] == "FR0"
         assert mapping["FR15"] == mapping["ITCO"] == "FR1"
 
     def test_unmodelled_nodes_are_none(self):
         zones = ZONES.copy()
         zones.loc[zones["market_node"] == "TR00", ["country", "zone"]] = ""
-        assert resolve_tyndp_locations(SPLIT, "AT35DE5", zones)["TR00"] is None
+        assert resolve_tyndp_locations(SPLIT, zones)["TR00"] is None
 
     def test_hydrogen_nodes(self):
-        mapping = resolve_tyndp_locations(SPLIT, "AT35DE5", ZONES, carrier="hydrogen")
+        mapping = resolve_tyndp_locations(SPLIT, ZONES, carrier="hydrogen")
         assert mapping["ATh2"] == "AT"
         assert mapping["IB_SKh2E"] == "SK"
 
@@ -119,7 +119,7 @@ def _network(buses: dict[str, str]) -> pypsa.Network:
     "buses",
     [
         # AT10 x DE5 (macro regions with custom names)
-        {"AT11": "AT", "AT34": "AT", "DE5": "DE", "DE1": "DE"},
+        {"AT11": "AT", "AT34": "AT", "DEM": "DE", "DEH": "DE"},
         # AT35 x DE16 (NUTS3 x NUTS1)
         {"AT111": "AT", "AT342": "AT", "DE1": "DE", "DEG": "DE"},
     ],

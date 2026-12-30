@@ -81,11 +81,11 @@ def df_locations():
         ("AT11", "A"),
         ("AT12", "A"),
         ("AT333", "B"),
-        ("DE1", "A"),
-        ("DE2", "A"),
-        ("DE3", "A"),
-        ("DE4", "A"),
-        ("DE5", "A"),
+        ("DEH", "A"),
+        ("DEJ", "A"),
+        ("DEK", "A"),
+        ("DEL", "A"),
+        ("DEM", "A"),
         ("", "A"),
     ]
     return pd.DataFrame(
