@@ -163,6 +163,7 @@ use rule compose_network as compose_network_at with:
         biogas_plants_at=resources("biogas_plants_at.csv"),
         gas_input_nodes_simplified=resources("gas_input_locations_simplified.csv"),
         gas_storage_capacities="data/pypsa-at/gas_input_locations_s_AT35DE16_updated.csv",
+        gas_distribution_grid="data/pypsa-at/AGGM_gas_distribution_grid_AT35.csv",
         clustered_gas_network=resources("gas_network_clustered.csv"),
         h2_imports_tyndp=branch(
             lambda w: config_provider("sector", "h2_topology_tyndp")(w)
@@ -264,7 +265,6 @@ use rule compose_network as compose_network_at with:
         ),
         block_russian_gas_imports=config_provider("mods", "block_russian_gas_imports"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         nea_at_version=config_provider("data", "nea-at", "version"),
         heat_map_version=config_provider("data", "heat_demand_at", "version"),
         district_heat_version=config_provider("data", "district-heat-at", "version"),

@@ -30,10 +30,41 @@ is zero in every year is no source value and gives no row; utility solar of a
 country without a band takes the band of a neighbour (``SOLAR_PROXIES``);
 Northern Ireland (``GB1``) gets no electrolysis. Kosovo shares the Serbian row.
 
-Outputs
--------
+Rule
+----
+build_pemmdb_corridors_at
 
-- ``resources/corridors/pemmdb.csv``: register rows, one column per planning horizon.
+Input
+-----
+tyndp_trajectories : csv
+    PEMMDB capacity bands, from ``build_tyndp_trajectories_at``.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+
+Params
+------
+countries : list of str
+    Countries of the run.
+planning_horizons : list of int
+    Horizons of the run.
+skip_countries : list of str
+    Countries without PEMMDB corridors.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+
+Output
+------
+corridors : csv
+    Register rows, one column per planning horizon. Read by
+    ``build_corridors_at``.
+
+See Also
+--------
+mods.constraints.corridor_register.corridor_rows
+mods.network.pemmdb.aggregate_by_cluster_and_country
+mods.utils.read_tyndp_zones
+mods.utils.resolve_tyndp_locations
+mods.utils.tyndp_proxies
 """
 
 import logging
@@ -256,9 +287,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     countries = [c for c in snakemake.params.countries if not c.startswith(skip)]
     zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     proxies = tyndp_proxies(zones)
-    location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-    )
+    location_mapping = resolve_tyndp_locations(snakemake.params.admin_levels, zones)
     bands = pd.read_csv(snakemake.input.tyndp_trajectories)
     bands = bands_per_location(bands, location_mapping)
     # the model locations of the countries the run models; Kosovo is covered

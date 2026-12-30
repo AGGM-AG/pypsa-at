@@ -211,7 +211,10 @@ def get_demand(
     )
     compressing = (
         withdrawal.to_frame()
-        .query("carrier.str.contains('pipeline') and bus_carrier == 'AC'")
+        .query(
+            "carrier.str.contains('pipeline|gas distribution compressor')"
+            " and bus_carrier == 'AC'"
+        )
         .squeeze()
     )
     demand = (

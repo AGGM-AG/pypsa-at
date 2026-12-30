@@ -26,6 +26,7 @@ from evals.constants import (
     ALIAS_REGION_DE16_CLUSTERING,
     COLOR_SCHEME_FILL,
     COLOUR_SCHEME,
+    GAS_DISTRIBUTION_LINKS,
     LINE_WIDTH,
     UNITS,
     BusCarrier,
@@ -771,7 +772,7 @@ def _aggregate_eu(df: pd.DataFrame) -> pd.DataFrame:
     ----------
     df
         DataFrame with a MultiIndex level named ``location``.
-        Expected to contain region-level rows (e.g. 'AT1', 'DE2').
+        Expected to contain region-level rows (e.g. 'AT1', 'DEJ').
 
     Returns
     -------
@@ -806,7 +807,7 @@ def _aggregate_locations(
     ----------
     df
         DataFrame with a MultiIndex location level containing cluster
-        codes such as 'AT1', 'FR0', 'DE2'.
+        codes such as 'AT1', 'FR0', 'DEJ'.
     keep_regions
         Country-code prefixes whose original cluster rows are preserved
         in the output alongside the aggregated country rows.
@@ -977,6 +978,10 @@ def get_transmission_techs(
         transmission_techs = transmission_techs.union(
             get_transmission_carriers(n, bus_carrier)
         )
+    # these Links change the pressure level only; without them in the list their
+    # throughput would appear as supply and as demand of methane
+    if bus_carrier is None or "gas" in np.atleast_1d(bus_carrier):
+        transmission_techs |= {("Link", carrier) for carrier in GAS_DISTRIBUTION_LINKS}
 
     return sorted(transmission_techs)
 
@@ -1037,7 +1042,7 @@ def get_location_alias(locations: pd.Index) -> dict:
     Parameters
     ----------
     locations
-        Index containing location codes (e.g., 'DE1', 'AT211', 'EU').
+        Index containing location codes (e.g., 'DEH', 'AT211', 'EU').
 
     Returns
     -------

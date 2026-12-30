@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-ht-03-district-heat-shares-365H
+  prefix: feat-f-sp-01-clustering-configurations-365H
   name:
   - AT_KN2040
   scenarios:
@@ -41,15 +41,15 @@ clustering:
   mode: administrative
   administrative:
     level: 0 # countries
-    AT: 3 # 10 regions if NUTS 2, 35 if NUTS 3
-    DE: 3 # NUTS3 as a proxy for 5 regions
+    AT: 3 # 3: 35 NUTS3 regions (AT35), 2: 9 NUTS2 regions and Osttirol (AT10)
+    DE: 3 # 3: five macro regions (DE5), 1: 16 federal states (DE16)
     DK: 1 # +1 Sjaelland
     FR: 1 # +1 Corsica: only connected to Italy and Sardinia (SACOI)
     GB: 1 # +1 Northern Ireland
     IT: 1 # +2 Sicily, Sardinia
   cluster_network:
     # Upstream (PyPSA-Eur #2199) appends the bus carrier to every cluster label
-    # when this is false ("AT111AC", "DE5AC", ...). simplify_network already
+    # when this is false ("AT111AC", "DEMAC", ...). simplify_network already
     # renames all DC buses to AC, so nothing is mixed; keep the plain names that
     # mods/, evals/ and the TYNDP node mappings rely on.
     allow_ac_dc_mixing_in_bus_clusters: true
@@ -396,11 +396,6 @@ mods:
   full_network:
     enable: true
 
-  # AT10 or NUTS3 administrative clustering
-  modify_nuts3_shapes:
-    enable: true
-    clustering: AT35DE5
-
   # use improved Austrian gas grid capacities
   # provided by AGGM experts
   modify_brownfield_gas_network_AT:
@@ -486,6 +481,15 @@ mods:
 
   override_gas_storage_capacities:
     enable: true
+
+  # Austrian low-pressure gas distribution grid between the regional gas buses and
+  # decentral gas heating, with its own costs and age. Off: decentral gas heating
+  # draws from the regional gas bus and pays the electricity distribution grid
+  # cost as a stand-in, as in PyPSA-Eur.
+  gas_distribution_grid_AT:
+    enable: true
+    lifetime: 50  # years, as gas pipelines in technology-data
+    vintage_years: 5  # length of a vintage of the existing grid
 
   klien_potential_limits:
     enable: true

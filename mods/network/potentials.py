@@ -27,7 +27,7 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
-from mods.clustering.utils import combine_regions_by_clustering
+from mods.clustering.utils import clustering_name, combine_regions_by_clustering
 
 logger = getLogger(__name__)
 
@@ -207,7 +207,7 @@ def apply_klien_potential_limits(n: pypsa.Network, snakemake: Snakemake) -> None
     # network's clustering resolution. For AT10 clusterings this collapses
     # NUTS3 -> NUTS2 (potentials are additive); for AT35 the NUTS3 regions are
     # kept as-is.
-    clustering = snakemake.params.custom_clustering
+    clustering = clustering_name(snakemake.params.admin_levels)
     paths = {
         "buildings": snakemake.input.nuts3_buildings,
         "ground": snakemake.input.nuts3_ground,

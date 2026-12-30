@@ -16,6 +16,7 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.clustering.utils import clustering_name
 from mods.constants import BASE_LOAD_CARRIERS
 from mods.demand.annual import apply_annual_demand_overrides
 from mods.demand.electricity import (
@@ -40,6 +41,7 @@ from mods.network.gas import (
     restore_asymmetric_pipeline_capacities,
     unravel_gas_import_and_production,
 )
+from mods.network.gas_distribution import add_gas_distribution_grid
 from mods.network.german_chp import add_german_chp_plants
 from mods.network.grid_projects import add_register_grid_projects
 from mods.network.h2 import (
@@ -176,6 +178,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     restore_asymmetric_pipeline_capacities(n, snakemake)
     deduct_retrofitted_gas_capacity(n, snakemake)
     check_retrofit_pairing(n)
+    add_gas_distribution_grid(n, snakemake, costs)
 
     register_pemmdb_nuclear(n, snakemake, costs)
     apply_pemmdb_potentials(n, snakemake)
@@ -319,17 +322,10 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
             f"Load clipping supports averaging or segmentation only, got {temporal}"
         )
 
-    clustering = snakemake.params.custom_clustering
+    clustering = clustering_name(snakemake.params.admin_levels)
     # the rebuilt Austrian base load (apply_electricity_base_load) has no
     # negative hours, so the Austrian edge cases only apply without it
     skip_at = snakemake.params.mods["electricity_base_load"]["enable"]
-
-    def _clip_static(carrier: str) -> None:
-        idx = n.loads.index[n.loads["carrier"] == carrier]
-        negatives = idx[n.loads.loc[idx, "p_set"] < 0]
-        if negatives.empty:
-            raise RuntimeError(f"Expected negative '{carrier}' Loads.")
-        n.loads.loc[negatives, "p_set"] = 0
 
     def _clip_negative_h2_for_industry() -> None:
         idx = n.loads.index[n.loads["carrier"] == "H2 for industry"]
@@ -404,10 +400,10 @@ def clip_negative_loads_for_edge_cases(n: pypsa.Network, snakemake: Snakemake) -
                 "clip_negative_loads_for_edge_cases."
             )
 
-    # In the reduced at10 test network a few "H2 for industry" negative
+    # Provisional: the by-product hydrogen of the chlorine industry exceeds the
+    # demand in some regions, which ones depends on the clustering
     if not snakemake.params.full_network:
-        if investment_year < 2030:
-            _clip_static("H2 for industry")
+        _clip_negative_h2_for_industry()
         _raise_on_negative_loads()
         return  # skip any other clipping
 

@@ -8,8 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Planned]
 
 ### Added
+- Austrian gas distribution grid (F-GG-09, `mods.gas_distribution_grid_AT`): decentral gas heating draws from a low-pressure bus per region, which biomethane upgrading feeds. The grid ages in vintages; from 2030 the optimiser decides on reinvestment (525 EUR/kW, 3 %/a operation and maintenance) and on compressors back to the regional gas bus. The electricity distribution grid cost on Austrian decentral gas boilers is gone, except in Lungau and Osttirol. Capacity and age are an interim estimate. New table `evaluation/CSV/distribution_grids.csv` with capacity, changes and annual cost of the gas and electricity distribution grids
 - TYNDP 2026 projects at the Austrian border enter the project register (F-EG-05): lines from the regions of their substations, and the NTC of every Austrian border rises with each project of the list that names it, domestic and German projects included. Austrian borders have no NTC lower bound any more. New dataset `tyndp-projects`; `data/pypsa-at/project_overrides.csv` has the columns `field` and `value` and can override any value
-- Scenarios can use different custom clusterings (`mods.modify_nuts3_shapes`, `clustering.administrative`) in one workflow: the KLIEN-weighted onwind profiles apply per run when Austria is clustered at NUTS2, and the clustering config reaches the scripts as rule params
+- Scenarios can use different custom clusterings (`clustering.administrative`) in one workflow: the KLIEN-weighted onwind profiles apply per run when Austria is clustered at NUTS2, and the clustering config reaches the scripts as rule params
 - CO2 pipelines carry dense-phase CO2 (`sector.co2_network_liquefaction: true`): compression costs and electricity (0.1051 MWh/t) are counted. The cost entry `CO2 dense phase compression` comes from technology-data (AIT CO2Netz study)
 - `patch_powerplants_set_at` rule restoring `Set="PP"` on the large German lignite condensing units
 
@@ -19,6 +20,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
+- The clustering is set only with `clustering.administrative` (F-SP-01): `AT: 2` or `3`, `DE: 1` or `3`. The block `mods.modify_nuts3_shapes` is removed and no longer read
+- The German macro regions of `DE5` have new codes (F-SP-07): `DEH` Baden-Württemberg, `DEJ` Bavaria, `DEK` Midwest, `DEL` Mideast, `DEM` North instead of `DE1` to `DE5`. A script that reads German regions from results has to follow
 - The projects that PyPSA-DE adds to the German network development plan have their own folder and switch, `transmission_projects.include.nep_pypsa_de`; switching off `nep` alone no longer removes them
 - Corsica is its own node: `FR1`; mainland France is now `FR0`. The SACOI link no longer connects mainland France with Italy. Region AT225 is fed by the 380 kV station Mellach instead of a 110 kV line
 - New electricity grid archive `osm 0.4-at` (F-EG-01): the prebuilt PyPSA-Eur network 0.8 plus the Austrian 110 kV grid from an OSM extract of 2026-12-28. Content and rebuild: `data/pypsa-at/osm_at_archive.md`. The build fails without 110 kV in `electricity.voltages`

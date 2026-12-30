@@ -2,11 +2,44 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build regional Austrian vehicle-stock data from the long Statistik Austria table."""
+"""
+Build regional Austrian vehicle-stock data from the long Statistik Austria table.
+
+Rule
+----
+build_kfz_bestand_at
+
+Input
+-----
+kfz_bestand : csv
+    Vehicle stock of Statistik Austria, from ``retrieve_kfz_bestand_at``.
+regional_data : csv
+    Regional statistics, from ``build_statistik_at_regions_at``.
+transport_data_in : csv
+    Vehicles per country and year, from ``build_energy_totals``.
+
+Params
+------
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+energy_totals_year : int
+    Year of the vehicle stock.
+
+Output
+------
+transport_data_out : csv
+    The table with Austrian vehicles per region. Read by
+    ``build_transport_pop_layout_at`` and ``build_transport_demand_at``.
+
+See Also
+--------
+mods.clustering.utils.clustering_name
+"""
 
 import pandas as pd
 from snakemake.script import Snakemake
 
+from mods import clustering_name
 from scripts._helpers import configure_logging, set_scenario_config
 
 SPECIAL_DISTRICTS = {"Polizei, Justizwache, Finanzverwaltung", "Post", "Bahn"}
@@ -110,7 +143,7 @@ def build_district_weights(
     district_mapping
         Mapping of vehicle registration districts to NUTS regions with population number
     clustering
-        The config string modify_nuts3_shapes to indicate AT clustering variant
+        Name of the clustering
 
     Returns
     -------
@@ -216,7 +249,9 @@ def main(snakemake: Snakemake) -> None:
     car_stock = read_source(snakemake.input.kfz_bestand).reset_index()
     district_mapping = pd.read_csv(snakemake.input.regional_data)
     district_mapping = _map_special_districts(district_mapping)
-    weights = build_district_weights(district_mapping, snakemake.params.clustering)
+    weights = build_district_weights(
+        district_mapping, clustering_name(snakemake.params.admin_levels)
+    )
     weighted_data = build_kfz_data(car_stock, weights)
     transport_data_out = transform_transport_data(
         weighted_data,

@@ -12,6 +12,7 @@ from evals.utils import (
     filter_for_carrier_connected_to,
     get_energy_totals_domestic_share,
 )
+from mods.constants import GAS_BUS_CARRIERS
 from mods.constraints.corridors import build_expression, select
 from mods.constraints.eag import _compute_electricity_fraction
 from mods.utils import (
@@ -310,7 +311,7 @@ def test_green_gas_constraint_bus_contracts(nc):
         link_ports = links.filter(like="bus").columns.str[3:]
         aux_output_ports = [p for p in link_ports if p not in ("0", "1")]
         any_output_ports = [p for p in link_ports if p != "0"]
-        gas_buses = n.buses[n.buses.carrier == "gas"].index
+        gas_buses = n.buses.query("carrier in @GAS_BUS_CARRIERS").index
         electricity_buses = n.buses[n.buses.carrier.isin(["AC", "low voltage"])].index
 
         # Contract 1: green gas producers output gas at bus1 (never an aux port).
@@ -322,7 +323,7 @@ def test_green_gas_constraint_bus_contracts(nc):
             violators = links[
                 links[bus_col].isin(gas_buses)
                 & (links[eff_col] > 0)
-                & (bus0_carrier != "gas")
+                & (~bus0_carrier.isin(GAS_BUS_CARRIERS))
                 & links["active"]
             ]
             assert violators.empty, (
@@ -526,7 +527,9 @@ def test_green_gas_constraint_statistics(nc, cc):
     )
 
     # contract: "all networks have same has buses" is tested
-    gas_buses = nc[start_year].buses.query("carrier == 'gas'").index
+    buses = nc[start_year].buses.query("carrier in @GAS_BUS_CARRIERS")
+    gas_buses = buses.index
+    gas_carriers = list(buses.carrier.unique())
 
     # Supply: green gas production
     green_gas = (
@@ -534,7 +537,7 @@ def test_green_gas_constraint_statistics(nc, cc):
             nc.statistics.supply(
                 groupby=["country", "carrier", "bus0"],
                 components="Link",
-                bus_carrier="gas",
+                bus_carrier=gas_carriers,
                 drop_zero=True,
                 nice_names=False,
             )
@@ -564,7 +567,7 @@ def test_green_gas_constraint_statistics(nc, cc):
                 bus_carrier=["AC", "low voltage"],
                 apply_scaling=False,
             )
-            .pipe(filter_by, bus_carrier="gas")
+            .pipe(filter_by, bus_carrier=gas_carriers)
         )
         .groupby(["network", "carrier"])
         .sum()

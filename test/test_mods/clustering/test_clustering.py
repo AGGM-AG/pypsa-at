@@ -4,11 +4,18 @@
 # For license information, see the LICENSE.txt file in the project root.
 """Unit tests for mods.clustering — DE5_GROUPS, map_at_nuts3_to_nuts2, map_de_nuts1_to_de5."""
 
+import pandas as pd
 import pytest
 
-from mods.clustering.constants import DE5_GROUPS
-from mods.clustering.utils import _map_de_nuts1_to_de5, map_at_nuts3_to_nuts2
-from test.conftest import require_config
+from mods.clustering.utils import (
+    _map_de_nuts1_to_de5,
+    clustering_name,
+    combine_regions_by_clustering,
+    map_at_nuts3_to_nuts2,
+)
+from mods.constants import DE5_GROUPS
+from mods.utils import network_config
+from test.reference_values import AT10, AT35, DE16, MACRO_REGIONS
 
 
 class TestDE5Groups:
@@ -41,7 +48,7 @@ class TestDE5Groups:
         assert len(seen) == len(set(seen))
 
     def test_produces_exactly_five_aggregates(self):
-        assert set(DE5_GROUPS) == {"DE1", "DE2", "DE3", "DE4", "DE5"}
+        assert set(DE5_GROUPS) == set(MACRO_REGIONS)
 
 
 class TestMapAtNuts3ToNuts2:
@@ -77,22 +84,22 @@ class TestMapDeNuts1ToDe5:
         "code,expected",
         [
             # DE NUTS1 → DE5
-            ("DE1", "DE1"),
-            ("DE2", "DE2"),
-            ("DE7", "DE3"),
-            ("DEB", "DE3"),
-            ("DEC", "DE3"),
-            ("DEA", "DE3"),
-            ("DE3", "DE4"),
-            ("DE4", "DE4"),
-            ("DE8", "DE4"),
-            ("DED", "DE4"),
-            ("DEE", "DE4"),
-            ("DEG", "DE4"),
-            ("DEF", "DE5"),
-            ("DE6", "DE5"),
-            ("DE9", "DE5"),
-            ("DE5", "DE5"),
+            ("DE1", "DEH"),
+            ("DE2", "DEJ"),
+            ("DE7", "DEK"),
+            ("DEB", "DEK"),
+            ("DEC", "DEK"),
+            ("DEA", "DEK"),
+            ("DE3", "DEL"),
+            ("DE4", "DEL"),
+            ("DE8", "DEL"),
+            ("DED", "DEL"),
+            ("DEE", "DEL"),
+            ("DEG", "DEL"),
+            ("DEF", "DEM"),
+            ("DE6", "DEM"),
+            ("DE9", "DEM"),
+            ("DE5", "DEM"),
             # non-DE codes pass through unchanged
             ("AT125", "AT125"),
             ("FR0", "FR0"),
@@ -103,41 +110,82 @@ class TestMapDeNuts1ToDe5:
         assert _map_de_nuts1_to_de5(code) == expected
 
 
-def test_custom_clustering(nc, reduced_network_relaxed):
-    """
-    Make sure the custom clustering yields the expected regions.
+@pytest.mark.parametrize(
+    ("levels", "expected"),
+    [
+        ({"AT": 2, "DE": 3}, "AT10DE5"),
+        ({"AT": 2, "DE": 1}, "AT10DE16"),
+        ({"AT": 3, "DE": 3}, "AT35DE5"),
+        ({"AT": 3, "DE": 1}, "AT35DE16"),
+    ],
+)
+def test_clustering_name_follows_the_levels(levels, expected):
+    """Verifies F-SP-01-REQ-01."""
+    assert clustering_name(levels) == expected
 
-    Verifies F-SP-01-REQ-02.
-    """
-    if reduced_network_relaxed:
-        pytest.skip("The reduced network has different countries and regions.")
-    clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
-    for n in nc:
-        locations = n.buses.location.unique()
-        locations_at = [loc for loc in locations if loc.startswith("AT")]
-        locations_de = [loc for loc in locations if loc.startswith("DE")]
-        if clustering == "AT10DE5":
-            # 34 countries, + 9 AT, + 4 DE, + 2 IT, + 1 each DK, GB, FR, + 1 EU (ES merged)
-            assert len(locations) == 53
-            assert len(locations_at) == 10
-            assert len(locations_de) == 5
-        elif clustering == "AT10DE16":
-            assert len(locations) == 64
-            assert len(locations_at) == 10
-            assert len(locations_de) == 16
-        elif clustering == "AT35DE5":
-            assert len(locations) == 78
-            assert len(locations_at) == 35
-            assert len(locations_de) == 5
-        elif clustering == "AT35DE16":
-            assert len(locations) == 89
-            assert len(locations_at) == 35
-            assert len(locations_de) == 16
-        else:
-            raise AssertionError(f"Unexpected clustering detected: {clustering}")
 
-        assert len([loc for loc in locations if loc.startswith("IT")]) == 3
-        assert len([loc for loc in locations if loc.startswith("DK")]) == 2
-        assert len([loc for loc in locations if loc.startswith("GB")]) == 2
-        assert len([loc for loc in locations if loc.startswith("FR")]) == 2
-        assert len([loc for loc in locations if loc.startswith("ES")]) == 1
+@pytest.mark.parametrize("levels", [{"AT": 1, "DE": 3}, {"AT": 3, "DE": 0}, {}])
+def test_unsupported_levels_raise(levels):
+    """Verifies F-SP-01-REQ-01."""
+    with pytest.raises(ValueError, match="Unsupported clustering"):
+        clustering_name(levels)
+
+
+@pytest.mark.parametrize("clustering", ["AT10DE5", "AT10DE16", "AT35DE5", "AT35DE16"])
+def test_combining_twice_changes_nothing(clustering):
+    """Verifies F-SP-07-REQ-01."""
+    codes = ["AT111", "AT112", "AT333", *(f"DE{c}" for c in "123456789ABCDEFG"), "CH"]
+    data = pd.Series(range(len(codes)), index=codes)
+    once = combine_regions_by_clustering(data, clustering)
+    pd.testing.assert_series_equal(
+        combine_regions_by_clustering(once, clustering), once
+    )
+    assert once.sum() == data.sum()
+
+
+@pytest.mark.parametrize(
+    ("file", "columns"),
+    [
+        ("AGGM_gas_network_base_AT35.csv", ["bus0", "bus1"]),
+        ("gas_input_locations_s_AT35DE16_updated.csv", ["Region"]),
+        ("grenzkraftwerke_AT.csv", ["bus"]),
+    ],
+)
+def test_data_files_name_german_regions_by_nuts1_code(project_root, file, columns):
+    """Verifies F-SP-07-REQ-01."""
+    data = pd.read_csv(project_root / "data" / "pypsa-at" / file)
+    codes = pd.unique(data[columns].stack())
+    german = {code for code in codes if code.startswith("DE")}
+    assert german
+    assert german <= DE16
+
+
+def expected_locations(config: dict) -> set[str]:
+    """Locations a network has to have for its countries and levels."""
+    levels = config["clustering"]["administrative"]
+    regions = {
+        "AT": {2: AT10, 3: AT35}[levels["AT"]],
+        "DE": {1: DE16, 3: set(MACRO_REGIONS)}[levels["DE"]],
+    }
+    splits = {
+        "DK": {"DK0", "DK1"},
+        "FR": {"FR0", "FR1"},
+        "GB": {"GB0", "GB1"},
+        "IT": {"IT0", "IT1", "IT2"},
+    }
+    regions |= {c: nodes for c, nodes in splits.items() if levels.get(c) == 1}
+    return {"EU"}.union(*(regions.get(c, {c}) for c in config["countries"]))
+
+
+def test_custom_clustering(nc):
+    """
+    A network has the regions of its clustering and one node per other country.
+
+    The AC node of a region has the plain region code as its name.
+
+    Verifies F-SP-01-REQ-01, F-SP-01-REQ-02 and F-SP-07-REQ-01.
+    """
+    for _, n in nc.networks.items():
+        expected = expected_locations(network_config(n))
+        assert set(n.buses["location"]) == expected
+        assert set(n.buses.query("carrier == 'AC'").index) == expected - {"EU"}
