@@ -117,24 +117,6 @@ def test_only_pipelines_stay_on_the_gas_bus(n, snakemake):
     assert other.isin(n.links.index).all()
 
 
-def test_biogas_without_use_is_not_forced(n, snakemake):
-    """Technical check: a minimum use without a consumer is infeasible."""
-    for region in ["AT332", "AT333"]:
-        n.add("Bus", f"{region} biogas")
-        n.add(
-            "Generator",
-            f"{region} biogas unsustainable",
-            bus=f"{region} biogas",
-            e_sum_min=5e4,
-            e_sum_max=5e4,
-        )
-    clear_gas_free_regions(n, snakemake)
-    biogas = n.generators.filter(like="unsustainable", axis=0)
-    assert biogas["e_sum_min"].tolist() == [5e4, 0.0]
-    assert biogas["e_sum_max"].tolist() == [5e4, 5e4]
-    assert n.meta["gas_free_regions"]["released_biogas_twh"] == pytest.approx(0.05)
-
-
 def test_demand_without_a_target_fails(n, snakemake):
     """Verifies F-GG-17-REQ-01: demand is moved, never dropped."""
     n.remove("Load", ["AT331 gas for industry", "AT332 gas for industry"])

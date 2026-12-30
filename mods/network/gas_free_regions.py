@@ -139,32 +139,6 @@ def remove_gas_components(n: pypsa.Network, gas_free: list[str]) -> list[str]:
     return existing
 
 
-def release_biogas(n: pypsa.Network, gas_free: list[str]) -> float:
-    """
-    Lift the minimum use of biogas in gas-free regions.
-
-    PyPSA-Eur makes every region use its present biogas. Upgrading to methane is
-    the only use in regions without a biogas CHP, so without a gas grid the
-    minimum would make the model infeasible. The biogas stays available.
-
-    Parameters
-    ----------
-    n
-        Network, modified in place.
-    gas_free
-        Regions without a gas grid.
-
-    Returns
-    -------
-    :
-        Biogas in TWh that no longer has to be used.
-    """
-    buses = [f"{region} biogas" for region in gas_free]  # noqa: F841
-    biogas = n.generators.query("bus in @buses & e_sum_min > 0")
-    n.generators.loc[biogas.index, "e_sum_min"] = 0.0
-    return round(float(biogas["e_sum_min"].sum()) / 1e6, 6)
-
-
 def clear_gas_free_regions(n: pypsa.Network, snakemake: Snakemake) -> None:
     """
     Take gas demand, consumers and methane production out of gas-free regions.
@@ -187,6 +161,5 @@ def clear_gas_free_regions(n: pypsa.Network, snakemake: Snakemake) -> None:
     n.meta["gas_free_regions"] = {
         "regions": gas_free,
         "moved_industrial_gas": moves,
-        "released_biogas_twh": release_biogas(n, gas_free),
     }
     logger.info(f"Gas-free regions: {n.meta['gas_free_regions']}")

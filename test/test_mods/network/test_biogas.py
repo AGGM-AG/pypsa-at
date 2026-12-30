@@ -16,6 +16,7 @@ from mods.network.biogas import (
     add_existing_biogas_chp_at,
     aggregate_biogas_plants,
     build_biogas_chp_links,
+    release_austrian_biogas,
 )
 
 GROUPING_YEARS = [1900, 1950, 2000, 2005, 2010, 2025]
@@ -262,3 +263,22 @@ class TestAddExistingBiogasChpAt:
 
         with pytest.raises(ValueError, match="already exist"):
             add_existing_biogas_chp_at(network, snakemake, costs)
+
+
+def test_austrian_biogas_has_only_an_upper_limit():
+    """Verifies F-BM-03-REQ-03."""
+    n = pypsa.Network()
+    for region in ["AT111", "DE1"]:
+        n.add("Bus", f"{region} biogas")
+        n.add(
+            "Generator",
+            f"{region} biogas unsustainable",
+            bus=f"{region} biogas",
+            carrier="unsustainable biogas",
+            e_sum_min=5e4,
+            e_sum_max=5e4,
+        )
+    release_austrian_biogas(n)
+    assert n.generators["e_sum_min"].tolist() == [0.0, 5e4]
+    assert n.generators["e_sum_max"].tolist() == [5e4, 5e4]
+    assert n.meta["released_biogas_twh"] == 0.05

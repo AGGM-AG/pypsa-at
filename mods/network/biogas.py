@@ -232,3 +232,27 @@ def add_existing_biogas_chp_at(
         f"{aggregated['capacity'].sum():.1f} MW electric capacity from "
         f"{len(plants)} Austrian Anlagenregister plants."
     )
+
+
+def release_austrian_biogas(n: pypsa.Network) -> None:
+    """
+    Lift the minimum use of Austrian biogas; its potential stays the upper limit.
+
+    PyPSA-Eur makes every region use its present biogas in full. Upgrading into
+    the regional low-pressure grid is the only outlet in regions without a biogas
+    CHP, so a region without a gas grid, or with less gas demand on it than
+    biogas, would make the model infeasible.
+
+    Parameters
+    ----------
+    n
+        Network, modified in place.
+    """
+    biogas = n.generators.query(
+        "index.str.startswith('AT') & carrier == 'unsustainable biogas'"
+    )
+    n.generators.loc[biogas.index, "e_sum_min"] = 0.0
+    n.meta["released_biogas_twh"] = round(float(biogas["e_sum_min"].sum()) / 1e6, 6)
+    logger.info(
+        f"Austrian biogas is no longer forced: {n.meta['released_biogas_twh']} TWh."
+    )
