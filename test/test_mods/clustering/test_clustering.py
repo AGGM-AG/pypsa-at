@@ -185,7 +185,7 @@ def test_custom_clustering(nc):
 
     Verifies F-SP-01-REQ-01, F-SP-01-REQ-02 and F-SP-07-REQ-01.
     """
-    for n in nc.networks.values():
+    for _, n in nc.networks.items():
         expected = expected_locations(network_config(n))
         assert set(n.buses["location"]) == expected
         assert set(n.buses.query("carrier == 'AC'").index) == expected - {"EU"}
