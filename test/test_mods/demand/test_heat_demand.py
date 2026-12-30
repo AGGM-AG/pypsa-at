@@ -189,7 +189,10 @@ def test_existing_boilers_are_split_like_the_decentral_loads(nc, run_resource):
         & (network.links.build_year < config["base_year"])
     ]
     assert len(boilers)
-    demand = network.loads_t.p_set.reindex(columns=boilers.bus1.unique()).sum()
+    # the rural bus also supplies agriculture, in Vienna nothing else
+    p_set = network.get_switchable_as_dense("Load", "p_set")
+    demand = p_set.sum().groupby(network.loads["bus"]).sum()
+    demand = demand.reindex(boilers.bus1.unique(), fill_value=0.0)
     assert (demand > 0).all(), demand[demand <= 0].index.to_list()
 
 
