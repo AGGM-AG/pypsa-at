@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Retrofitted H2 pipelines no longer double-count Austrian gas pipeline capacity: from 2030 up to the threshold year, gas plus retrofitted H2 capacity per corridor stays at the AGGM target ([#294](https://github.com/AGGM-AG/pypsa-at-planning/issues/294))
 
 ### Changed
-- The clustering is set only with `clustering.administrative` (F-SP-01): `AT: 2` or `3`, `DE: 1` or `3`. The block `mods.modify_nuts3_shapes` is removed, and a configuration that still sets it stops the run
+- The clustering is set only with `clustering.administrative` (F-SP-01): `AT: 2` or `3`, `DE: 1` or `3`. The block `mods.modify_nuts3_shapes` is removed and no longer read
 - The German macro regions of `DE5` have new codes (F-SP-07): `DEH` Baden-Württemberg, `DEJ` Bavaria, `DEK` Midwest, `DEL` Mideast, `DEM` North instead of `DE1` to `DE5`. A script that reads German regions from results has to follow
 - The projects that PyPSA-DE adds to the German network development plan have their own folder and switch, `transmission_projects.include.nep_pypsa_de`; switching off `nep` alone no longer removes them
 - Corsica is its own node: `FR1`; mainland France is now `FR0`. The SACOI link no longer connects mainland France with Italy. Region AT225 is fed by the 380 kV station Mellach instead of a 110 kV line

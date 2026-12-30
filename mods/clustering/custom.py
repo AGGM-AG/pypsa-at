@@ -25,12 +25,12 @@ import logging
 
 import geopandas as gpd
 
-from mods.clustering.constants import DE5_GROUPS
 from mods.clustering.utils import (
     assert_expected_region_count,
     clustering_name,
     override_nuts,
 )
+from mods.constants import DE5_GROUPS
 
 logger = logging.getLogger(__name__)
 

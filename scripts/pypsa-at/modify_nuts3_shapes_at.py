@@ -22,8 +22,6 @@ admin_levels : dict
     Administrative levels per country, which select the clustering.
 full_network : bool
     Whether all regions are modelled, so that their number is checked.
-removed_key : dict or None
-    The former block ``mods.modify_nuts3_shapes``; the rule fails if it is set.
 
 Output
 ------
@@ -60,15 +58,9 @@ def main(snakemake: Snakemake) -> None:
     Raises
     ------
     ValueError
-        If the configuration sets the removed key, or selects a clustering
-        PyPSA-AT does not support.
+        If the configuration selects a clustering PyPSA-AT does not support.
     """
     params = snakemake.params
-    if params.removed_key is not None:
-        raise ValueError(
-            "mods.modify_nuts3_shapes was removed. Set the clustering only with "
-            "clustering.administrative and delete the key."
-        )
     if params.clustering != "administrative":
         raise ValueError(
             f"Clustering mode {params.clustering!r} is not supported; "

@@ -7,13 +7,13 @@
 import pandas as pd
 import pytest
 
-from mods.clustering.constants import DE5_GROUPS
 from mods.clustering.utils import (
     _map_de_nuts1_to_de5,
     clustering_name,
     combine_regions_by_clustering,
     map_at_nuts3_to_nuts2,
 )
+from mods.constants import DE5_GROUPS
 from mods.utils import network_config
 from test.reference_values import AT10, AT35, DE16, MACRO_REGIONS
 

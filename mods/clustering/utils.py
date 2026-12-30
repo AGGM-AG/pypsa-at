@@ -19,7 +19,7 @@ import logging
 
 import geopandas as gpd
 
-from mods.clustering.constants import _DE_NUTS1_TO_DE5, CLUSTERING_NAMES
+from mods.constants import CLUSTERING_NAMES, DE_NUTS1_TO_DE5
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ def _map_de_nuts1_to_de5(code: str) -> str:
         The DE5 macro-region code for DE NUTS1 inputs, or the original code
         unchanged for everything else.
     """
-    return _DE_NUTS1_TO_DE5.get(code, code)
+    return DE_NUTS1_TO_DE5.get(code, code)
 
 
 def map_to_clustering(code: str, clustering: str) -> str:

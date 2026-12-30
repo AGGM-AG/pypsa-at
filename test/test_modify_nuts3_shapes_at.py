@@ -74,7 +74,6 @@ def make_snakemake(tmp_path, nuts3_shapes):
                     "clustering": "administrative",
                     "admin_levels": levels,
                     "full_network": True,
-                    "removed_key": None,
                     **params,
                 }
             ),
@@ -147,13 +146,8 @@ def test_macro_regions_hold_their_federal_states(make_snakemake, tmp_path):
         ((1, 3), {}, r"Unsupported clustering AT: 1, DE: 3.*AT10DE5"),
         ((3, 2), {}, r"Unsupported clustering AT: 3, DE: 2"),
         ((3, 3), {"clustering": "busmap"}, "'busmap' is not supported"),
-        (
-            (3, 3),
-            {"removed_key": {"enable": True, "clustering": "AT10DE5"}},
-            "mods.modify_nuts3_shapes was removed",
-        ),
     ],
-    ids=["level of Austria", "level of Germany", "mode", "removed key"],
+    ids=["level of Austria", "level of Germany", "mode"],
 )
 def test_unsupported_configuration_fails(make_snakemake, levels, params, message):
     """Verifies F-SP-01-REQ-01."""
