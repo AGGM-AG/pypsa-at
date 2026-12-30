@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-sp-01-clustering-configurations-365H
+  prefix: feat-f-ht-04-heating-stock-365H
   name:
   - AT_KN2040
   scenarios:
@@ -652,6 +652,12 @@ mods:
         2013: 3705.82
         2025: 3339.18
       agriculture_scenario: WAM  # UBA REP-0995 path of agriculture heat: WAM or WEM
+    # Austrian decentral heating stock of the first planning horizon from the NEA
+    # and the Mikrozensus, without new decentral heating or heat storage in it.
+    # Needs update_heat_nea. enable: false: the stock of the 2012 EU study applies.
+    heating_stock:
+      enable: true
+      vintage_years: 5  # length of a vintage of the stock
 
   # Austrian base electricity load (households, services, agriculture, rail).
   # The NEA electricity of the first planning horizon's year is distributed to

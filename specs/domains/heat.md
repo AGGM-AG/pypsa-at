@@ -75,7 +75,8 @@ discrepancy).
    Load includes the network losses.
 5. Existing heating fleet (upstream `build_existing_heating_distribution.py`): the AT
    row of a 2012 EU study, split by population layout and the urban fraction of stage 3; no existing DH plants;
-   lifetime 20 years.
+   lifetime 20 years. In Austria the calibrated stock replaces it in the base year
+   (`build_heating_stock_at.py`, `mods/demand/heating_stock.py`).
 
 Heat validation is feature [F-HT-11](../FEATURE-MAP.md#f-ht-11) of this domain: the base-year checks of heat supply
 ([F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics)) and the report of gas for heat next to the UBA scenarios
@@ -514,30 +515,29 @@ source research for the coefficients per region and horizon.
 electric heaters to be the ones Austria has, so that 2025 gas, oil and biomass use for buildings
 and their CO2 are historical.
 
-**Description.** Today the fleet is the AT row of a 2012 EU study (oil and coal 15.82 GW, gas
-9.32 GW, biomass 12.16 GW, air heat pumps 0.72 GW, ground heat pumps 1.08 GW), split by the
-upstream population layout. The NEA 2024 gives a decentral fuel use of
-7.06 TWh oil (+0.28 LPG), 16.17 TWh gas and 23.65 TWh biomass; heat pumps give 10.79 TWh heat from
-3.50 TWh electricity (Marktstatistik 2024). The stock per heat system, carrier and Bundesland is sized from Mikrozensus *Energieeinsatz
-der Haushalte* for households, the NEA for services, Marktstatistik for heat pumps, biomass
-boilers and solar thermal, with the energie.gv.at shares as a cross-check. Agriculture heat gets its
-own stock from the NEA energy use of agriculture per carrier. The statistics count
-dwellings or energy, not capacity. The capacity of a technology is therefore its share of the annual
-useful heat of the heat system, times the peak heat Load; this fits the existing boilers, which follow
-the heat Load profile. The build years of this stock are [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution). The 2025 fuel, heat-pump and solar thermal results of this stock
+**Description.** The upstream fleet is the AT row of a 2012 EU study, split by the population
+layout. The NEA 2025 gives the fuel that households, services and agriculture burn for heat per
+Bundesland; Mikrozensus *Energieeinsatz der Haushalte* gives the dwellings per main heating system,
+and the Marktstatistik the installed solar collectors. The statistics count dwellings or energy, not
+capacity. The capacities of this stock are contributions to the peak heat Load, not nameplate
+capacities. Existing boilers follow the heat Load profile, so their share of the capacity equals
+their share of the annual useful heat. Heat pumps and direct electric heaters have other full-load
+hours, so dwellings and not energy split the rest of the peak between them; their full-load hours are
+a result. The build years of this stock are [F-HT-04-REQ-05](#f-ht-04-req-05--every-existing-heat-technology-has-a-sourced-build-year-distribution). The 2025 fuel, heat-pump and solar thermal results of this stock
 are checked by [F-HT-11-REQ-01](#f-ht-11-req-01--base-year-heat-supply-is-checked-against-austrian-statistics).
 
 **Acceptance criteria.**
-1. The existing decentral stock per heat system, carrier and Bundesland is derived from the
-   Mikrozensus (households), the NEA (services, agriculture) and the Marktstatistik (heat pumps,
-   solar thermal); the derivation is documented. [I]
+1. Per heat system and Bundesland, gas, oil and biomass boilers take their share of the annual useful
+   heat from the NEA (households, services, agriculture). Heat pumps and direct electric heaters share
+   the rest by the number of dwellings per main heating system in the Mikrozensus. Installed solar
+   collectors come from the Marktstatistik. The derivation is documented. [I]
 2. 2025 CO2 of Austrian decentral oil and gas boilers is reported and compared with the UBA
    inventory for buildings ([F-CA-04](../FEATURE-MAP.md#f-ca-04)). [V]
 3. The regional split inside a Bundesland uses the Austrian heat-demand key and DH share
    ([F-HT-03-REQ-01](#f-ht-03-req-01--the-2025-district-heat-share-per-bundesland-comes-from-the-nea-and-every-region-with-a-dh-network-has-a-dh-bus)), not the upstream population raster. [T]
-4. Per region and heat system, the share of each technology in the installed decentral capacity equals
-   its share in the annual useful heat, and the capacities together cover the peak heat Load. Solar
-   thermal is left out of both; its size is the installed collector area. [T]
+4. Per region and heat system, the technologies have the shares of criterion 1 in the peak heat Load,
+   and their capacities together equal it. Solar thermal is left out of both; its size is the
+   installed collector area. [T]
 
 **Benefit / effort.** High: it corrects the 2025 fuel use of buildings and sets the starting point of the gas
 decline. High: stock data preparation per carrier, heat system and Bundesland from three sources.
@@ -553,14 +553,15 @@ stock, not from tuned costs, so that technology costs stay comparable with other
 
 **Description.** The calibration fixes 2025 vintages. No technology cost is adjusted to reproduce
 the base-year mix; the rule that calibration never retunes costs is VC's ([F-VC-05-REQ-04](validation-calibration.md#f-vc-05-req-04--a-failed-check-is-a-finding-never-a-reason-to-retune)).
-Existing vintages retire by a sourced lifetime per technology, which TC supplies
-([F-TC-10-REQ-03](technology-costs.md#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime)); the upstream default of 20 years is a placeholder until then. The sourced 2025
+Existing vintages retire by the lifetime in technology-data ([F-TC-10-REQ-03](technology-costs.md#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime)), which
+combines technical and economic lifetime. The sourced 2025
 additions are a named exception to the base-year rule of [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous).
 
 **Acceptance criteria.**
-1. In 2025 the optimiser builds no new decentral boilers or heat pumps in Austria beyond the
-   sourced 2025 additions (Marktstatistik sales); this is a named exception to [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous).
-   [T] [V]
+1. In 2025 the optimiser builds no new decentral heating and no new decentral heat storage in
+   Austria. Additions of 2025 that have a source are part of the existing stock. This is a named
+   exception to [F-TC-10-REQ-01](technology-costs.md#f-tc-10-req-01--in-the-base-year-austrian-capacity-is-exogenous). [T] [V]
+2. In 2025 every existing Austrian gas and oil boiler vintage supplies heat. [T]
 
 **Benefit / effort.** High: new 2025 builds would replace the calibrated base-year heat mix. Low:
 one base-year exception once [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier) exists.
@@ -632,20 +633,19 @@ existing heat technology, decentral ([F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-
 take their build years from PP and BM. The data differ by technology (Main sources): heat pumps,
 biomass boilers and solar collectors have yearly sales series since 1975–1980; oil and gas
 boilers have only stock counts every two years since 2003 and VÖK press figures. The build
-years of oil and gas boilers come from the VÖK sales series; where it is not available, from
-net additions derived from the Mikrozensus stock changes plus replacements at the sourced
-lifetime.
+years of oil and gas boilers come from the VÖK sales chart; earlier years are derived from the
+Mikrozensus stock.
 
 **Acceptance criteria.**
 1. For each existing heat technology, heat system and Bundesland, the stock carries a distribution
-   of build years with its source and its lifetime ([F-TC-10-REQ-03](technology-costs.md#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime)), the same lifetime that
+   of build years with its source and its lifetime in technology-data ([F-TC-10-REQ-03](technology-costs.md#f-tc-10-req-03--annuities-use-sourced-discount-rates-and-one-lifetime)), the same lifetime that
    retires the existing vintages; the derivation is documented. [I]
 2. Where the distribution comes from a sales series, the units still in operation in the source
    year (sales within one lifetime) reproduce the stock statistic of [F-HT-04-REQ-01](#f-ht-04-req-01--the-2025-decentral-heating-stock-matches-austrian-statistics-per-carrier) within the VC
-   tolerance (heat pumps: Marktstatistik Tab. 51; biomass boilers: about 735,900 in 2024). [V]
-3. Oil and gas boilers take their distribution from the VÖK sales series; where it is missing,
-   from Mikrozensus net additions plus replacements at the sourced lifetime, marked as derived.
-   [I]
+   tolerance (heat pumps: Marktstatistik Tab. 51). Biomass boilers are left out: many are old or
+   supplementary, so their number does not show the heat they deliver. [V]
+3. Oil and gas boilers take their build years from the shares of the VÖK sales chart. Years it does
+   not cover are derived from the Mikrozensus and marked as derived. [I]
 4. The capacity leaving the Austrian stock per horizon is reported per technology. [I]
 
 **Depends on.** Research check: availability of the VÖK sales series for oil and gas boilers, and

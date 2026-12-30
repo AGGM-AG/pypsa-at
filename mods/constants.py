@@ -199,6 +199,43 @@ NEA_BASE_LOAD_SECTORS = {
     "electricity for rail": "Eisenbahn",
 }
 
+# Sectors with building heat: NEA name -> sector of the model
+NEA_HEAT_SECTORS = {
+    "Private Haushalte": "households",
+    "Offentliche und Private Dienstleistungen": "services",
+}
+NEA_AGRICULTURE = "Landwirtschaft"
+
+# NEA carrier -> existing boiler that burns it; ``None``: delivered 1:1 as heat.
+# A heat pump delivers its electricity plus its ambient heat, so both count 1:1.
+NEA_BOILERS: dict[str, str | None] = {
+    "Elektrische Energie": None,
+    "Fernwärme": None,
+    "Umgebungswärme etc.": None,
+    "Erdgas": "gas",
+    "Gichtgas": "gas",
+    "Kokereigas": "gas",
+    "Benzin": "oil",
+    "Diesel": "oil",
+    "Flüssiggas": "oil",
+    "Gasöl für Heizzwecke": "oil",
+    "Heizöl": "oil",
+    "Petroleum": "oil",
+    # coal counts as oil
+    "Braunkohle": "oil",
+    "Brenntorf": "oil",
+    "Koks": "oil",
+    "Petrolkoks": "oil",
+    "Steinkohle": "oil",
+    "Biogene Brenn- und Treibstoffe": "biomass",
+    "Brennbare Abfälle": "biomass",
+    "Scheitholz": "biomass",
+}
+
+# Austrian space-cooling electricity in TWh, which the NEA reports inside
+# "Raumklima und Warmwasser". JRC-IDEES 2023, Austria, year 2023.
+NEA_COOLING_TWH = {"households": 0.007, "services": 0.255}
+
 # Load carriers of the Austrian heat demand; the district-heat Load is named
 # like its bus carrier.
 AGRICULTURE_HEAT = "agriculture heat"

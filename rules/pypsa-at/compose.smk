@@ -182,6 +182,18 @@ use rule compose_network as compose_network_at with:
             demand_update_enabled("update_heat_nea"),
             then=resources("district_heat_share_at.csv"),
         ),
+        heating_stock_shares=branch(
+            heating_stock_enabled,
+            then=resources("heating_stock_shares_at.csv"),
+        ),
+        heating_stock_solar=branch(
+            heating_stock_enabled,
+            then=resources("heating_stock_solar_at.csv"),
+        ),
+        heating_stock_vintages=branch(
+            heating_stock_enabled,
+            then=resources("heating_stock_vintages_at.csv"),
+        ),
         code_files=at_code(scripts("compose_network.py")),
     params:
         **rules.compose_network.params,

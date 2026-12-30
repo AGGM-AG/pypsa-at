@@ -79,7 +79,11 @@ from snakemake.script import Snakemake
 from mods import (
     AGRICULTURE_HEAT,
     DISTRICT_HEAT,
+    NEA_AGRICULTURE,
+    NEA_BOILERS,
+    NEA_COOLING_TWH,
     NEA_ELECTRICITY,  # noqa: F401  (used in a query)
+    NEA_HEAT_SECTORS,
     NEA_HEAT_USE,
     NEA_OTHER_USES,
     NEA_PROCESS_HEAT_USES,
@@ -90,42 +94,6 @@ from mods import (
 from scripts._helpers import configure_logging, get_snapshots
 
 logger = logging.getLogger(__name__)
-
-SECTORS = {
-    "Private Haushalte": "households",
-    "Offentliche und Private Dienstleistungen": "services",
-}
-AGRICULTURE = "Landwirtschaft"
-
-#: NEA carrier -> existing boiler that burns it; ``None``: delivered 1:1 as heat.
-#: A heat pump delivers its electricity plus its ambient heat, so both count 1:1.
-NEA_BOILERS = {
-    "Elektrische Energie": None,
-    "Fernwärme": None,
-    "Umgebungswärme etc.": None,
-    "Erdgas": "gas",
-    "Gichtgas": "gas",
-    "Kokereigas": "gas",
-    "Benzin": "oil",
-    "Diesel": "oil",
-    "Flüssiggas": "oil",
-    "Gasöl für Heizzwecke": "oil",
-    "Heizöl": "oil",
-    "Petroleum": "oil",
-    # coal counts as oil
-    "Braunkohle": "oil",
-    "Brenntorf": "oil",
-    "Koks": "oil",
-    "Petrolkoks": "oil",
-    "Steinkohle": "oil",
-    "Biogene Brenn- und Treibstoffe": "biomass",
-    "Brennbare Abfälle": "biomass",
-    "Scheitholz": "biomass",
-}
-
-#: Austrian space-cooling electricity in TWh, which the NEA reports inside
-#: "Raumklima und Warmwasser". JRC-IDEES 2023, Austria, year 2023.
-COOLING_TWH = {"households": 0.007, "services": 0.255}
 
 #: Final energy of Austrian agriculture without offroad in PJ, UBA REP-0995
 #: (2025) Tab. 16. UBA publishes whole PJ only.
@@ -171,7 +139,7 @@ def space_heating_shares(
 
 def _nea_rows(nea: pd.DataFrame, base_year: int) -> pd.DataFrame:
     """NEA rows of the base year; labels unknown to the calibration fail."""
-    sectors = [*SECTORS, AGRICULTURE]  # noqa: F841
+    sectors = [*NEA_HEAT_SECTORS, NEA_AGRICULTURE]  # noqa: F841
     rows = nea.query("year == @base_year and Bereich in @sectors")
     heat_uses = {NEA_HEAT_USE, *NEA_PROCESS_HEAT_USES}
     if unknown := set(rows["Nutzenergiekategorie"]) - heat_uses - {*NEA_OTHER_USES}:
@@ -231,13 +199,13 @@ def useful_heat(
         label, or reports less electricity than the cooling to deduct.
     """
     rows = _nea_rows(nea, base_year).query(
-        "Bereich in @SECTORS and Nutzenergiekategorie == @NEA_HEAT_USE"
+        "Bereich in @NEA_HEAT_SECTORS and Nutzenergiekategorie == @NEA_HEAT_USE"
     )
     if rows.empty:
         raise ValueError(
             f"The NEA dataset has no household or service heat demand for {base_year}."
         )
-    rows = rows.assign(sector=rows["Bereich"].map(SECTORS))
+    rows = rows.assign(sector=rows["Bereich"].map(NEA_HEAT_SECTORS))
 
     for sector, energy in cooling.items():
         electric = rows.query("sector == @sector and Energieträger == @NEA_ELECTRICITY")
@@ -341,7 +309,7 @@ def agriculture_heat(
     :
         ``value`` in MWh by ``year``, ``region`` and ``carrier``.
     """
-    rows = _nea_rows(nea, base_year).query("Bereich == @AGRICULTURE")
+    rows = _nea_rows(nea, base_year).query("Bereich == @NEA_AGRICULTURE")
     weather = np.where(
         rows["Nutzenergiekategorie"].eq(NEA_HEAT_USE),
         space_share * ddr + 1 - space_share,
@@ -687,7 +655,7 @@ def main(snakemake: Snakemake) -> None:
 
     nea = pd.read_csv(snakemake.input.nea_at)
     result = recalibrate_heat_demand(
-        useful_heat(nea, base_year, efficiencies, space_shares, ddr, COOLING_TWH),
+        useful_heat(nea, base_year, efficiencies, space_shares, ddr, NEA_COOLING_TWH),
         pd.read_csv(snakemake.input.heat_demand),
         region_to_nuts2,
         base_year,

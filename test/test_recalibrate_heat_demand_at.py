@@ -616,7 +616,7 @@ def test_main_meets_the_nea_per_heat_system(run_main, clustering):
     """F-HT-02-REQ-06 AC1 and F-HT-02-REQ-04 AC3 for both clusterings."""
     result = run_main(clustering)
     base = result.query("year == 2025").groupby("carrier")["value"].sum() / 1e6
-    decentral = 1.0 * 0.8 + 0.5 + 0.8 - sum(module.COOLING_TWH.values())
+    decentral = 1.0 * 0.8 + 0.5 + 0.8 - sum(module.NEA_COOLING_TWH.values())
     assert base["urban central heat"] == pytest.approx(1.0 * WEATHER)
     assert base["urban decentral heat"] + base["rural heat"] == pytest.approx(
         decentral * WEATHER
