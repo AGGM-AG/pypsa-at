@@ -70,7 +70,7 @@ def snakemake(tmp_path) -> SimpleNamespace:
                 "gas_distribution_grid_cost_factor": 1.0,
             },
             planning_horizons=[2025, 2030],
-            custom_clustering="AT35DE5",
+            admin_levels={"AT": 3, "DE": 3},
         ),
         wildcards=SimpleNamespace(horizon="2025"),
     )

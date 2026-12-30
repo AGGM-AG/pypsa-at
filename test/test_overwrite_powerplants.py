@@ -220,9 +220,13 @@ def grenzkraftwerke_file(tmp_path) -> str:
     return str(path)
 
 
+@pytest.mark.parametrize(
+    ("clustering", "bavaria"), [("AT35DE16", "DE2"), ("AT35DE5", "DEJ")]
+)
 def test_grenzkraftwerke_scaled_to_treaty_share_and_german_half_added(
-    grenzkraftwerke_file,
+    grenzkraftwerke_file, clustering, bavaria
 ):
+    """Verifies F-SP-07-REQ-01: the file names Bavaria by its NUTS1 code."""
     from overwrite_powerplants_at import apply_grenzkraftwerke_shares_at
 
     ppl = pd.DataFrame(
@@ -232,15 +236,15 @@ def test_grenzkraftwerke_scaled_to_treaty_share_and_german_half_added(
             "Fueltype": ["Hydro", "Hydro"],
             "Technology": ["Run-Of-River", "Run-Of-River"],
             "Capacity": [132.0, 132.0],
-            "bus": ["AT311", "DE2"],
+            "bus": ["AT311", bavaria],
         }
     )
 
-    out = apply_grenzkraftwerke_shares_at(ppl, grenzkraftwerke_file)
+    out = apply_grenzkraftwerke_shares_at(ppl, grenzkraftwerke_file, clustering)
 
     assert out.query("Name == 'Jochenstein'")["Capacity"].tolist() == [66.0, 66.0]
     added = out.query("Name == 'Scharding Neuhaus'").iloc[0]
-    assert added["Country"] == "DE" and added["bus"] == "DE2"
+    assert added["Country"] == "DE" and added["bus"] == bavaria
     assert added["Capacity"] == pytest.approx(48.0)
 
 
@@ -258,7 +262,7 @@ def test_grenzkraftwerke_add_raises_when_plant_exists(grenzkraftwerke_file):
         }
     )
     with pytest.raises(ValueError, match="already exists"):
-        apply_grenzkraftwerke_shares_at(ppl, grenzkraftwerke_file)
+        apply_grenzkraftwerke_shares_at(ppl, grenzkraftwerke_file, "AT35DE16")
 
 
 def test_kleinwasserkraft_scaled_to_bestandsstatistik_anchor(monkeypatch):

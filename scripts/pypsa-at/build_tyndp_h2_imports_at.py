@@ -11,12 +11,50 @@ The corridors come from the ``h2_imports`` table of the TYNDP extract
 its country through the zone table (F-OT-02-REQ-01), and the country to the
 model bus where the hydrogen lands:
 
-- Germany lands in the north: ``DE5`` with the custom clustering at level 3,
+- Germany lands in the north: ``DEM`` with the custom clustering at level 3,
   ``DE9`` (Lower Saxony) at NUTS1.
 - Italy lands in Sicily (``IT1``) at level 1.
 - Every other country lands at its country bus.
 
 Only the TYNDP years carry corridors; any other horizon (2025) has none.
+
+Rule
+----
+build_tyndp_h2_imports_at
+
+Input
+-----
+h2_imports : parquet
+    Import corridors of the TYNDP extract, from ``retrieve_tyndp_extract_at``.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+busmap : csv
+    Region of each bus, from ``cluster_network``.
+
+Params
+------
+tyndp : dict
+    Settings of ``mods.tyndp``.
+countries : list of str
+    Countries of the run.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+
+Wildcards
+---------
+horizon
+    Planning horizon of the corridors.
+
+Output
+------
+h2_import_potentials : csv
+    Import corridors with capacity, energy and landing bus. Read by
+    ``compose_network_at``.
+
+See Also
+--------
+mods.utils.read_tyndp_zones
+mods.utils.select_tyndp
 """
 
 import logging
@@ -50,7 +88,7 @@ def landing_buses(admin_levels: dict) -> dict[str, str]:
     if admin_levels.get("DE") == 1:
         mapping["DE"] = "DE9"  # NUTS1 Lower Saxony
     if admin_levels.get("DE") == 3:
-        mapping["DE"] = "DE5"  # custom clustering, North Germany
+        mapping["DE"] = "DEM"  # custom clustering, North Germany
     if admin_levels.get("IT") == 1:
         mapping["IT"] = "IT1"  # Sicily
     if admin_levels.get("FR") == 1:

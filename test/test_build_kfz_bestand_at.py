@@ -395,7 +395,7 @@ def test_main(tmp_path, source_file):
             transport_data_in=transport_input_file,
         ),
         params=SimpleNamespace(
-            clustering="adm",
+            admin_levels={"AT": 3, "DE": 3},
             energy_totals_year=2023,
         ),
         output=SimpleNamespace(

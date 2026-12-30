@@ -5,8 +5,8 @@
 """
 Apply PyPSA-AT custom administrative clustering to NUTS3 shape data.
 
-PyPSA-AT supports four custom clustering configurations that combine different
-NUTS resolution levels for Austria and Germany:
+The levels of Austria and Germany in ``clustering.administrative`` select one of
+four custom clusterings:
 
 | Configuration | AT NUTS level | DE NUTS regions |
 |---------------|---------------|-----------------|
@@ -25,45 +25,38 @@ import logging
 
 import geopandas as gpd
 
-from mods.clustering.constants import DE5_GROUPS, VALID_CONFIGURATIONS
-from mods.clustering.utils import assert_expected_region_count, override_nuts
+from mods.clustering.utils import (
+    assert_expected_region_count,
+    clustering_name,
+    override_nuts,
+)
+from mods.constants import DE5_GROUPS
 
 logger = logging.getLogger(__name__)
 
 
 def apply_custom_clustering(
     nuts3_regions: gpd.GeoDataFrame,
-    custom_clustering: str,
     admin_levels: dict,
     full_network: bool = True,
 ) -> gpd.GeoDataFrame:
     """
     Apply a PyPSA-AT custom administrative clustering to the NUTS3 shapes.
 
-    Validates configuration consistency and reassigns NUTS region codes in
-    ``nuts3_regions`` so that PyPSA-Eur's clustering pipeline produces the
-    requested spatial resolution for Austria, Germany, Italy, Denmark, Great
-    Britain, France and Spain. ``FR0`` is mainland France and ``FR1`` Corsica
-    (NUTS ``FRM0``), which is only connected to Italy and Sardinia.
-
-    Supported configurations:
-
-    - ``AT10DE5``: Austria at NUTS2 (10 regions) + Germany aggregated to 5 macro-regions
-    - ``AT10DE16``: Austria at NUTS2 (10 regions) + Germany at NUTS1 (16 federal states)
-    - ``AT35DE5``: Austria at NUTS3 (35 regions) + Germany aggregated to 5 macro-regions
-    - ``AT35DE16``: Austria at NUTS3 (35 regions) + Germany at NUTS1 (16 federal states)
+    Reassigns NUTS region codes in ``nuts3_regions`` so that PyPSA-Eur's
+    clustering pipeline produces the requested spatial resolution for Austria,
+    Germany, Italy, Denmark, Great Britain, France and Spain. ``FR0`` is mainland
+    France and ``FR1`` Corsica (NUTS ``FRM0``), which is only connected to Italy
+    and Sardinia.
 
     Parameters
     ----------
     nuts3_regions
         GeoDataFrame with NUTS3 shapes, indexed by NUTS3 code. Must contain
         ``level1``, ``level2``, and ``level3`` columns.
-    custom_clustering
-        One of ``"AT10DE5"``, ``"AT10DE16"``, ``"AT35DE5"``, ``"AT35DE16"``.
     admin_levels
         Dictionary mapping country codes to their configured NUTS level, as
-        read from ``config["clustering"]["administrative"]``. Used to validate
-        that the YAML config is consistent with the requested clustering.
+        read from ``config["clustering"]["administrative"]``.
     full_network
         ``config["mods"]["full_network"]["enable"]``. When ``False`` (reduced
         test network), the region count assertions are suppressed.
@@ -77,10 +70,8 @@ def apply_custom_clustering(
     Raises
     ------
     ValueError
-        If ``custom_clustering`` is not one of the supported values.
-    AssertionError
-        If ``admin_levels`` in the config is inconsistent with the requested
-        clustering, or if the resulting region counts do not match expectations.
+        If the levels of Austria and Germany are not supported, or if the
+        resulting region counts do not match expectations.
 
     Examples
     --------
@@ -89,32 +80,11 @@ def apply_custom_clustering(
     >>> import geopandas as gpd
     >>> nuts3 = gpd.read_file("resources/nuts3_shapes-raw.geojson").set_index("index")
     >>> admin_levels = {"AT": 3, "DE": 3, "IT": 1, "DK": 1, "GB": 1, "ES": 1}
-    >>> result = apply_custom_clustering(nuts3, "AT35DE5", admin_levels)
+    >>> result = apply_custom_clustering(nuts3, admin_levels)
     """
-    if custom_clustering not in VALID_CONFIGURATIONS:
-        raise ValueError(
-            f"Unexpected clustering: '{custom_clustering}'. "
-            f"Choose one of {VALID_CONFIGURATIONS}."
-        )
-
-    # Determine implied NUTS levels from configuration name
-    expected_at_level = 2 if custom_clustering.startswith("AT10") else 3
-    expected_de_level = 3 if custom_clustering.endswith("DE5") else 1
-
-    logger.info(f"Applying custom administrative clustering: {custom_clustering}")
-
-    # check consistency between clustering configuration items
-    if admin_levels.get("AT") != expected_at_level:
-        raise ValueError(
-            f"Inconsistent config for Austria: admin_levels['AT']={admin_levels.get('AT')}, "
-            f"but '{custom_clustering}' requires NUTS level {expected_at_level}."
-        )
-
-    if admin_levels.get("DE") != expected_de_level:
-        raise ValueError(
-            f"Inconsistent config for Germany: admin_levels['DE']={admin_levels.get('DE')}, "
-            f"but '{custom_clustering}' requires NUTS level {expected_de_level}."
-        )
+    logger.info(
+        f"Applying custom administrative clustering: {clustering_name(admin_levels)}"
+    )
 
     # AT333 (Osttirol) has the same NUTS2 prefix as other Tyrolean districts.
     # Map it to itself to preserve it as a distinct region at NUTS2 resolution.
