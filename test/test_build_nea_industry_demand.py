@@ -110,14 +110,29 @@ def test_national_totals_per_carrier(result):
         {
             "coal": STEEL_COAL,
             "electricity": 18.0,
+            "hydrogen": 0.0,
+            "low-temperature heat": 0.0,
             "methane": 6.0 + 1.0,  # NEA Bau + non-energy gas
             "naphtha": 2.0,  # non-energy naphtha
+            "solid biomass": 0.0,
             "waste": 0.5,
         }
     )
     pd.testing.assert_series_equal(
         totals(demand, "carrier"), expected, check_names=False
     )
+
+
+def test_unused_carriers_are_zero_in_every_region(result):
+    """
+    A region without a row would keep the upstream Load.
+
+    Verifies F-IN-01-REQ-07.
+    """
+    demand, _ = result
+    hydrogen = demand.query("carrier == 'hydrogen'")
+    assert set(hydrogen["region"]) == {"AT111", "AT112", "AT131", "AT132"}
+    assert hydrogen["value_TWh"].eq(0).all()
 
 
 def test_behind_the_gate_and_not_burned_items_are_in_no_load(result):
@@ -167,7 +182,9 @@ def test_distribution_keeps_bundesland_totals(result):
 def test_sector_keys_split_within_bundesland(result):
     demand, _ = result
     chem = demand.query("nea_sector == 'Chemie und Petrochemie'")
-    electricity = chem.query("carrier == 'electricity'").set_index("region")
+    electricity = chem.query(
+        "carrier == 'electricity' and region.str.startswith('AT11')"
+    ).set_index("region")
     assert electricity["value_TWh"].to_dict() == pytest.approx(
         {"AT111": 7.5, "AT112": 2.5}
     )
@@ -184,7 +201,9 @@ def test_missing_key_uses_configured_fallback(nea, energiebilanz, keys):
     demand, _ = bni.build_demand(
         nea, energiebilanz, keys, [2025], "Produzierender Bereich", "population"
     )
-    bau = demand.query("nea_sector == 'Bau' and region.str.startswith('AT13')")
+    bau = demand.query(
+        "nea_sector == 'Bau' and carrier == 'methane' and region.str.startswith('AT13')"
+    )
     assert bau.set_index("region")["value_TWh"].to_dict() == pytest.approx(
         {"AT131": 3.0, "AT132": 3.0}
     )

@@ -233,6 +233,8 @@ furnaces in two rows: *Umwandlungseinsatz Hochofen* holds only the part that lea
    ovens is counted itself; the upstream coke-to-coal factor applies to no Austrian Load. [T]
 5. The coal and coke of the blast furnaces (both rows of the Energiebilanz) equal Eurostat
    `nrg_bal_c` TI_BF_E of the same year within 1 %, from 2017 on. [V]
+6. A carrier that the statistics do not report in a region has a zero target there, so no upstream
+   value remains in the Load. [T]
 
 **Rationale and sources.** The base year uses the NEA, the gate scope of [F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate) and
 the latest pinned NEA edition. The upstream coke-to-coal factor (1.366) stands for the losses of coke

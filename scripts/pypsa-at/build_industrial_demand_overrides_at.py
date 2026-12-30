@@ -464,6 +464,42 @@ def allocate_to_regions(
     return result
 
 
+def add_unused_carriers(
+    regional: pd.DataFrame, distribution_keys: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Add a zero for every region, sector and carrier without energy.
+
+    Without the zero the Load would keep the upstream value.
+
+    Parameters
+    ----------
+    regional
+        Totals per region, sector and carrier.
+    distribution_keys
+        Regional industrial distribution keys.
+
+    Returns
+    -------
+    :
+        The totals of all Austrian regions, sectors and carriers.
+
+    Raises
+    ------
+    ValueError
+        If a total belongs to none of them.
+    """
+    regions = distribution_keys.index[distribution_keys.index.str.startswith("AT")]
+    mapped = {*NEA_CARRIERS.values(), *ENERGIEBILANZ_CARRIERS.values()}
+    carriers = sorted(carrier for carrier in mapped if carrier)
+    names = ["region", "sector", "carrier"]
+    grid = pd.MultiIndex.from_product([regions, SECTORS.index, carriers], names=names)
+    values = regional.set_index(names)["value_TWh"]
+    if not values.index.isin(grid).all():
+        raise ValueError(f"Unknown entries: {values.index.difference(grid).tolist()}.")
+    return values.reindex(grid, fill_value=0.0).reset_index()
+
+
 def build_demand(
     nea: pd.DataFrame,
     energiebilanz: pd.DataFrame,
@@ -513,6 +549,7 @@ def build_demand(
             ["parent", "sector", "carrier"], as_index=False
         )["value_TWh"].sum()
         allocated = allocate_to_regions(parent_totals, distribution_keys, key_fallback)
+        allocated = add_unused_carriers(allocated, distribution_keys)
         allocated.insert(0, "year", year)
         totals.append(allocated)
         excluded.append(
