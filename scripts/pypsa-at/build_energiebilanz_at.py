@@ -14,6 +14,9 @@ F-IN-07-REQ-01):
 - ``Umwandlungseinsatz Hochofen`` and ``Umwandlungseinsatz Kokerei``: input
   to blast furnaces and coke ovens,
 - ``Umwandlungsausstoß Kokerei``: coke-oven output,
+- ``Verbrauch des Sektors Energie Hochofen``: the fuel of the blast furnaces
+  that does not leave as furnace gas; with the transformation input it makes up
+  the coal and coke the furnaces use,
 - ``Energetischer Endverbrauch``: final energy use per industry sector, an
   independent reference for the NEA.
 
@@ -81,6 +84,10 @@ BALANCE_ROWS = {
     "Umwandlungseinsatz Kokerei": ("Kokerei", "Umwandlungseinsatz"),
     "Umwandlungsausstoß Kokerei": ("Kokerei", "Umwandlungsausstoß"),
 }
+# The balance block has only the total of the energy sector; its plants are
+# listed in a block of their own.
+FURNACE_OWN_USE = "Verbrauch des Sektors Energie Hochofen"
+OWN_USE_TITLE = "Verbrauch Sektor Energie – in Terajoule"
 FINAL_ENERGY = "Energetischer Endverbrauch"
 SECTOR_TITLE = "Sektoraler Energetischer Endverbrauch – in Terajoule"
 BALANCE_TITLE = "Energiebilanz – in Terajoule"
@@ -191,6 +198,38 @@ def find_title(labels: pd.Series, title: str, where: str) -> int:
     return rows[0]
 
 
+def find_row(labels: pd.Series, title: str, label: str, where: str) -> int:
+    """
+    Return the index of the first row with a label below a block title.
+
+    Parameters
+    ----------
+    labels
+        Cleaned labels of the first column.
+    title
+        Title of the block.
+    label
+        Label of the row.
+    where
+        Location used in the error message.
+
+    Returns
+    -------
+    :
+        Row index.
+
+    Raises
+    ------
+    ValueError
+        If the block or the row is missing.
+    """
+    start = find_title(labels, title, where)
+    found = labels.index[(labels.index > start) & labels.eq(label)]
+    if len(found) == 0:
+        raise ValueError(f"Row {label!r} missing below {title!r} in {where}.")
+    return found[0]
+
+
 def read_carrier_sheet(table: pd.DataFrame, where: str) -> pd.DataFrame:
     """
     Read the kept rows of one carrier sheet.
@@ -238,12 +277,11 @@ def read_carrier_sheet(table: pd.DataFrame, where: str) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Rows {sorted(missing)} missing in {where}.")
 
-    start = find_title(labels, SECTOR_TITLE, where)
+    furnace = find_row(labels, OWN_USE_TITLE, "Hochofen", where)
+    rows.append({"item": FURNACE_OWN_USE, "sector": "", "row": furnace})
     for sector in INDUSTRY_SECTORS:
-        found = labels.index[(labels.index > start) & labels.eq(sector)]
-        if len(found) == 0:
-            raise ValueError(f"Sector {sector!r} missing in {where}.")
-        rows.append({"item": FINAL_ENERGY, "sector": sector, "row": found[0]})
+        row = find_row(labels, SECTOR_TITLE, sector, where)
+        rows.append({"item": FINAL_ENERGY, "sector": sector, "row": row})
 
     result = pd.DataFrame(
         [
@@ -302,7 +340,7 @@ def read_workbook(path: str | Path, land: str) -> pd.DataFrame:
     # The balance rows that feed Loads must add up to the grand total. The
     # sectoral final energy is a reference only and is not checked: the grand
     # total books part of the industry diesel elsewhere.
-    balance = list(BALANCE_ROWS)
+    balance = [*BALANCE_ROWS, FURNACE_OWN_USE]
     check(
         sum(tables[name].loc[balance].stack() for name in CARRIERS),
         tables[TOTAL_SHEET].loc[balance].stack(),

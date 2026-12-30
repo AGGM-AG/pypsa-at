@@ -216,7 +216,11 @@ plus the Energiebilanz items that belong to the gate boundary of [F-IN-07-REQ-01
 non-energy use and coal and coke delivered to the steel sites (incl. blast-furnace input).
 Fuels to on-site plants enter only together with the netting of their electricity
 ([F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)), so that no energy is counted twice. Items produced behind the gate are removed. The model has no coke
-carrier: coke enters the coal Load in coal equivalent.
+carrier: coke enters the coal Load. The coal of the steel sites is what crosses the gate: the coking
+coal of the coke ovens, the coal injected into the blast furnaces and the coke used there and in the
+steel sector, less the coke from the ovens of the site. The Energiebilanz books the fuel of the blast
+furnaces in two rows: *Umwandlungseinsatz Hochofen* holds only the part that leaves as furnace gas,
+*Verbrauch des Sektors Energie, Hochofen* holds the rest.
 
 **Acceptance criteria.**
 1. The Austrian industry Load per carrier equals the reference on the gate boundary
@@ -225,11 +229,16 @@ carrier: coke enters the coal Load in coal equivalent.
 2. The sum per Bundesland and carrier equals the same reference within the same VC
    tolerance. [V]
 3. Gichtgas and Kokereigas are not part of any Load. [T]
-4. The coke-to-coal factor of the coke in `coal for industry` ([F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate) criterion 2) is
-   the one that upstream `add_industry` applies; no other coal Load carries coke 1:1. [T]
+4. Coke enters `coal for industry` with its energy content, because the coking coal of the Austrian
+   ovens is counted itself; the upstream coke-to-coal factor applies to no Austrian Load. [T]
+5. The coal and coke of the blast furnaces (both rows of the Energiebilanz) equal Eurostat
+   `nrg_bal_c` TI_BF_E of the same year within 1 %, from 2017 on. [V]
+6. A carrier that the statistics do not report in a region has a zero target there, so no upstream
+   value remains in the Load. [T]
 
 **Rationale and sources.** The base year uses the NEA, the gate scope of [F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate) and
-the latest pinned NEA edition; coke enters the coal Load with the upstream coke-to-coal factor. The NEA presents energetic final consumption only (Standarddokumentation §2.1.10);
+the latest pinned NEA edition. The upstream coke-to-coal factor (1.366) stands for the losses of coke
+ovens that are not counted; Austria has its ovens on the site. The NEA presents energetic final consumption only (Standarddokumentation §2.1.10);
 non-energy use (Eurostat FC_IND_NE 2024: 75,870 TJ) and blast-furnace input (TI_BF_E 2024:
 71,132 TJ) are outside the NEA, so the gate boundary adds them from the Energiebilanz
 ([F-IN-07-REQ-01](#f-in-07-req-01--industry-loads-are-final-energy-at-the-gate) crit. 1 and 2).
@@ -560,10 +569,10 @@ the plant gate, so that grid demand is neither double-counted nor missing.
 
 **Description.** An industry Load is the final energy delivered per carrier to a plant site.
 It includes non-energy use (feedstock) and coal and coke delivered to the steel sites; coke
-is no model carrier and enters the coal Load in coal equivalent ([F-IN-01-REQ-07](#f-in-01-req-07--the-austrian-base-year-comes-from-the-nea-on-the-gate-boundary)). It
+is no model carrier and enters the coal Load with its energy content ([F-IN-01-REQ-07](#f-in-01-req-07--the-austrian-base-year-comes-from-the-nea-on-the-gate-boundary)). It
 excludes everything produced behind the gate (steelworks gases, on-site power and steam,
 process heat above 500 °C generated on site, ambient heat of on-site heat pumps), energy
-sector own use, and pipeline transport. Own use of refineries and gas facilities is not a Load
+sector own use except the coal and coke of the blast furnaces, and pipeline transport. Own use of refineries and gas facilities is not a Load
 and is subtracted from the reference ([F-VC-01-REQ-02](validation-calibration.md#f-vc-01-req-02--austrian-base-year-final-energy-per-sector-and-carrier-matches-the-energy-balance)); PP owns the own use
 of power plants.
 
@@ -575,9 +584,10 @@ excluded, because they are mostly not burned.
 1. Non-energy use of naphtha and gas of the Energiebilanz is part of the Austrian industry
    Loads; bitumen and lubricants are in no Load. [V]
 2. Coal and coke delivered to the steel sites (incl. blast-furnace input) are part of the
-   Austrian `coal for industry` Load, coke in coal equivalent. [V]
-3. No Load contains steelworks gases, ambient heat, energy sector own use or pipeline
-   transport. [T]
+   Austrian `coal for industry` Load, coke with its energy content and without the coke made on the
+   site. [V]
+3. No Load contains steelworks gases, ambient heat, pipeline transport or energy sector own use
+   other than the coal and coke of the blast furnaces. [T]
 
 **Rationale and sources.** In the MVP the gate is the load boundary. Energy Statistics Manual pp. 66–67 (feedstock is non-energy use).
 

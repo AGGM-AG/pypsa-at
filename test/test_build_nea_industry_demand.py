@@ -4,7 +4,6 @@
 # For license information, see the LICENSE.txt file in the project root.
 """Tests for the Austrian industry base year on the gate boundary (F-IN-01)."""
 
-import ast
 from pathlib import Path
 
 import build_industrial_demand_overrides_at as bni
@@ -12,6 +11,9 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).parent.parent
+OWN_USE = "Verbrauch des Sektors Energie Hochofen"
+# 4 coking coal + 1 injected coal + (1 + 2) furnace coke + 1 NEA coke - 3 made on site
+STEEL_COAL = 6.0
 
 
 def nea_row(parent, sector, carrier, twh, category="Produzierender Bereich"):
@@ -64,7 +66,12 @@ def energiebilanz():
             eb_row("AT11", "Nichtenergetischer Verbrauch", "Bitumen", 36000),
             eb_row("AT11", "Nichtenergetischer Verbrauch", "Schmiermittel", 3600),
             eb_row("AT11", "Umwandlungseinsatz Hochofen", "Koks", 3600),
-            eb_row("AT11", "Umwandlungseinsatz Kokerei", "Steinkohle", 99999),
+            eb_row("AT11", "Umwandlungseinsatz Kokerei", "Steinkohle", 14400),
+            eb_row("AT11", "Umwandlungsausstoß Kokerei", "Koks", 10800),
+            eb_row("AT11", "Umwandlungsausstoß Kokerei", "Kokereigas", 99999),
+            eb_row("AT11", OWN_USE, "Steinkohle", 3600),
+            eb_row("AT11", OWN_USE, "Koks", 7200),
+            eb_row("AT11", OWN_USE, "Erdgas", 99999),
             eb_row("AT", "Nichtenergetischer Verbrauch", "Naphta", 99999),
             eb_row("AT11", "Energetischer Endverbrauch", "Erdgas", 99999),
         ]
@@ -101,10 +108,13 @@ def test_national_totals_per_carrier(result):
     demand, _ = result
     expected = pd.Series(
         {
-            "coal": 2 * 1.366,  # 1 NEA coke + 1 blast-furnace coke
+            "coal": STEEL_COAL,
             "electricity": 18.0,
+            "hydrogen": 0.0,
+            "low-temperature heat": 0.0,
             "methane": 6.0 + 1.0,  # NEA Bau + non-energy gas
             "naphtha": 2.0,  # non-energy naphtha
+            "solid biomass": 0.0,
             "waste": 0.5,
         }
     )
@@ -113,9 +123,21 @@ def test_national_totals_per_carrier(result):
     )
 
 
+def test_unused_carriers_are_zero_in_every_region(result):
+    """
+    A region without a row would keep the upstream Load.
+
+    Verifies F-IN-01-REQ-07.
+    """
+    demand, _ = result
+    hydrogen = demand.query("carrier == 'hydrogen'")
+    assert set(hydrogen["region"]) == {"AT111", "AT112", "AT131", "AT132"}
+    assert hydrogen["value_TWh"].eq(0).all()
+
+
 def test_behind_the_gate_and_not_burned_items_are_in_no_load(result):
     demand, excluded = result
-    assert totals(demand, "carrier").sum() == pytest.approx(2 * 1.366 + 27.5)
+    assert totals(demand, "carrier").sum() == pytest.approx(STEEL_COAL + 27.5)
     reasons = excluded.set_index("source_carrier")["reason"]
     for carrier in ["Gichtgas", "Kokereigas", "Umgebungswärme etc."]:
         assert reasons[carrier] == bni.BEHIND_THE_GATE
@@ -123,31 +145,46 @@ def test_behind_the_gate_and_not_burned_items_are_in_no_load(result):
         assert reasons[carrier] == bni.NOT_BURNED
 
 
-def test_coke_oven_input_and_national_rows_are_not_read(result):
-    demand, excluded = result
+def test_own_use_of_other_fuels_and_national_rows_are_not_read(result):
+    """Verifies F-IN-07-REQ-01."""
+    demand, _ = result
     assert demand["value_TWh"].max() < 99999 / 3600
-    assert "Steinkohle" not in set(excluded["source_carrier"])
+
+
+def test_table_without_the_furnace_own_use_stops(nea, energiebilanz, keys):
+    """
+    The 2025-v1 table lacks the row and would lose 12 TWh without a message.
+
+    Verifies F-IN-01-REQ-07.
+    """
+    old = energiebilanz.query("item != @OWN_USE")
+    with pytest.raises(ValueError, match="lacks the items"):
+        bni.build_demand(nea, old, keys, [2025], "Produzierender Bereich")
 
 
 def test_gate_items_booked_to_their_sector(result):
     demand, _ = result
     per_sector = totals(demand, ["nea_sector", "carrier"])
     assert per_sector[("Chemie und Petrochemie", "naphtha")] == pytest.approx(2.0)
-    assert per_sector[("Eisen- und Stahlerzeugung", "coal")] == pytest.approx(2 * 1.366)
+    assert per_sector[("Eisen- und Stahlerzeugung", "coal")] == pytest.approx(
+        STEEL_COAL
+    )
     assert demand["sector"].eq("industry").all()
 
 
 def test_distribution_keeps_bundesland_totals(result):
     demand, _ = result
     per_parent = demand.groupby(demand["region"].str[:4])["value_TWh"].sum()
-    assert per_parent["AT11"] == pytest.approx(2 * 1.366 + 18 + 0.5 + 1 + 2)
+    assert per_parent["AT11"] == pytest.approx(STEEL_COAL + 18 + 0.5 + 1 + 2)
     assert per_parent["AT13"] == pytest.approx(6.0)
 
 
 def test_sector_keys_split_within_bundesland(result):
     demand, _ = result
     chem = demand.query("nea_sector == 'Chemie und Petrochemie'")
-    electricity = chem.query("carrier == 'electricity'").set_index("region")
+    electricity = chem.query(
+        "carrier == 'electricity' and region.str.startswith('AT11')"
+    ).set_index("region")
     assert electricity["value_TWh"].to_dict() == pytest.approx(
         {"AT111": 7.5, "AT112": 2.5}
     )
@@ -164,7 +201,9 @@ def test_missing_key_uses_configured_fallback(nea, energiebilanz, keys):
     demand, _ = bni.build_demand(
         nea, energiebilanz, keys, [2025], "Produzierender Bereich", "population"
     )
-    bau = demand.query("nea_sector == 'Bau' and region.str.startswith('AT13')")
+    bau = demand.query(
+        "nea_sector == 'Bau' and carrier == 'methane' and region.str.startswith('AT13')"
+    )
     assert bau.set_index("region")["value_TWh"].to_dict() == pytest.approx(
         {"AT131": 3.0, "AT132": 3.0}
     )
@@ -236,27 +275,16 @@ def test_sector_sums_reproduce_the_nea_total(nea):
     assert "waste" in set(kept["carrier"])
 
 
-def test_coke_factor_equals_upstream_add_industry():
-    """F-IN-01-REQ-07 criterion 4: the factor of upstream add_industry."""
-    source = (ROOT / "scripts" / "prepare_sector_network.py").read_text()
-    values = [
-        node.value.value
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Assign)
-        and any(getattr(t, "id", None) == "mwh_coal_per_mwh_coke" for t in node.targets)
-    ]
-    assert values == [bni.MWH_COAL_PER_MWH_COKE]
-
-
-def test_no_load_mapping_carries_coke_one_to_one():
-    """F-IN-01-REQ-07 criterion 4: coke reaches no Load except as coal equivalent."""
+def test_coke_is_booked_as_coal():
+    """F-IN-01-REQ-07 criterion 4: coke is no carrier of its own."""
     import yaml
 
     config = yaml.safe_load((ROOT / "config" / "config.at.yaml").read_text())
     mapping = config["demand"]["carrier_to_load_mapping"]["industry"]
     assert "coke" not in mapping
     produced = set(bni.NEA_CARRIERS.values()) | set(bni.ENERGIEBILANZ_CARRIERS.values())
-    assert produced - {None, "coke"} <= set(mapping)
+    assert "coke" not in produced
+    assert produced - {None} <= set(mapping)
 
 
 def test_base_year_reads_no_nefi_input():

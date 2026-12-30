@@ -6,16 +6,19 @@
 Build Austrian industry demand on the gate boundary per model region.
 
 The base year comes from the NEA (energetic final use of *Produzierender
-Bereich*) plus two Energiebilanz items of the gate boundary (F-IN-01-REQ-07,
+Bereich*) plus the Energiebilanz items of the gate boundary (F-IN-01-REQ-07,
 F-IN-07-REQ-01):
 
 - non-energy use, without bitumen and lubricants, booked to *Chemie und
   Petrochemie*;
-- blast-furnace input, booked to *Eisen- und Stahlerzeugung*.
+- coal and coke that reach the steel sites, booked to *Eisen- und
+  Stahlerzeugung*: coking coal of the coke ovens plus coal and coke of the blast
+  furnaces, less the coke made on the site.
 
 Items produced behind the gate (Gichtgas, Kokereigas, ambient heat) are left
-out. Coke enters the coal carrier in coal equivalent with the factor of
-upstream ``add_industry``. Every Bundesland total is distributed to model
+out. Coke enters the coal carrier with its energy content: the coking coal of
+the Austrian ovens is counted itself, so the factor of upstream ``add_industry``
+for coke-oven losses would count them twice. Every Bundesland total is distributed to model
 regions with the site key of its NEA sector. The build stops on unmapped
 carriers or sectors, on a Bundesland without key (unless a fallback key is
 configured) and when the distribution changes a carrier total.
@@ -30,10 +33,6 @@ from mods import NUTS2_CODES
 from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
-
-# Upstream ``add_industry`` (scripts/prepare_sector_network.py) converts coke
-# to coal with this factor; a test pins both to the same value.
-MWH_COAL_PER_MWH_COKE = 1.366
 
 # The 13 NEA industry sectors (Standarddokumentation NEA, Table 4) are the
 # PyPSA-AT industry sectors (F-IN-01-REQ-08). Columns: name in the
@@ -120,7 +119,7 @@ NEA_CARRIERS = {
     "Braunkohle": "coal",
     "Brenntorf": "coal",
     "Petrolkoks": "coal",
-    "Koks": "coke",
+    "Koks": "coal",
     "Benzin": "naphtha",
     "Diesel": "naphtha",
     "Flüssiggas": "naphtha",
@@ -141,7 +140,7 @@ ENERGIEBILANZ_CARRIERS = {
     "Braunkohle": "coal",
     "Brenntorf": "coal",
     "Petrolkoks": "coal",
-    "Koks": "coke",
+    "Koks": "coal",
     "Erdöl": "naphtha",
     "Sonstiger Raffinerieeinsatz": "naphtha",
     "Benzin": "naphtha",
@@ -165,8 +164,15 @@ NOT_BURNED = "mostly not burned (F-IN-07-REQ-01)"
 # Energiebilanz item -> NEA sector it is booked to
 GATE_ITEMS = {
     "Nichtenergetischer Verbrauch": CHEMICALS,
+    "Umwandlungseinsatz Kokerei": STEEL,
     "Umwandlungseinsatz Hochofen": STEEL,
+    "Verbrauch des Sektors Energie Hochofen": STEEL,
+    "Umwandlungsausstoß Kokerei": STEEL,
 }
+# Items of the steel sites that count for coal and coke only: the other fuels of
+# the furnaces are energy sector own use, which is no Load.
+STEEL_FUELS = ["Steinkohle", "Braunkohle", "Koks"]
+COKE_OUTPUT = "Umwandlungsausstoß Kokerei"
 
 
 def nuts2_parent(region: str) -> str:
@@ -310,6 +316,9 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
     """
     Return the Energiebilanz gate items per Bundesland and source carrier.
 
+    The coke made on the steel sites is negative: it is part of the coke the
+    furnaces use but does not cross the gate.
+
     Parameters
     ----------
     energiebilanz
@@ -325,8 +334,14 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
     Raises
     ------
     ValueError
-        If the year is missing for any Bundesland.
+        If the year is missing for any Bundesland or an item is not in the table.
     """
+    if missing := sorted(set(GATE_ITEMS) - set(energiebilanz["item"])):
+        raise ValueError(
+            f"The Energiebilanz table lacks the items {missing}. It may be an old "
+            "copy from the download cache: delete the cached file and the data "
+            "folder of the dataset."
+        )
     items = energiebilanz.loc[
         energiebilanz["item"].isin(GATE_ITEMS)
         & energiebilanz["nuts"].isin(NUTS2_CODES.values())
@@ -335,36 +350,20 @@ def gate_rows(energiebilanz: pd.DataFrame, year: int) -> pd.DataFrame:
     if rows.empty:
         raise ValueError(f"The Energiebilanz has no Bundesland data for {year}.")
     check_year_complete(rows["nuts"], items["nuts"], f"The Energiebilanz {year}")
+    sector = rows["item"].map(GATE_ITEMS)
+    rows = rows.assign(sector=sector).query(
+        "sector != @STEEL | carrier in @STEEL_FUELS"
+    )
+    sign = rows["item"].eq(COKE_OUTPUT).map({True: -1, False: 1})
     return pd.DataFrame(
         {
             "parent": rows["nuts"],
-            "sector": rows["item"].map(GATE_ITEMS),
+            "sector": rows["sector"],
             "source_carrier": rows["carrier"],
             "source": rows["item"],
-            "value_TWh": rows["value_TWh"],
+            "value_TWh": rows["value_TWh"] * sign,
         }
     )
-
-
-def coke_to_coal(table: pd.DataFrame) -> pd.DataFrame:
-    """
-    Convert coke to coal equivalent with the upstream ``add_industry`` factor.
-
-    Parameters
-    ----------
-    table
-        Rows with ``carrier`` and ``value_TWh``.
-
-    Returns
-    -------
-    :
-        The rows with coke booked as coal.
-    """
-    table = table.copy()
-    coke = table["carrier"].eq("coke")
-    table.loc[coke, "value_TWh"] *= MWH_COAL_PER_MWH_COKE
-    table.loc[coke, "carrier"] = "coal"
-    return table
 
 
 def region_keys(distribution_keys: pd.DataFrame) -> pd.DataFrame:
@@ -465,6 +464,42 @@ def allocate_to_regions(
     return result
 
 
+def add_unused_carriers(
+    regional: pd.DataFrame, distribution_keys: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Add a zero for every region, sector and carrier without energy.
+
+    Without the zero the Load would keep the upstream value.
+
+    Parameters
+    ----------
+    regional
+        Totals per region, sector and carrier.
+    distribution_keys
+        Regional industrial distribution keys.
+
+    Returns
+    -------
+    :
+        The totals of all Austrian regions, sectors and carriers.
+
+    Raises
+    ------
+    ValueError
+        If a total belongs to none of them.
+    """
+    regions = distribution_keys.index[distribution_keys.index.str.startswith("AT")]
+    mapped = {*NEA_CARRIERS.values(), *ENERGIEBILANZ_CARRIERS.values()}
+    carriers = sorted(carrier for carrier in mapped if carrier)
+    names = ["region", "sector", "carrier"]
+    grid = pd.MultiIndex.from_product([regions, SECTORS.index, carriers], names=names)
+    values = regional.set_index(names)["value_TWh"]
+    if not values.index.isin(grid).all():
+        raise ValueError(f"Unknown entries: {values.index.difference(grid).tolist()}.")
+    return values.reindex(grid, fill_value=0.0).reset_index()
+
+
 def build_demand(
     nea: pd.DataFrame,
     energiebilanz: pd.DataFrame,
@@ -509,11 +544,12 @@ def build_demand(
             NOT_BURNED,
             "Energiebilanz",
         )
-        parent_totals = coke_to_coal(pd.concat([nea_kept, gate_kept]))
+        parent_totals = pd.concat([nea_kept, gate_kept])
         parent_totals = parent_totals.groupby(
             ["parent", "sector", "carrier"], as_index=False
         )["value_TWh"].sum()
         allocated = allocate_to_regions(parent_totals, distribution_keys, key_fallback)
+        allocated = add_unused_carriers(allocated, distribution_keys)
         allocated.insert(0, "year", year)
         totals.append(allocated)
         excluded.append(
