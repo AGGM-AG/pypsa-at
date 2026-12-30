@@ -281,6 +281,12 @@ data:
   gas-storage-at:
     source: archive
     version: 2026-07
+  heating-build-years-at:
+    source: archive
+    version: "2025"
+  heating-dwellings-at:
+    source: archive
+    version: "2024"
   postal-codes-nuts-at:
     source: archive
     version: 2026-07
