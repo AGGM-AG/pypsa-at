@@ -365,7 +365,7 @@ AT schema extends upstream in one place and upstream-owned schema modules stay u
 **Description.** Every configuration key that PyPSA-AT invents lives under `mods`. The only
 exception is `data`, where every AT dataset is registered; its schema is extended inside
 marked `Block Maintained by PyPSA-AT` comments. AT feature keys outside `mods` today
-(top-level `demand`, `industry.demand_profiles`, `industry.annual_demand_overrides`) move into
+(top-level `demand`) move into
 `mods` in the same PR as the schema. Values that PyPSA-AT sets for keys upstream defines
 (e.g. `clustering.administrative`, `solving.constraints` limits) stay where upstream defines them.
 

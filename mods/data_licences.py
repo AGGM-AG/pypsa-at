@@ -39,6 +39,11 @@ def _reads_heat_map(config: dict) -> bool:
     return updates["enable"] and updates["update_heat_nea"]["enable"]
 
 
+def _reads_nefi(config: dict) -> bool:
+    updates = config["mods"]["demand"]
+    return updates["enable"] and updates["annual_demand_overrides"]["enable"]
+
+
 def _reads_tyndp_projects(config: dict) -> bool:
     mods = config["mods"]
     return mods["tyndp"]["enable"] and mods["projects"]["enable"]
@@ -52,6 +57,7 @@ READ_CONDITIONS: dict[str, Callable[[dict], bool]] = {
     "energiemosaik-at": _reads_energiemosaik,
     "district-heat-at": _reads_heat_map,
     "heat_demand_at": _reads_heat_map,
+    "nefi-at": _reads_nefi,
     "tyndp-projects": _reads_tyndp_projects,
 }
 

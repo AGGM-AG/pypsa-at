@@ -44,8 +44,6 @@ AT_RULE_FILES = [
 
 # Toggles outside ``mods``; they move into ``mods`` with F-WF-01-REQ-02.
 OUTSIDE_TOGGLES: dict[str, tuple[str, ...]] = {
-    "demand_profiles": ("industry", "demand_profiles", "enable"),
-    "annual_demand_overrides": ("industry", "annual_demand_overrides", "enable"),
     "use_nea_demand": ("demand", "transport", "use_nea_demand"),
 }
 
@@ -111,7 +109,7 @@ FEATURE_RULES: dict[str, set[str]] = {
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
     "build_energiebilanz_at": {"annual_demand_overrides"},
     "retrieve_energiebilanz_at": {"annual_demand_overrides"},
-    "build_industrial_demand_profiles_at": {"demand_profiles"},
+    "build_industrial_demand_profiles_at": {"industrial_demand_profiles"},
     "build_kfz_bestand_at": {"use_nea_demand"},
     "retrieve_kfz_bestand_at": {"use_nea_demand"},
     "extract_kfz_bestand_at": {"use_nea_demand"},
@@ -150,7 +148,10 @@ FEATURE_RULES: dict[str, set[str]] = {
 
 # Toggle-dependent inputs: (rule, input) -> toggle that selects them.
 TOGGLE_INPUTS: dict[tuple[str, str], str] = {
-    ("compose_network_at", "industrial_demand_profiles"): "demand_profiles",
+    (
+        "compose_network_at",
+        "industrial_demand_profiles",
+    ): "industrial_demand_profiles",
     ("compose_network_at", "annual_demand_overrides"): "annual_demand_overrides",
     ("compose_network_at", "tyndp_trajectories"): "PEMMDB_corridors",
     ("compose_network_at", "tyndp_transmission_trajectories"): "tyndp_lower_bounds",
@@ -248,7 +249,7 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "mods/demand/industrial_demand.py",
         "apply_industrial_demand_profiles",
         "industrial_demand_profiles",
-        "demand_profiles",
+        "industrial_demand_profiles",
     ),
     (
         "mods/demand/annual.py",

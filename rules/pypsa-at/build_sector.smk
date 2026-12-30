@@ -14,11 +14,14 @@ rule build_industrial_demand_overrides_at:
     input:
         nea_at=f"{NEA_AT['folder']}/nea_at.csv",
         energiebilanz_at=f"{ENERGIEBILANZ_AT['folder']}/energiebilanz_at.csv",
+        nefi="data/pypsa-at/nefi.csv",
         industrial_distribution_key=resources("industrial_distribution_key.csv"),
         code_files=at_code(scripts("pypsa-at/build_industrial_demand_overrides_at.py")),
     output:
         industrial_demand_overrides=resources("industrial_demand_overrides.csv"),
         excluded=resources("industrial_demand_overrides_excluded.csv"),
+        nefi_comparison=resources("industrial_demand_nefi_comparison.csv"),
+        steel_routes=resources("industrial_steel_routes_at.csv"),
     log:
         logs("build_industrial_demand_overrides_at.log"),
     benchmark:
@@ -27,17 +30,10 @@ rule build_industrial_demand_overrides_at:
     resources:
         mem_mb=2000,
     params:
-        target_years=config_provider(
-            "industry", "annual_demand_overrides", "target_years"
-        ),
-        source_category=config_provider(
-            "industry", "annual_demand_overrides", "source_category"
-        ),
-        key_fallback=config_provider(
-            "industry", "annual_demand_overrides", "key_fallback"
-        ),
+        planning_horizons=config_provider("planning_horizons"),
+        settings=config_provider("mods", "demand", "annual_demand_overrides"),
     message:
-        "Building annual industrial demand overrides from NEA data"
+        "Building annual industrial demand overrides from NEA and NEFI data"
     script:
         scripts("pypsa-at/build_industrial_demand_overrides_at.py")
 
@@ -47,9 +43,9 @@ rule build_industrial_demand_overrides_at:
 # resource file covering all planning horizons) from FfE load-shape data.
 # Applied to network Loads by mods/demand/industrial_demand.py during
 # compose_network -- see F-IN-02 in specs/FEATURE-MAP.md.
-# Gated behind `industry.demand_profiles.enable` so the rule (and the FfE
+# Gated behind `mods.industrial_demand_profiles.enable` so the rule (and the FfE
 # retrieval it depends on) is only defined when opted in.
-if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):
+if config["mods"]["industrial_demand_profiles"]["enable"]:
 
     rule build_industrial_demand_profiles_at:
         input:
@@ -79,7 +75,7 @@ if config.get("industry", {}).get("demand_profiles", {}).get("enable", False):
             snapshots=config_provider("snapshots"),
             drop_leap_day=config_provider("enable", "drop_leap_day"),
             carrier_mapping=config_provider(
-                "industry", "demand_profiles", "carrier_mapping"
+                "mods", "industrial_demand_profiles", "carrier_mapping"
             ),
         message:
             "Building normalized hourly industry demand profiles"

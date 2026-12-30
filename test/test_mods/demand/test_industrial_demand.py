@@ -47,7 +47,7 @@ def _snakemake(tmp_path, year_share: float = 1.0) -> SimpleNamespace:
     path = tmp_path / "industrial_demand_profiles.csv"
     profiles.to_csv(path, index=False)
     return SimpleNamespace(
-        params=SimpleNamespace(industry={"demand_profiles": {"enable": True}}),
+        params=SimpleNamespace(mods={"industrial_demand_profiles": {"enable": True}}),
         input=SimpleNamespace(industrial_demand_profiles=str(path)),
         wildcards=SimpleNamespace(horizon="2030"),
     )
@@ -76,7 +76,7 @@ def test_industrial_loads_match_profiles(nc, run_resource):
 
     Verifies F-IN-02-REQ-01.
     """
-    config = require_config(nc, "industry", "demand_profiles", enable=False)
+    config = require_config(nc, "mods", "industrial_demand_profiles", enable=False)
     load_carriers = set(config["carrier_mapping"].values())
 
     for year, network in nc.networks.items():

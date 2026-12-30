@@ -44,7 +44,7 @@ def apply_industrial_demand_profiles(n: pypsa.Network, snakemake: Snakemake) -> 
     The resource is expected to contain ``year``, ``region``, ``carrier``,
     ``snapshot`` and normalized ``value`` columns. Profile carriers are
     mapped to network Load carriers through
-    ``industry.demand_profiles.definitions.*.carrier_mapping``.
+    ``mods.industrial_demand_profiles.carrier_mapping``.
 
     Parameters
     ----------
@@ -58,8 +58,7 @@ def apply_industrial_demand_profiles(n: pypsa.Network, snakemake: Snakemake) -> 
     :
         Updates the :class:`pypsa.Network` in place.
     """
-    cfg = snakemake.params.industry.get("demand_profiles", {})
-    if not cfg.get("enable", False):
+    if not snakemake.params.mods["industrial_demand_profiles"]["enable"]:
         return
 
     year = snakemake.wildcards.horizon
