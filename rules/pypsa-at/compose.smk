@@ -120,6 +120,7 @@ use rule compose_network as compose_network_at with:
             otherwise=upstream_compose_input("district_heat_share"),
         ),
         # former prepare_sector_network_at
+        energy_totals=resources("energy_totals.csv"),
         powerplants=resources("powerplants.csv"),
         inflow=resources("inflow_per_region.nc"),
         hydro_capacities=ancient("data/hydro_capacities.csv"),

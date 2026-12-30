@@ -22,6 +22,9 @@ from mods.demand.annual import apply_annual_demand_overrides
 from mods.demand.electricity import (
     apply_electricity_base_load,
     base_load_load_splitting,
+    base_load_year,
+    remove_austrian_road_electricity,
+    road_electricity_of_load_year,
 )
 from mods.demand.heat_demand import apply_heat_demand
 from mods.demand.industrial_demand import apply_industrial_demand_profiles
@@ -107,7 +110,8 @@ def prepare_sector_network(
     _raise_on_perfect_foresight(snakemake)
 
     options = snakemake.params.sector
-    nodes = pd.read_csv(snakemake.input.clustered_pop_layout, index_col=0).index
+    pop_layout = pd.read_csv(snakemake.input.clustered_pop_layout, index_col=0)
+    nodes = pop_layout.index
     spatial = define_spatial(nodes, options)
 
     pop_weighted_energy_totals = (
@@ -122,7 +126,15 @@ def prepare_sector_network(
     add_h2_for_industry_bus(n, nodes)
     add_methane_pyrolysis_plasma(n, snakemake, costs, nodes, spatial)
     process_hydro(n, snakemake, costs)
-    base_load_load_splitting(n, pop_weighted_energy_totals)
+    load_year = base_load_year(n, snakemake.params.load)
+    pop_weighted_energy_totals = road_electricity_of_load_year(
+        pop_weighted_energy_totals,
+        pd.read_csv(snakemake.input.energy_totals, index_col=["country", "year"]),
+        pop_layout,
+        load_year,
+        nyears,
+    )
+    base_load_load_splitting(n, pop_weighted_energy_totals, load_year)
     apply_annual_demand_overrides(n, snakemake)
     apply_industrial_demand_profiles(n, snakemake)
     apply_aviation_demand_factor(n, snakemake)
@@ -190,6 +202,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     apply_tyndp_transmission_lower_bounds(n, snakemake)
     add_h2_imports(n, snakemake)
     apply_heat_demand(n, snakemake)
+    remove_austrian_road_electricity(n, snakemake)
     apply_electricity_base_load(n, snakemake)
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))

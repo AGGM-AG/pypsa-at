@@ -14,8 +14,15 @@ import pandas as pd
 import pypsa
 import pytest
 
-from mods.constants import NEA_ELECTRICITY, NEA_HEAT_USE, NEA_PROCESS_HEAT_USES
+from mods.constants import (
+    BASE_LOAD_CARRIERS,  # noqa: F401  (used in a query)
+    NEA_ELECTRICITY,
+    NEA_HEAT_USE,
+    NEA_PROCESS_HEAT_USES,
+)
 from mods.demand import electricity as el
+from mods.demand.annual import region_by_load
+from mods.utils import network_config
 from test.conftest import require_config
 
 # =============================================================================
@@ -170,6 +177,104 @@ def make_snakemake(table: pd.DataFrame, tmp_path, year=2030, factor=1.2, use_nea
 
 def annual_energy(n: pypsa.Network) -> pd.Series:
     return n.loads_t.p_set.mul(n.snapshot_weightings.generators, axis=0).sum()
+
+
+# =============================================================================
+# Sectoral split
+# =============================================================================
+
+
+@pytest.fixture
+def energy_totals() -> pd.DataFrame:
+    """Energy totals in TWh; households and services include 1 TWh of heat each."""
+    return pd.DataFrame(
+        {
+            "electricity residential": [5.0, 3.0],
+            "electricity residential space": [0.6, 0.6],
+            "electricity residential water": [0.4, 0.4],
+            "electricity services": [3.0, 3.0],
+            "electricity services space": [0.6, 0.6],
+            "electricity services water": [0.4, 0.4],
+            "electricity road": [1.0, 0.5],
+            "electricity rail": [2.0, 0.5],
+            "total agriculture electricity": [1.0, 0.0],
+        },
+        index=["AT111", "DE1"],
+    )
+
+
+@pytest.fixture
+def unsplit(energy_totals) -> pypsa.Network:
+    """Two nodes with 20 TWh base load each and flat agriculture Loads."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2013-01-01", periods=4, freq="h"))
+    n.snapshot_weightings.loc[:, :] = 2190.0
+    profile = np.array([1.0, 3.0, 2.0, 4.0]) / 10 * 20e6 / 2190
+    for node in energy_totals.index:
+        n.add("Bus", [node, f"{node} low voltage"], location=node)
+        bus = f"{node} low voltage"
+        n.add("Load", node, bus=bus, carrier="electricity", p_set=profile)
+        carrier = "agriculture electricity"
+        n.add("Load", f"{node} {carrier}", bus=bus, carrier=carrier, p_set=100.0)
+    return n
+
+
+def test_split_keeps_the_base_load_of_every_node(unsplit, energy_totals):
+    before = unsplit.loads_t.p_set[["AT111", "DE1"]].copy()
+    el.base_load_load_splitting(unsplit, energy_totals, load_year=2013)
+
+    assert not unsplit.loads.carrier.eq("electricity").any()
+    assert (unsplit.loads.p_set == 0).all()  # no flat agriculture Load is left
+    p_set = unsplit.loads_t.p_set
+    assert (p_set >= 0).all().all()
+    after = p_set.T.groupby(region_by_load(unsplit)).sum().T
+    np.testing.assert_allclose(after[before.columns], before)
+    energy = annual_energy(unsplit) / 1e6
+    # 20 TWh are shared 4:2:1:2:1 between the sectors, without the heat
+    assert energy["AT111 electricity for residential"] == pytest.approx(8.0)
+    assert energy["AT111 electricity for road"] == pytest.approx(2.0)
+
+
+def test_split_deducts_road_electricity_after_2018(unsplit, energy_totals):
+    """The statistical 1.0 TWh is deducted, not the scaled share of 2.0 TWh."""
+    el.base_load_load_splitting(unsplit, energy_totals, load_year=2019)
+    assert not unsplit.loads.carrier.eq("electricity for road").any()
+    energy = annual_energy(unsplit).groupby(region_by_load(unsplit)).sum() / 1e6
+    assert energy.to_dict() == pytest.approx({"AT111": 19.0, "DE1": 19.5})
+
+
+def test_road_electricity_is_from_the_load_year(energy_totals):
+    """Without data for the load year the reference year stays (DE)."""
+    index = pd.MultiIndex.from_tuples(
+        [("AT", 2019), ("AT", 2023), ("DE", 2019), ("DE", 2023)],
+        names=["country", "year"],
+    )
+    annual = pd.DataFrame({"electricity road": [0.4, 2.0, np.nan, 0.5]}, index=index)
+    layout = pd.DataFrame(
+        {"ct": ["AT", "DE"], "fraction": [0.5, 1.0]}, index=energy_totals.index
+    )
+
+    def road(load_year: int) -> list[float]:
+        totals = el.road_electricity_of_load_year(
+            energy_totals, annual, layout, load_year, nyears=1.0
+        )
+        return totals["electricity road"].to_list()
+
+    assert road(2019) == pytest.approx([0.2, 0.5])
+    assert road(2030) == pytest.approx([1.0, 0.5])
+    assert road(2013) == pytest.approx([1.0, 0.5])
+
+
+def test_split_ignores_numerical_errors_below_zero(unsplit, energy_totals):
+    energy_totals.loc["DE1", "electricity rail"] = -1e-9
+    el.base_load_load_splitting(unsplit, energy_totals, load_year=2013)
+    assert (unsplit.loads_t.p_set["DE1 electricity for rail"] == 0).all()
+
+
+def test_split_stops_on_negative_sectoral_energy(unsplit, energy_totals):
+    energy_totals.loc["DE1", "electricity services space"] = 4.0
+    with pytest.raises(ValueError, match="DE1 'electricity for services' -1.400 TWh"):
+        el.base_load_load_splitting(unsplit, energy_totals, load_year=2013)
 
 
 # =============================================================================
@@ -397,14 +502,19 @@ def test_apply_scales_annual_targets_to_the_snapshot_period(table, tmp_path):
     assert after["AT333 electricity for rail"] == pytest.approx(0.5e6 * nyears)
 
 
-def test_apply_drops_austrian_road_loads_only_with_nea_transport(table, tmp_path):
+@pytest.mark.parametrize("rebuild", [True, False])
+def test_austrian_road_loads_go_only_with_nea_transport(table, tmp_path, rebuild):
+    """The rebuild switch does not matter."""
     n = make_network()
-    el.apply_electricity_base_load(n, make_snakemake(table, tmp_path, use_nea=True))
-    road = n.loads.index[n.loads.carrier.eq("electricity for road")]
+    snakemake = make_snakemake(table, tmp_path, use_nea=True)
+    snakemake.params.electricity_base_load["enable"] = rebuild
+    el.remove_austrian_road_electricity(n, snakemake)
+    road = n.loads.query("carrier == 'electricity for road'").index
     assert road.to_list() == ["DE1 electricity for road"]
 
     n = make_network()
-    el.apply_electricity_base_load(n, make_snakemake(table, tmp_path, use_nea=False))
+    snakemake.params.use_nea_transport_demand = False
+    el.remove_austrian_road_electricity(n, snakemake)
     assert n.loads.carrier.eq("electricity for road").sum() == 3
 
 
@@ -508,10 +618,7 @@ def test_no_austrian_road_loads_with_nea_transport(nc):
 
     Verifies F-ED-01-REQ-04.
     """
-    cfg = require_config(nc, "mods", "electricity_base_load")
-    use_nea = require_config(nc, "demand", "transport", "use_nea_demand")
-    if not (cfg["enable"] and use_nea):
-        pytest.skip("Road share removal requires both overrides.")
+    require_config(nc, "demand", "transport", use_nea_demand=False)
     for network in nc:
         regions = network.loads.bus.map(network.buses.location).fillna(
             network.loads.bus
@@ -520,6 +627,63 @@ def test_no_austrian_road_loads_with_nea_transport(nc):
             "electricity for road"
         ) & regions.str.startswith("AT")
         assert not road.any(), "Austrian 'electricity for road' Loads still present."
+
+
+@pytest.mark.upstream_contract(
+    domain="ED",
+    behaviour="the base load is the measured load of the snapshot year (the Austrian "
+    "load of 2013 includes pumping), minus the electric heating of "
+    "energy_totals_year, minus today's industry, times the distribution efficiency, "
+    "in this order",
+    at_code="mods.demand.electricity.base_load_load_splitting",
+)
+def test_european_base_load_follows_from_its_inputs(nc, run_resource):
+    """
+    Per country outside Austria, the split keeps the energy upstream leaves.
+
+    The upper bound is wider, because clipped negative hours add energy.
+    Verifies F-ED-01-REQ-01, F-ED-01-REQ-02 and F-ED-01-REQ-03.
+    """
+    for year, network in nc.networks.items():
+        config = network_config(network)
+        if config["load"]["fixed_year"]:
+            pytest.skip("The load year differs from the snapshot year.")
+        weights = network.snapshot_weightings["generators"]
+        nyears = weights.sum() / 8760.0
+
+        demand = run_resource(
+            network, "electricity_demand.csv", index_col=0, parse_dates=True
+        )
+        window = config["snapshots"]
+        measured = demand.loc[window["start"] : window["end"]].sum() / 1e6
+        totals = run_resource(network, "pop_weighted_energy_totals.csv", index_col=0)
+        totals.update(
+            run_resource(network, "pop_weighted_heat_totals.csv", index_col=0)
+        )
+        heating = totals.filter(
+            regex="^electricity (residential|services) (space|water)$"
+        ).sum(axis=1)
+        industry = run_resource(
+            network, f"industrial_energy_demand_{year}.csv", index_col=0
+        )["current electricity"]
+        deducted = heating.add(industry).groupby(lambda node: node[:2]).sum() * nyears
+        efficiency = config["sector"]["transmission_efficiency"]
+        efficiency = efficiency["electricity distribution grid"]["efficiency_static"]
+        expected = (measured - deducted).dropna() * efficiency
+        load_year = network.snapshots[0].year
+        if load_year > el.LAST_LOAD_YEAR_WITHOUT_EVS:
+            reference = totals["electricity road"].groupby(lambda node: node[:2]).sum()
+            annual = run_resource(network, "energy_totals.csv", index_col=0)
+            road = annual.query("year == @load_year")["electricity road"]
+            expected -= road.reindex(reference.index).fillna(reference) * nyears
+
+        loads = network.loads.query("carrier in @BASE_LOAD_CARRIERS").index
+        # static values count too, so a flat agriculture Load left over fails
+        p_set = network.get_switchable_as_dense("Load", "p_set")[loads]
+        energy = p_set.mul(weights, axis=0).sum() / 1e6
+        energy = energy.groupby(lambda load: load[:2]).sum().drop("AT")
+        ratio = energy / expected.reindex(energy.index)
+        assert ratio.between(1 - 1e-4, 1.01).all(), f"{year}:\n{ratio}"
 
 
 def _skip_unless_full_year(network: pypsa.Network) -> None:
