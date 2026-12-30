@@ -4,6 +4,9 @@
 # For license information, see the LICENSE.txt file in the project root.
 """Tests for the Energiebilanz preparation script (F-IN-01-REQ-03, -04, -07)."""
 
+import gzip
+from pathlib import Path
+
 import build_energiebilanz_at as beb
 import pandas as pd
 import pytest
@@ -12,8 +15,15 @@ YEARS = [2004, 2005]
 
 # TJ per carrier sheet and kept row; everything else is "."
 VALUES = {
-    "Koks": {"Umwandlungseinsatz Hochofen": 300, "Umwandlungsausstoß Kokerei": 250},
-    "Steinkohle": {"Umwandlungseinsatz Kokerei": 400},
+    "Koks": {
+        "Umwandlungseinsatz Hochofen": 300,
+        "Umwandlungsausstoß Kokerei": 250,
+        "Verbrauch des Sektors Energie Hochofen": 280,
+    },
+    "Steinkohle": {
+        "Umwandlungseinsatz Kokerei": 400,
+        "Verbrauch des Sektors Energie Hochofen": 160,
+    },
     "Naphta": {"Nichtenergetischer Verbrauch": 100},
     "Bitumen": {"Nichtenergetischer Verbrauch": 40},
     "Erdgas": {
@@ -51,6 +61,10 @@ def carrier_sheet(values: dict) -> pd.DataFrame:
             row(sector, ("Energetischer Endverbrauch", sector))
             for sector in beb.INDUSTRY_SECTORS
         ],
+        [None, None, None],
+        [beb.OWN_USE_TITLE, *YEARS],
+        ["Kokerei", 5, 5],
+        row("Hochofen", beb.FURNACE_OWN_USE),
         ["Q: STATISTIK AUSTRIA, Energiebilanz 2005.", None, None],
     ]
     return pd.DataFrame(lines)
@@ -95,6 +109,8 @@ def value(table, item, carrier, sector=""):
 def test_kept_rows_per_carrier(table):
     assert value(table, "Umwandlungseinsatz Hochofen", "Koks") == 300
     assert value(table, "Umwandlungsausstoß Kokerei", "Koks") == 250
+    assert value(table, "Verbrauch des Sektors Energie Hochofen", "Koks") == 280
+    assert value(table, "Verbrauch des Sektors Energie Hochofen", "Steinkohle") == 160
     assert value(table, "Umwandlungseinsatz Kokerei", "Steinkohle") == 400
     assert value(table, "Nichtenergetischer Verbrauch", "Naphta") == 100
     assert value(table, "Nichtenergetischer Verbrauch", "Bitumen") == 40
@@ -159,3 +175,31 @@ def test_aggregate_without_published_value_stops():
     parts = pd.Series({"a": 1.0, "b": 2.0})
     with pytest.raises(ValueError, match="do not add up"):
         beb.check(parts, pd.Series({"a": 1.0}), "Wien")
+
+
+def test_blast_furnace_fuel_matches_eurostat():
+    """
+    Both rows of the furnaces add up to the Eurostat input of blast furnaces.
+
+    Verifies F-IN-01-REQ-07.
+    """
+    tables = sorted(Path("data/energiebilanz-at").glob("*/*/energiebilanz_at.csv"))
+    balances = sorted(Path("data/eurostat_balances").glob("*/*/*nrg_bal_c.tsv.gz"))
+    if not tables or not balances:
+        pytest.skip("no Energiebilanz or Eurostat balance in data/")
+    table = pd.read_csv(tables[-1], keep_default_na=False).query(
+        "nuts == 'AT' & item.str.endswith('Hochofen') & carrier in ['Steinkohle', 'Koks']"
+    )
+    if beb.FURNACE_OWN_USE not in set(table["item"]):
+        pytest.skip("the Energiebilanz in data/ is older than 2025-v2")
+    actual = table.groupby("year")["value_TWh"].sum() * 3600
+
+    with gzip.open(balances[-1], "rt") as file:
+        header = next(file).split("\t")
+        row = next(line for line in file if line.startswith("A,TI_BF_E,TOTAL,TJ,AT\t"))
+    values = pd.Series(row.split("\t")[1:], index=[int(y) for y in header[1:]])
+    expected = values.str.split().str[0].astype(float)
+    # the two sources agree from 2017 on; before, Eurostat reports 0.6 to 14 % more
+    years = [y for y in actual.index if y >= 2017 and y in expected.index]
+    assert years
+    assert actual[years].to_dict() == pytest.approx(expected[years].to_dict(), rel=0.01)

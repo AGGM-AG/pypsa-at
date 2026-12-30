@@ -31,13 +31,13 @@ ZERO_REFERENCE_ATOL_TWH = 1e-6
 KNOWN_DEVIATIONS_TWH = {("AT12", "coal for industry"): 0.03}
 
 # Energiebilanz carrier -> Austrian industry Load carrier, written for this test
-# independently of the build script. Coke is converted with the upstream factor.
+# independently of the build script. Coke counts with its energy content.
 REFERENCE_CARRIERS = {
     "Steinkohle": "coal for industry",
     "Braunkohle": "coal for industry",
     "Brenntorf": "coal for industry",
     "Petrolkoks": "coal for industry",
-    "Koks": "coke",
+    "Koks": "coal for industry",
     "Erdöl": "naphtha for industry",
     "Sonstiger Raffinerieeinsatz": "naphtha for industry",
     "Benzin": "naphtha for industry",
@@ -57,7 +57,12 @@ REFERENCE_CARRIERS = {
     "Elektrische Energie": "industry electricity",
     "Fernwärme": "low-temperature heat for industry",
 }
-COAL_PER_COKE = 1.366
+STEEL_SITE_ITEMS = [
+    "Umwandlungseinsatz Kokerei",
+    "Umwandlungseinsatz Hochofen",
+    "Verbrauch des Sektors Energie Hochofen",
+    "Umwandlungsausstoß Kokerei",
+]
 
 
 def network(weightings: list[float], dynamic: bool) -> pypsa.Network:
@@ -182,7 +187,8 @@ def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
 
     Sectoral final energy of the 13 industry sectors, without Gichtgas,
     Kokereigas and ambient heat, plus non-energy use without bitumen and
-    lubricants, plus blast-furnace input; coke in coal equivalent.
+    lubricants, plus the coal and coke that reach the steel sites: input of the
+    coke ovens and blast furnaces less the coke made on the site.
     """
     rows = energiebilanz[
         energiebilanz["year"].eq(year)
@@ -192,14 +198,14 @@ def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
             [
                 "Energetischer Endverbrauch",
                 "Nichtenergetischer Verbrauch",
-                "Umwandlungseinsatz Hochofen",
+                *STEEL_SITE_ITEMS,
             ]
         )
     ].copy()
+    steel = rows["item"].isin(STEEL_SITE_ITEMS)
+    rows = rows[~steel | rows["carrier"].isin(["Steinkohle", "Braunkohle", "Koks"])]
+    rows.loc[rows["item"].eq("Umwandlungsausstoß Kokerei"), "value_TWh"] *= -1
     rows["load"] = rows["carrier"].map(REFERENCE_CARRIERS)
-    coke = rows["load"].eq("coke")
-    rows.loc[coke, "value_TWh"] *= COAL_PER_COKE
-    rows.loc[coke, "load"] = "coal for industry"
     return rows.groupby(["nuts", "load"])["value_TWh"].sum()
 
 
