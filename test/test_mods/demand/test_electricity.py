@@ -243,6 +243,28 @@ def test_split_deducts_road_electricity_after_2018(unsplit, energy_totals):
     assert energy.to_dict() == pytest.approx({"AT111": 19.0, "DE1": 19.5})
 
 
+def test_road_electricity_is_from_the_load_year(energy_totals):
+    """Without data for the load year the reference year stays (DE)."""
+    index = pd.MultiIndex.from_tuples(
+        [("AT", 2019), ("AT", 2023), ("DE", 2019), ("DE", 2023)],
+        names=["country", "year"],
+    )
+    annual = pd.DataFrame({"electricity road": [0.4, 2.0, np.nan, 0.5]}, index=index)
+    layout = pd.DataFrame(
+        {"ct": ["AT", "DE"], "fraction": [0.5, 1.0]}, index=energy_totals.index
+    )
+
+    def road(load_year: int) -> list[float]:
+        totals = el.road_electricity_of_load_year(
+            energy_totals, annual, layout, load_year, nyears=1.0
+        )
+        return totals["electricity road"].to_list()
+
+    assert road(2019) == pytest.approx([0.2, 0.5])
+    assert road(2030) == pytest.approx([1.0, 0.5])
+    assert road(2013) == pytest.approx([1.0, 0.5])
+
+
 def test_split_ignores_numerical_errors_below_zero(unsplit, energy_totals):
     energy_totals.loc["DE1", "electricity rail"] = -1e-9
     el.base_load_load_splitting(unsplit, energy_totals, load_year=2013)
@@ -648,9 +670,12 @@ def test_european_base_load_follows_from_its_inputs(nc, run_resource):
         efficiency = config["sector"]["transmission_efficiency"]
         efficiency = efficiency["electricity distribution grid"]["efficiency_static"]
         expected = (measured - deducted).dropna() * efficiency
-        if network.snapshots[0].year > el.LAST_LOAD_YEAR_WITHOUT_EVS:
-            road = totals["electricity road"].groupby(lambda node: node[:2]).sum()
-            expected -= road * nyears
+        load_year = network.snapshots[0].year
+        if load_year > el.LAST_LOAD_YEAR_WITHOUT_EVS:
+            reference = totals["electricity road"].groupby(lambda node: node[:2]).sum()
+            annual = run_resource(network, "energy_totals.csv", index_col=0)
+            road = annual.query("year == @load_year")["electricity road"]
+            expected -= road.reindex(reference.index).fillna(reference) * nyears
 
         loads = network.loads.query("carrier in @BASE_LOAD_CARRIERS").index
         # static values count too, so a flat agriculture Load left over fails

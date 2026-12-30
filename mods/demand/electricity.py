@@ -96,6 +96,57 @@ def _sectoral_energies(pwet: pd.DataFrame) -> pd.DataFrame:
     return energies.clip(lower=0)
 
 
+def road_electricity_of_load_year(
+    pop_weighted_energy_totals: pd.DataFrame,
+    energy_totals: pd.DataFrame,
+    pop_layout: pd.DataFrame,
+    load_year: int,
+    nyears: float,
+) -> pd.DataFrame:
+    """
+    Set the road electricity to the statistical value of the load year.
+
+    The energy totals of one reference year serve every load year. EV charging
+    grew about fivefold from 2019 to 2023, so the reference year would deduct
+    far too much from an earlier load. Up to 2018 nothing is deducted and the
+    totals stay as they are, so all sector shares are from the same year.
+
+    Parameters
+    ----------
+    pop_weighted_energy_totals
+        The energy totals per node in TWh of the modelled period.
+    energy_totals
+        The annual energy totals in TWh, indexed by ``country`` and ``year``.
+    pop_layout
+        The country ``ct`` and its population share ``fraction`` per node.
+    load_year
+        The calendar year of the measured load, see :func:`base_load_year`.
+    nyears
+        The number of modelled years.
+
+    Returns
+    -------
+    :
+        The energy totals with the road electricity of the load year. Nodes
+        of countries without data for that year keep the reference year.
+    """
+    if load_year <= LAST_LOAD_YEAR_WITHOUT_EVS:
+        return pop_weighted_energy_totals
+
+    by_country = energy_totals.query("year == @load_year")["electricity road"]
+    by_country = by_country.droplevel("year").dropna()
+    road = pop_layout["ct"].map(by_country) * pop_layout["fraction"] * nyears
+    if (missing := pop_layout.loc[road.isna(), "ct"].unique()).size:
+        logger.warning(
+            f"No road electricity for the load year {load_year} in {list(missing)}, "
+            "using the reference year of the energy totals."
+        )
+    reference = pop_weighted_energy_totals["electricity road"]
+    return pop_weighted_energy_totals.assign(
+        **{"electricity road": road.reindex(reference.index).fillna(reference)}
+    )
+
+
 def _deduct_road_electricity(
     base_load: pd.DataFrame, road: pd.Series, weightings: pd.Series
 ) -> pd.DataFrame:

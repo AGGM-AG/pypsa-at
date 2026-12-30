@@ -249,8 +249,9 @@ Loads carry already. The EV subsystem is TR's.
 2. Without the NEA transport demand, the Austrian road Loads stay for load years up to 2018, as
    part of the measured load. [T]
 3. For a load year after 2018, the road electricity of the JRC-IDEES energy totals is deducted
-   from the base load of every node, and no road Load is added. The road share of the split is not
-   used, because it is scaled up to the measured load. [T]
+   from the base load of every node, and no road Load is added. The value is that of the load year;
+   a country without data for it uses the reference year of the energy totals. The road share of
+   the split is not used, because it is scaled up to the measured load. [T]
 
 **Benefit / effort.** Medium: avoids up to 0.8 TWh/a of double counting at Austria's
 neighbours with a later load year. Low: a switch-independent deduction and a load-year guard.
