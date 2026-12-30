@@ -1184,18 +1184,20 @@ technologies that do not use gas. Methane is not produced there either: biogas i
 for example in biogas CHPs, and is not upgraded.
 
 **Acceptance criteria.**
-1. The list of Austrian regions without a gas grid is documented with its source; it covers at
-   least Lungau and Osttirol. [I]
+1. A region without an existing gas pipeline in the base year is a region without a gas grid. With
+   NUTS3 regions these are Lungau and Osttirol; the derivation is documented. The rule has no
+   setting. [T] [I]
 2. Regions on that list have zero exogenous gas demand in every horizon. [T]
 3. Per NUTS2 region, the industrial gas demand of §4.8 is the same before and after the
    redistribution. [T]
 4. Regions on that list have no gas-consuming components, such as gas boilers or gas-fired heat
-   production. Their existing gas heating stock moves as [F-HT-04-REQ-03](heat.md#f-ht-04-req-03--no-gas-heating-in-regions-without-a-gas-grid) sets out. [T]
+   production. Their existing gas heating stock moves as [F-HT-04-REQ-03](heat.md#f-ht-04-req-03--no-gas-heating-in-regions-without-a-gas-grid) sets out.
+   This also holds in horizons in which the model may build a pipeline to the region. [T]
 5. No region on that list produces synthetic methane to cover a gas demand. [T]
 6. The moved gas demand is reported per source region, target region and horizon in TWh, so that
    its effect on the results can be judged. [T]
 7. No region on that list has biogas upgrading or another methane production, existing or
-   new. [T]
+   new. This also holds in horizons in which the model may build a pipeline to the region. [T]
 
 **Rationale and sources.** Lungau and Osttirol have no corridor. Neither appears in the gas supply areas of Salzburg Netz
 (https://www.salzburgnetz.at/content/website_salzburgnetz/de_at/Erdgasnetz/versorgung.html) or

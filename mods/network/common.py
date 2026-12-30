@@ -24,12 +24,16 @@ from mods.demand.electricity import (
     base_load_load_splitting,
 )
 from mods.demand.heat_demand import apply_heat_demand
+from mods.demand.heating_stock import apply_heating_stock
 from mods.demand.industrial_demand import apply_industrial_demand_profiles
 from mods.demand.transport import (
     apply_aviation_demand_factor,
     apply_bev_dsm_start_year,
 )
-from mods.network.biogas import add_existing_biogas_chp_at
+from mods.network.biogas import (
+    add_existing_biogas_chp_at,
+    cap_forced_biogas,
+)
 from mods.network.biomass import apply_ch_biomass_split
 from mods.network.electricity import apply_tyndp_transmission_lower_bounds
 from mods.network.gas import (
@@ -42,6 +46,7 @@ from mods.network.gas import (
     unravel_gas_import_and_production,
 )
 from mods.network.gas_distribution import add_gas_distribution_grid
+from mods.network.gas_free_regions import clear_gas_free_regions
 from mods.network.german_chp import add_german_chp_plants
 from mods.network.grid_projects import add_register_grid_projects
 from mods.network.h2 import (
@@ -190,6 +195,10 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     apply_tyndp_transmission_lower_bounds(n, snakemake)
     add_h2_imports(n, snakemake)
     apply_heat_demand(n, snakemake)
+    # after the final heat Loads and the low-pressure gas buses
+    apply_heating_stock(n, snakemake, costs)
+    clear_gas_free_regions(n, snakemake)
+    cap_forced_biogas(n)
     apply_electricity_base_load(n, snakemake)
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))

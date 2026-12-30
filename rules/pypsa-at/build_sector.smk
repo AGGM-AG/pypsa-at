@@ -283,6 +283,46 @@ rule recalibrate_heat_demand_at:
         scripts("pypsa-at/recalibrate_heat_demand_at.py")
 
 
+def heating_stock_enabled(w) -> bool:
+    """Condition for branch(): the heating stock and the heat Loads it needs are on."""
+    return demand_update_enabled("update_heat_nea")(w) and demand_update_enabled(
+        "heating_stock"
+    )(w)
+
+
+rule build_heating_stock_at:
+    input:
+        nea_at=f"{NEA_AT['folder']}/nea_at.csv",
+        heating_efficiencies=resources("heating_efficiencies.csv"),
+        heat_demand=resources("heat_demand_nea_at.csv"),
+        dwellings="data/pypsa-at/heating_dwellings_AT.csv",
+        build_years="data/pypsa-at/heating_build_years_AT.csv",
+        code_files=at_code(scripts("pypsa-at/build_heating_stock_at.py")),
+    output:
+        shares=resources("heating_stock_shares_at.csv"),
+        solar_area=resources("heating_stock_solar_at.csv"),
+        vintages=resources("heating_stock_vintages_at.csv"),
+    log:
+        logs("build_heating_stock_at.log"),
+    benchmark:
+        benchmarks("build_heating_stock_at")
+    threads: 1
+    resources:
+        mem_mb=1000,
+    params:
+        planning_horizons=config_provider("planning_horizons"),
+        cluster_heat_buses=config_provider("sector", "cluster_heat_buses"),
+        nea_year=config_provider("mods", "demand", "update_heat_nea", "base_year"),
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
+        vintage_years=config_provider(
+            "mods", "demand", "heating_stock", "vintage_years"
+        ),
+    message:
+        "Building the Austrian decentral heating stock"
+    script:
+        scripts("pypsa-at/build_heating_stock_at.py")
+
+
 rule modify_district_heat_share_at:
     input:
         district_heat_share_at=resources("district_heat_share_at.csv"),

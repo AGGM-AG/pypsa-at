@@ -81,7 +81,7 @@ GATED_BY = dict.fromkeys(
         "projects",
     ),
     "tyndp",
-)
+) | {"heating_stock": "update_heat_nea"}
 
 
 @cache
@@ -108,6 +108,7 @@ FEATURE_RULES: dict[str, set[str]] = {
     "retrieve_district_heat_networks_at": {"update_heat_nea"},
     "recalibrate_heat_demand_at": {"update_heat_nea"},
     "retrieve_heat_demand_at": {"update_heat_nea"},
+    "build_heating_stock_at": {"heating_stock"},
     "build_industrial_demand_overrides_at": {"annual_demand_overrides"},
     "build_energiebilanz_at": {"annual_demand_overrides"},
     "retrieve_energiebilanz_at": {"annual_demand_overrides"},
@@ -162,6 +163,9 @@ TOGGLE_INPUTS: dict[tuple[str, str], str] = {
     ("compose_network_at", "h2_imports_tyndp"): "tyndp_h2_imports",
     ("compose_network_at", "heat_demand_nea_at"): "update_heat_nea",
     ("compose_network_at", "district_heat_share_at"): "update_heat_nea",
+    ("compose_network_at", "heating_stock_shares"): "heating_stock",
+    ("compose_network_at", "heating_stock_solar"): "heating_stock",
+    ("compose_network_at", "heating_stock_vintages"): "heating_stock",
     ("compose_network_at", "electricity_base_load_at"): "electricity_base_load",
     (
         "solve_network_at",
@@ -249,6 +253,24 @@ CONSUMERS: list[tuple[str, str, str, str]] = [
         "apply_industrial_demand_profiles",
         "industrial_demand_profiles",
         "demand_profiles",
+    ),
+    (
+        "mods/demand/heating_stock.py",
+        "apply_heating_stock",
+        "heating_stock_shares",
+        "heating_stock",
+    ),
+    (
+        "mods/demand/heating_stock.py",
+        "apply_heating_stock",
+        "heating_stock_solar",
+        "heating_stock",
+    ),
+    (
+        "mods/demand/heating_stock.py",
+        "apply_heating_stock",
+        "heating_stock_vintages",
+        "heating_stock",
     ),
     (
         "mods/demand/annual.py",

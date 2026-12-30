@@ -1,0 +1,13 @@
+# Austrian dwellings (main residences) by main heating system, Mikrozensus "Energieeinsatz der Haushalte" 2023/2024.
+# heat pump: category "Solar, Wärmepumpen", which the survey does not split. resistive heater: category "Strom".
+# https://www.statistik.at/fileadmin/pages/100/08Heizungen2003Bis2024NachBundeslaendernUndVerwendetemEnergietraeger.ods, retrieved 2026-12-30
+nuts2,heat pump,resistive heater
+AT11,28845,6907
+AT12,152690,30250
+AT13,22081,54784
+AT21,38356,17935
+AT22,69062,41203
+AT31,142397,31801
+AT32,35210,26217
+AT33,59821,23411
+AT34,43412,25579

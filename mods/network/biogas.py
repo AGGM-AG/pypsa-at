@@ -19,6 +19,8 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
+from mods.constants import GAS_LOW_PRESSURE
+
 logger = getLogger(__name__)
 
 CARRIER = "biogas CHP"
@@ -232,3 +234,77 @@ def add_existing_biogas_chp_at(
         f"{aggregated['capacity'].sum():.1f} MW electric capacity from "
         f"{len(plants)} Austrian Anlagenregister plants."
     )
+
+
+def _boiler_gas_use(n: pypsa.Network, bus: str) -> float:
+    """Annual gas use in MWh of the existing boilers on a low-pressure bus."""
+    boilers = n.links.query("bus0 == @bus & p_nom > 0")
+    profile = n.get_switchable_as_dense("Load", "p_set").reindex(
+        columns=boilers["bus1"].unique(), fill_value=0.0
+    )
+    # existing boilers follow the heat Load, see mods/demand/heating_stock.py
+    hours = profile.mul(n.snapshot_weightings.generators, axis=0).sum() / profile.max()
+    return float((boilers["p_nom"] * boilers["bus1"].map(hours).fillna(0.0)).sum())
+
+
+def biogas_outlet(n: pypsa.Network, region: str) -> float:
+    """
+    Biogas that a region can use per year.
+
+    Parameters
+    ----------
+    n
+        Network with the final heating stock and gas distribution grid.
+    region
+        Model region.
+
+    Returns
+    -------
+    :
+        Energy in MWh: the existing biogas CHPs at full load and the gas the
+        boilers on the low-pressure grid burn. Infinite when upgraded biogas
+        reaches the transmission grid or when new consumers can be built.
+    """
+    biogas_bus = f"{region} biogas"  # noqa: F841
+    users = n.links.query("bus0 == @biogas_bus")
+    upgrading = users.query("carrier.str.startswith('biogas to gas')")
+    chps = users.drop(upgrading.index)
+    outlet = float(chps["p_nom"].sum() * n.snapshot_weightings.generators.sum())
+    for bus in upgrading["bus1"].unique():
+        consumers = n.links.query("bus0 == @bus")
+        is_local = n.buses.at[bus, "carrier"] == GAS_LOW_PRESSURE
+        if not is_local or consumers["p_nom_extendable"].any():
+            return float("inf")
+        outlet += _boiler_gas_use(n, bus)
+    return outlet
+
+
+def cap_forced_biogas(n: pypsa.Network) -> None:
+    """
+    Limit the minimum use of Austrian biogas to what each region can use.
+
+    PyPSA-Eur makes every region use its present biogas in full. A region without
+    a gas grid, or with less gas demand on its low-pressure grid than biogas,
+    cannot do that in the base year, and the model would be infeasible. The
+    potential stays available.
+
+    Parameters
+    ----------
+    n
+        Network, modified in place.
+    """
+    biogas = n.generators.query(
+        "index.str.startswith('AT') & carrier == 'unsustainable biogas' & e_sum_min > 0"
+    )
+    outlet = biogas["bus"].map(
+        lambda bus: biogas_outlet(n, bus.removesuffix(" biogas"))
+    )
+    # the last percent keeps the solver away from the exact limit
+    capped = biogas["e_sum_min"].clip(upper=0.99 * outlet)
+    n.generators.loc[biogas.index, "e_sum_min"] = capped
+    reduction = (biogas["e_sum_min"] - capped) / 1e6
+    reduction = reduction[reduction > 0].set_axis(
+        biogas.loc[reduction > 0, "bus"].str.removesuffix(" biogas")
+    )
+    n.meta["biogas_not_forced_twh"] = reduction.round(6).to_dict()
+    logger.info(f"Biogas without an outlet in TWh: {n.meta['biogas_not_forced_twh']}")
