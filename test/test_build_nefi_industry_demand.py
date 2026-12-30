@@ -25,13 +25,18 @@ def nefi_row(scenario, variable, *values):
 
 @pytest.fixture
 def nefi():
-    """Invented scenarios with a steel and a chemicals sector."""
+    """
+    Invented scenarios with a steel and a chemicals sector.
+
+    Against the statistics of ``base`` the factor of 2025 is 0.5 for chemicals
+    (12 of 24 TWh) and 0.75 for steel (15 of 20 TWh).
+    """
     demand, steel = "Demand|Industry|", "Production|Industry|Iron and Steel|"
     rows = [
         nefi_row("POI", demand + "Chemicals|Electricity", 9, 10, 20),
         nefi_row("POI", demand + "Chemicals|Hydrogen", 0, 6, 8),
         nefi_row("POI", demand + "Chemicals|Solar Thermal", 1, 2, 3),
-        nefi_row("POI", demand + "Chemicals|Oil Feedstock", 5, 4, 1),
+        nefi_row("POI", demand + "Chemicals|Oil Feedstock", 15, 4, 1),
         nefi_row("POI", demand + "Iron and Steel|Coal and Coke", 20, 10, 0),
         nefi_row("POI", steel + "Primary", 6, 6, 6),
         nefi_row("POI", steel + "Imported HBI", 0, 3, 6),
@@ -65,6 +70,7 @@ def keys():
 
 def build(base, nefi, keys, scenario="POI", horizons=(2025, 2030, 2040)):
     energy = bni.select_nefi(nefi, scenario)
+    energy = bni.scale_nefi(energy, bni.sector_factors(base, energy, 2025))
     return bni.build_demand(base, energy, keys, list(horizons), 2025)
 
 
@@ -73,7 +79,7 @@ def national(demand):
 
 
 @pytest.mark.parametrize(
-    ("scenario", "electricity"), [("POI", [10, 20]), ("ZEM", [12, 24])]
+    ("scenario", "electricity"), [("POI", [5, 10]), ("ZEM", [6, 12])]
 )
 def test_scenario_key_selects_the_path(base, nefi, keys, scenario, electricity):
     """Verifies F-IN-05-REQ-01."""
@@ -110,7 +116,7 @@ def test_bundesland_keeps_its_share_per_sector_and_carrier(base, nefi, keys):
     )
     # AT12 used 1 of 4 TWh; within AT31 the site key gives 1:3
     assert rows.set_index("region")["value_TWh"].to_dict() == pytest.approx(
-        {"AT121": 2.5, "AT311": 1.875, "AT312": 5.625}
+        {"AT121": 1.25, "AT311": 0.9375, "AT312": 2.8125}
     )
 
 
@@ -125,7 +131,7 @@ def test_new_carrier_takes_the_share_of_the_sector(base, nefi, keys):
         "year == 2030 & nea_sector == @CHEMICALS & carrier == 'hydrogen'"
     )
     assert rows.set_index("region")["value_TWh"].to_dict() == pytest.approx(
-        {"AT121": 4.5, "AT311": 0.375, "AT312": 1.125}
+        {"AT121": 2.25, "AT311": 0.1875, "AT312": 0.5625}
     )
 
 
@@ -133,13 +139,13 @@ def test_new_carrier_takes_the_share_of_the_sector(base, nefi, keys):
 def test_oil_feedstock_follows_the_poi_row(base, nefi, keys, scenario):
     """Verifies F-IN-05-REQ-01."""
     totals = national(build(base, nefi, keys, scenario)[0])
-    assert totals.loc[2030, "naphtha"] == pytest.approx(4.0)
+    assert totals.loc[2030, "naphtha"] == pytest.approx(2.0)
 
 
 def test_solar_heat_is_in_no_load(base, nefi, keys):
     """Verifies F-IN-07-REQ-01."""
     demand, excluded = build(base, nefi, keys)
-    assert demand.query("year == 2030")["value_TWh"].sum() == pytest.approx(30.0)
+    assert demand.query("year == 2030")["value_TWh"].sum() == pytest.approx(17.5)
     assert set(excluded["source_carrier"]) == {"Solar Thermal"}
     assert set(excluded["reason"]) == {bni.BEHIND_THE_GATE}
 
@@ -168,11 +174,44 @@ def test_change_splits_into_level_difference_and_path(base, nefi):
         {
             "statistics_2025": 15.0,
             "nefi_2025": 20.0,
-            "level_difference": 5.0,
-            "path_change_2030": -10.0,
-            "path_change_2040": -20.0,
+            "nefi_scaled_2025": 15.0,
+            "factor": 0.75,
+            "level_difference": 0.0,
+            "path_change_2030": -7.5,
+            "path_change_2040": -15.0,
         }
     )
+
+
+@pytest.mark.parametrize("scenario", ["POI", "ZEM"])
+def test_scaled_scenario_starts_at_the_statistics(base, nefi, scenario):
+    """
+    Every sector has the energy of the statistics in the base year.
+
+    Verifies F-IN-05-REQ-01.
+    """
+    energy = bni.select_nefi(nefi, scenario)
+    scaled = bni.scale_nefi(energy, bni.sector_factors(base, energy, 2025))
+    start = bni.nefi_totals(scaled, 2025)[0].groupby("sector")["value_TWh"].sum()
+    assert start.to_dict() == pytest.approx({CHEMICALS: 12.0, STEEL: 15.0})
+
+
+def test_scaling_keeps_the_change_and_the_fuel_mix_of_nefi(base, nefi):
+    """Verifies F-IN-05-REQ-01."""
+    energy = bni.select_nefi(nefi, "POI")
+    scaled = bni.scale_nefi(energy, bni.sector_factors(base, energy, 2025))
+    years = [2025, 2030, 2040]
+    for sector, factor in {CHEMICALS: 0.5, STEEL: 0.75}.items():
+        rows = energy["sector"].eq(sector)
+        expected = energy.loc[rows, years] * factor
+        pd.testing.assert_frame_equal(scaled.loc[rows, years], expected)
+
+
+def test_sector_without_statistics_stops(base, nefi):
+    """Verifies F-IN-05-REQ-01."""
+    energy = bni.select_nefi(nefi, "POI")
+    with pytest.raises(ValueError, match="No energy in 2025 to scale the NEFI sectors"):
+        bni.sector_factors(base.query("sector != @STEEL"), energy, 2025)
 
 
 def test_steel_report_compares_with_the_announced_furnaces(nefi):

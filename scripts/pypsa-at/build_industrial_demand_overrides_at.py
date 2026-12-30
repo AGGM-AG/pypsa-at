@@ -20,7 +20,9 @@ upstream ``add_industry``.
 Every later horizon takes the national energy per sector and carrier from the
 configured NEFI scenario (F-IN-05-REQ-01). NEFI steel coal already contains the
 input of coke ovens and blast furnaces, and NEFI chemical gas the feedstock, so
-neither is added again. Each Bundesland keeps its base-year share.
+neither is added again. One factor per sector scales the scenario to the
+statistics of the base year, so a difference in level between the two sources is
+no change of demand. Each Bundesland keeps its base-year share.
 
 Every Bundesland total is distributed to model regions with the site key of its
 NEA sector. The build stops on unmapped carriers or sectors, on a Bundesland
@@ -57,8 +59,9 @@ industrial_demand_overrides : csv
 excluded : csv
     Source rows that enter no Load, with the reason.
 nefi_comparison : csv
-    Statistics against NEFI in the base year, and the change of each later
-    horizon split into the level difference and the NEFI path.
+    Statistics against NEFI in the base year with the scaling factor of the
+    sector, and the change of each later horizon split into the difference that
+    remains per carrier and the scaled NEFI path.
 steel_routes : csv
     Steel production per route, the energy it takes and the announced electric
     arc furnaces.
@@ -638,6 +641,67 @@ def nefi_totals(energy: pd.DataFrame, year: int) -> tuple[pd.DataFrame, pd.DataF
     return kept, excluded.assign(parent="AT", source="NEFI")
 
 
+def sector_factors(
+    base: pd.DataFrame, energy: pd.DataFrame, base_year: int
+) -> pd.Series:
+    """
+    Return the statistics of the base year relative to NEFI per sector.
+
+    The factor compares the energy of all carriers of a sector. A factor per
+    carrier would fail for carriers a sector starts to use later.
+
+    Parameters
+    ----------
+    base
+        Base-year totals per parent, sector and carrier.
+    energy
+        Output of :func:`select_nefi`.
+    base_year
+        Year of the statistics.
+
+    Returns
+    -------
+    :
+        Factor per sector of NEFI.
+
+    Raises
+    ------
+    ValueError
+        If a sector has no energy in one of the two sources.
+    """
+    national, _ = nefi_totals(energy, base_year)
+    scenario = national.groupby("sector")["value_TWh"].sum()
+    statistics = base.groupby("sector")["value_TWh"].sum().reindex(scenario.index)
+    empty = scenario.index[~(scenario.gt(0) & statistics.gt(0))]
+    if not empty.empty:
+        raise ValueError(
+            f"No energy in {base_year} to scale the NEFI sectors {sorted(empty)}."
+        )
+    return statistics / scenario
+
+
+def scale_nefi(energy: pd.DataFrame, factors: pd.Series) -> pd.DataFrame:
+    """
+    Scale every year of the NEFI path with the factor of its sector.
+
+    Parameters
+    ----------
+    energy
+        Output of :func:`select_nefi`.
+    factors
+        Output of :func:`sector_factors`.
+
+    Returns
+    -------
+    :
+        The table with scaled years.
+    """
+    years = [column for column in energy if isinstance(column, int)]
+    scaled = energy.copy()
+    scaled[years] = energy[years].mul(energy["sector"].map(factors), axis=0)
+    return scaled
+
+
 def split_to_bundeslaender(national: pd.DataFrame, base: pd.DataFrame) -> pd.DataFrame:
     """
     Split national sector totals with the base-year shares of the Bundesländer.
@@ -738,7 +802,7 @@ def build_demand(
     base
         Base-year totals per parent, sector and carrier.
     energy
-        Output of :func:`select_nefi`.
+        Output of :func:`scale_nefi`.
     distribution_keys
         Regional industrial distribution keys.
     horizons
@@ -786,8 +850,9 @@ def compare_with_nefi(
     """
     Compare the base year with NEFI and split the change of later horizons.
 
-    The change from the base year to a horizon is the level difference between
-    NEFI and the statistics in the base year plus the change of the NEFI path.
+    The change from the base year to a horizon is the difference between scaled
+    NEFI and the statistics in the base year plus the change of the scaled path.
+    The differences of a sector add up to zero.
 
     Parameters
     ----------
@@ -805,24 +870,27 @@ def compare_with_nefi(
     :
         One row per NEA sector and carrier, in TWh.
     """
+    factors = sector_factors(base, energy, base_year)
+    scaled = scale_nefi(energy, factors)
 
-    def national(year: int) -> pd.Series:
-        table, _ = nefi_totals(energy, year)
+    def national(source: pd.DataFrame, year: int) -> pd.Series:
+        table, _ = nefi_totals(source, year)
         return table.set_index(["sector", "carrier"])["value_TWh"]
 
     table = pd.DataFrame(
         {
             "statistics": base.groupby(["sector", "carrier"])["value_TWh"].sum(),
-            "nefi": national(base_year),
+            "nefi": national(energy, base_year),
+            "nefi_scaled": national(scaled, base_year),
         }
     ).fillna(0.0)
-    table["level_difference"] = table["nefi"] - table["statistics"]
+    table["factor"] = table.index.get_level_values("sector").map(factors)
+    table["level_difference"] = table["nefi_scaled"] - table["statistics"]
     for year in (h for h in horizons if h > base_year):
-        path = national(year).reindex(table.index, fill_value=0.0)
-        table[f"path_change_{year}"] = path - table["nefi"]
-    table = table.rename(
-        columns={"statistics": f"statistics_{base_year}", "nefi": f"nefi_{base_year}"}
-    )
+        path = national(scaled, year).reindex(table.index, fill_value=0.0)
+        table[f"path_change_{year}"] = path - table["nefi_scaled"]
+    sources = ["statistics", "nefi", "nefi_scaled"]
+    table = table.rename(columns={name: f"{name}_{base_year}" for name in sources})
     return table.reset_index()
 
 
@@ -842,7 +910,7 @@ def steel_routes(
     nefi
         NEFI table in IAMC layout.
     energy
-        Output of :func:`select_nefi`.
+        Output of :func:`scale_nefi`.
     scenario
         Short name of the scenario.
 
@@ -903,9 +971,10 @@ def main(snakemake: Snakemake) -> None:
         base_year,
         settings["source_category"],
     )
+    scaled = scale_nefi(energy, sector_factors(base, energy, base_year))
     result, left_out = build_demand(
         base,
-        energy,
+        scaled,
         pd.read_csv(snakemake.input.industrial_distribution_key, index_col=0),
         horizons,
         base_year,
@@ -918,7 +987,7 @@ def main(snakemake: Snakemake) -> None:
 
     comparison = compare_with_nefi(base, energy, horizons, base_year)
     comparison.to_csv(snakemake.output.nefi_comparison, index=False)
-    steel = steel_routes(nefi, energy, settings["scenario"])
+    steel = steel_routes(nefi, scaled, settings["scenario"])
     steel.to_csv(snakemake.output.steel_routes, index=False)
     national = result.pivot_table(
         index="carrier", columns="year", values="value_TWh", aggfunc="sum"

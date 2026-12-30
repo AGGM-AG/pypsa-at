@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pypsa
 import pytest
+from build_industrial_demand_overrides_at import SECTORS
 
 from mods.demand.annual import apply_annual_demand_overrides
 from mods.utils import network_config
@@ -214,7 +215,9 @@ def test_upstream_path_does_not_reach_the_loads(tmp_path, dynamic):
     )
 
 
-def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
+def reference(
+    energiebilanz: pd.DataFrame, year: int, by: tuple[str, ...] = ("nuts", "load")
+) -> pd.Series:
     """
     Austrian industry on the gate boundary from the Energiebilanz alone.
 
@@ -238,7 +241,26 @@ def reference(energiebilanz: pd.DataFrame, year: int) -> pd.Series:
     coke = rows["load"].eq("coke")
     rows.loc[coke, "value_TWh"] *= COAL_PER_COKE
     rows.loc[coke, "load"] = "coal for industry"
-    return rows.groupby(["nuts", "load"])["value_TWh"].sum()
+    owner = {
+        "Nichtenergetischer Verbrauch": "Chemie und Petrochemie",
+        "Umwandlungseinsatz Hochofen": "Eisen- und Stahlerzeugung",
+    }
+    rows["sector"] = rows["item"].map(owner).fillna(rows["sector"])
+    return rows.groupby(list(by))["value_TWh"].sum()
+
+
+def read_energiebilanz(nc, project_root) -> pd.DataFrame:
+    """Read the Energiebilanz table of the edition the networks were built with."""
+    data = require_config(nc, "data", "energiebilanz-at")
+    path = (
+        project_root
+        / "data"
+        / "energiebilanz-at"
+        / data["source"]
+        / str(data["version"])
+        / "energiebilanz_at.csv"
+    )
+    return pd.read_csv(path, keep_default_na=False)
 
 
 def model_loads(n: pypsa.Network) -> pd.Series:
@@ -271,16 +293,7 @@ def test_austrian_industry_loads_match_the_energy_balance(nc, project_root):
     override_config = require_config(
         nc, "mods", "demand", "annual_demand_overrides", enable=False
     )
-    data = require_config(nc, "data", "energiebilanz-at")
-    path = (
-        project_root
-        / "data"
-        / "energiebilanz-at"
-        / data["source"]
-        / str(data["version"])
-        / "energiebilanz_at.csv"
-    )
-    energiebilanz = pd.read_csv(path, keep_default_na=False)
+    energiebilanz = read_energiebilanz(nc, project_root)
 
     checked = False
     for year, n in nc.networks.items():
@@ -328,21 +341,28 @@ NEFI_LOADS = {
 }
 
 
-def nefi_reference(table: pd.DataFrame, scenario: str, year: int) -> pd.Series:
-    """National energy per Load carrier (TWh); oil feedstock always from POI."""
-    carrier = table["variable"].str.split("|").str[-1]
+def nefi_reference(
+    table: pd.DataFrame, scenario: str, year: int, by: str = "load"
+) -> pd.Series:
+    """National energy per Load carrier or sector; oil feedstock always from POI."""
+    names = table["variable"].str.split("|")
+    carrier = names.str[-1]
+    table = table.assign(load=carrier.map(NEFI_LOADS), sector=names.str[2])
     feedstock = carrier.eq("Oil Feedstock")
     rows = table[
         table["variable"].str.startswith("Demand|Industry|")
         & table["scenario"].eq(scenario).where(~feedstock, table["scenario"].eq("POI"))
     ]
-    return rows.groupby(carrier.map(NEFI_LOADS))[str(year)].sum()
+    return rows.dropna(subset="load").groupby(by)[str(year)].sum()
 
 
 @pytest.mark.AT
 def test_austrian_industry_loads_follow_the_nefi_scenario(nc, project_root):
     """
-    Every horizon after the base year carries the NEFI energy per Load carrier.
+    Every later horizon carries the scaled NEFI energy per Load carrier.
+
+    The factor per sector comes from the Energiebilanz, not from the NEA tables
+    the build script reads, so the comparison has the tolerance of the base year.
 
     Verifies F-IN-05-REQ-01.
     """
@@ -351,10 +371,19 @@ def test_austrian_industry_loads_follow_the_nefi_scenario(nc, project_root):
         nc, "mods", "demand", "annual_demand_overrides", enable=False
     )
     table = pd.read_csv(project_root / "data" / "pypsa-at" / "nefi.csv")
+    statistics = reference(
+        read_energiebilanz(nc, project_root), settings["base_year"], ("sector",)
+    ).rename(index=SECTORS.reset_index().set_index("energiebilanz")["nefi"])
+    start = nefi_reference(table, settings["scenario"], settings["base_year"], "sector")
+    factors = statistics.reindex(start.index) / start
+    sector = table["variable"].str.split("|").str[2].map(factors)
     later = [y for y in nc.networks if int(y) > settings["base_year"]]
     assert later, "No network after the base year."
     for year in later:
-        expected = nefi_reference(table, settings["scenario"], int(year))
+        scaled = table.assign(**{year: table[year] * sector})
+        expected = nefi_reference(scaled, settings["scenario"], int(year))
         actual = model_loads(nc.networks[year]).groupby(level=1).sum()
         actual = actual.reindex(expected.index, fill_value=0.0)
-        assert actual.to_dict() == pytest.approx(expected.to_dict(), abs=1e-3), year
+        assert actual.to_dict() == pytest.approx(
+            expected.to_dict(), rel=REFERENCE_RTOL, abs=1e-3
+        ), year

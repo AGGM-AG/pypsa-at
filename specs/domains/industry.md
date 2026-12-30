@@ -401,9 +401,13 @@ against the path and company roadmaps. Other countries keep the KN2045 route fra
 same load boundary and sector set apply in every horizon, so changes between the base year
 and 2030 never reflect a change in data boundary.
 
-NEFI values enter unscaled. The NEFI and NEA levels differ in the base year (industrial
-electricity 2025: NEFI POI 32.9 TWh, Energiebilanz 25.8 TWh), so part of the change from 2025 to
-2030 is a difference between the sources; it is reported ([F-IN-01-REQ-09](#f-in-01-req-09--nefi-2025-is-a-validation-check-of-the-base-year)) and not corrected.
+One factor per sector scales NEFI to the base year: the energy of all carriers of the sector in the
+2025 statistics divided by the same sum of the chosen NEFI scenario in 2025. The factor applies to
+every carrier and every later horizon, so the relative change and the carrier mix of each sector are
+those of NEFI. NEFI projected growth after 2021 that did not occur (industrial electricity 2025: NEFI
+POI 33.0 TWh, Energiebilanz 25.8 TWh); without the factor this difference between the sources would
+appear as rising demand from 2025 to 2030. The factor assumes that the lost output does not return.
+A difference per carrier within a sector remains and is reported ([F-IN-01-REQ-09](#f-in-01-req-09--nefi-2025-is-a-validation-check-of-the-base-year)).
 Until [F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate) and [F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked) are built, every horizon counts
 autoproduction and combustible waste as the base year does. The only later conversion of a NEFI value is
 the one to the plant gate: where NEFI electricity includes autoproduction, the base-year autoproduction ([F-IN-07-REQ-03](#f-in-07-req-03--industrial-autoproduction-is-behind-the-gate)) is deducted as a constant in every
@@ -412,8 +416,8 @@ horizon.
 **Acceptance criteria.**
 1. One configuration key selects the NEFI scenario by its short name (POI, ZEM); the
    default is POI, and a scenario or horizon that the data do not have stops the build. [T]
-2. Austrian final energy per sector and carrier in each horizon equals the NEFI value of the
-   chosen scenario, apart from combustible waste ([F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked)), the conversion to
+2. Austrian final energy per sector and carrier in each horizon after the base year equals the
+   NEFI value of the chosen scenario times the factor of the sector, apart from combustible waste ([F-IN-12-REQ-03](#f-in-12-req-03--solid-biomass-for-industry-contains-no-waste-the-co2-of-waste-is-booked)), the conversion to
    the plant gate and the configured scaling of
    [F-IN-08-REQ-01](#f-in-08-req-01--one-knob-scales-production-per-country-sector-and-year); the values per Bundesland sum to the national value. [T]
 3. The NEFI steel route shares of the chosen scenario are reported per horizon with the
@@ -423,11 +427,14 @@ horizon.
 5. No country has negative production on any steel route in any horizon. [T]
 6. Changing an EU-wide industry path key changes no Austrian industry Load. [T]
 7. Each Austrian industry carrier uses the same boundary in every horizon; the 2025–2030 change
-   is reported split into the level difference between NEFI and the NEA in 2025 and the change of
-   the NEFI path. [T] [M]
+   is reported split into the difference between scaled NEFI and the statistics in 2025 and the
+   change of the scaled NEFI path, with the factor per sector. [T] [M]
+8. In the base year the scaled NEFI energy of every sector equals the statistics; a sector without
+   energy in one of the two sources stops the build. [T]
 
 **Rationale and sources.** The final energy is patched late instead of scaling production
-early, and NEFI is the single Austrian path.
+early, and NEFI is the single Austrian path. A factor per carrier instead of per sector would fail for
+carriers a sector starts to use later, such as hydrogen.
 
 **Depends on.** Research check: whether NEFI electricity includes autoproduction, and what explains
 the level difference to the NEA per carrier, done before implementation.
