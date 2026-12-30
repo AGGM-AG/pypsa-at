@@ -5,7 +5,7 @@
 | ID | Description |
 |---|---|
 | [F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes) | AT10/AT35 × DE5/DE16 are selected by configuration and build and solve without code changes; every other country is one node. |
-| [F-SP-01-REQ-02](#f-sp-01-req-02--tests-and-documentation-of-the-clusterings) | Tests check the region set of each clustering, and the documentation states regions, splits and node codes as the code does. |
+| [F-SP-01-REQ-02](#f-sp-01-req-02--tests-and-documentation-of-the-clusterings) | Tests check the region set of each clustering, and the docstring of the clustering script documents its rule. |
 | [F-SP-02-REQ-01](#f-sp-02-req-01--one-nuts-edition-per-run) | Shapes, statistics and codes of a run come from one pinned NUTS edition (2021), recorded in the run metadata; AT333 stays separate. |
 | [F-SP-03-REQ-01](#f-sp-03-req-01--island-and-mainland-splits) | Islands with their own synchronous area or bidding zone are separate nodes (DK, GB/NI, IT with Sicily and Sardinia, FR with Corsica), and the meaning of every split code is documented. |
 | [F-SP-04-REQ-01](#f-sp-04-req-01--temporal-resolutions-and-their-roles) | 365H for tests, 3H for the baseline and validation, 1460seg for regular runs, sweeps and validation each build and solve; 1H follows after the MVP. |
@@ -59,20 +59,19 @@ regions), and 35 NUTS3 regions. Germany has 16 NUTS1 regions.
 |---|---|---|---|
 | AT / DE / EU | MUST | [T] [I] | [F-SP-01](../FEATURE-MAP.md#f-sp-01), [F-SP-02](../FEATURE-MAP.md#f-sp-02), [F-SP-03](../FEATURE-MAP.md#f-sp-03), [F-EQ-01](../FEATURE-MAP.md#f-eq-01) |
 
-**User story.** As an external researcher, I want the tests and the documentation of the
-clusterings to state the regions the code produces, so that I can trust a regional result and
-reproduce it.
+**User story.** As an external researcher, I want the tests of the clusterings to state the
+regions the code produces, so that I can trust a regional result and reproduce it.
 
 **Description.** The tests check the region set of each clustering, not only the number of
-regions. The documentation of the clustering names the OSM archive in use, the regions per
-clustering, the island splits and the meaning of every node code, and agrees with the code.
+regions. The module docstring of the clustering script documents the rule, and the reference pages
+take it up. There is no separate page about the clustering: it would repeat this domain and
+the constants in `mods/clustering/`.
 
 **Acceptance criteria.**
 1. For each of the four clusterings a test compares the set of region codes of the clustered
    network with the expected set. [T]
-2. The clustering documentation names the pinned OSM archive, the regions of each clustering,
-   every island split with the meaning of its node codes, and the four clusterings by their
-   configuration names; a review finds no statement that contradicts the code. [I]
+2. The module docstring of the clustering script documents its rule as
+   [F-EQ-10-REQ-06](engineering.md#f-eq-10-req-06--the-developer-reference-runs-from-rule-to-script-to-mods-and-evals) demands, and contradicts the code nowhere. [I]
 
 **Rationale and sources.** The node codes of the
 Danish split are kept and documented.
@@ -206,8 +205,8 @@ clustering. The regular runs belong to WF ([F-WF-10-REQ-01](workflow.md#f-wf-10-
 
 **Acceptance criteria.**
 1. Each of `AT10DE5`, `AT10DE16`, `AT35DE5` and `AT35DE16` is selected by `clustering.administrative` and works
-   without code changes: CI composes the networks of all four, and before a release all four solve at
-   365H. [T]
+   without code changes: a daily pipeline of AGGM composes the networks of all four, and before a
+   release all four solve at 365H. [T]
 2. A run at AT35 has the 35 Austrian NUTS3 regions of the pinned NUTS edition as Austrian
    nodes; a run at AT10 has the 9 Austrian NUTS2 regions with AT333 Osttirol as a separate
    tenth node; a run at DE16 has the 16 German NUTS1 regions; a run at DE5 the five macro
@@ -475,13 +474,12 @@ no German NUTS code, so that a region code is never mistaken for a Bundesland.
 **Description.** The five macro regions of DE5 carry the codes `DEH` Baden-Württemberg, `DEJ`
 Bayern, `DEK` Midwest, `DEL` Mideast, `DEM` North. Midwest is Hessen, Rheinland-Pfalz, Saarland and
 Nordrhein-Westfalen; Mideast is Berlin, Brandenburg, Mecklenburg-Vorpommern, Sachsen,
-Sachsen-Anhalt and Thüringen; North is Schleswig-Holstein, Hamburg, Bremen and Niedersachsen. The codes appear in the network, in AT data
-files and in the documentation. The configuration names `AT10DE5` and `AT35DE5` stay.
+Sachsen-Anhalt and Thüringen; North is Schleswig-Holstein, Hamburg, Bremen and Niedersachsen. The codes appear in the network and
+in the results. AT data files keep the NUTS1 codes, so that one file serves DE5 and DE16. The configuration names `AT10DE5` and `AT35DE5` stay.
 
 Today only Germany is split into macro regions, and this requirement is about Germany. If
 another country is ever split into macro regions, the same rules apply: codes that collide
-with no NUTS code of that country, idempotent combination, and the same codes in AT data
-files.
+with no NUTS code of that country, idempotent combination, and NUTS codes in AT data files.
 
 **Acceptance criteria.**
 1. A DE5 run has exactly the nodes `DEH`, `DEJ`, `DEK`, `DEL`, `DEM` for Germany, and no node
@@ -489,13 +487,14 @@ files.
    the DE16 regions in a DE16 run. [T]
 2. Combining regions to the macro regions is idempotent: applying it to already combined
    regions changes nothing. [T]
-3. AT data files with German region columns use the same codes. [T]
+3. AT data files name German regions by NUTS1 code; a DE5 run maps them to the macro regions
+   when it reads them. [T]
 4. Each macro region contains exactly the NUTS1 regions named in the description. [T]
 
 **Rationale and sources.** Only the region codes change; the configuration names and the
 `DE5` / `DE16` shorthand count regions and stay. The new codes are single letters after `DEG`,
-skipping `I` and `O`, in the current order. The old codes reuse NUTS1
-codes, so the combination is not idempotent. The rule extends to any future macro-region
+skipping `I` and `O`. Reusing NUTS1 codes would make the combination not idempotent
+and a code in a data file ambiguous. The rule extends to any future macro-region
 split.
 
 **Depends on.** [F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes).
@@ -503,7 +502,7 @@ split.
 **External dependencies and stakeholders.** AGGM (gas files with region columns).
 
 **Benefit / effort.** Low: region codes are unambiguous and their combination idempotent;
-results do not change. Low: renaming in code and data files.
+results do not change. Low: renaming in code.
 
 ### F-SP-08-REQ-01 — Reduced country scope with boundary entries
 
@@ -769,7 +768,7 @@ read at the planning steps. Medium: interpolation in several input chains.
 | Weather year recorded in the metadata of every solved network | SN §6 ([F-SN-09-REQ-01](scenarios.md#f-sn-09-req-01--every-result-records-its-scenario)) | none: covered there; SP sets the weather inputs ([F-SP-05-REQ-01](#f-sp-05-req-01--any-weather-year-with-a-cutout)) |
 | Regular runs on `main` ([F-WF-10-REQ-01](workflow.md#f-wf-10-req-01--regular-runs-on-main)); run configuration helper ([F-WF-09-REQ-01](workflow.md#f-wf-09-req-01--run-helper-writes-a-separate-overlay)); shared resources and scenario overrides of the clustering ([F-WF-05-REQ-01](workflow.md#f-wf-05-req-01--nothing-is-shared-until-sharing-is-proven-safe)); the key of the regional resolution ([F-WF-08-REQ-03](workflow.md#f-wf-08-req-03--one-key-sets-the-regional-resolution)): `clustering.administrative` is the single source of the regional resolution | WF §6, §7 | names of the four clusterings, derived from it ([F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes)) |
 | The statistics of a run ([F-WF-15-REQ-01](workflow.md#f-wf-15-req-01--one-statistics-package-defines-what-the-store-holds)) and the store on non-equidistant snapshots: snapshot weightings in every statistic, resolution named in the store | WF §7.5 ([F-WF-15](../FEATURE-MAP.md#f-wf-15), [F-WF-16](../FEATURE-MAP.md#f-wf-16)) | SP defines peak load, winter residual load and the longest period of low wind and solar output ([F-SP-04-REQ-02](#f-sp-04-req-02--comparison-of-resolutions-on-every-release)); AT modifications respect uneven weightings ([F-SP-10-REQ-01](#f-sp-10-req-01--time-steps-of-unequal-length-throughout-the-at-layer)) |
-| Solve-time tests, composing the four clusterings in CI ([F-EQ-01](../FEATURE-MAP.md#f-eq-01), [F-EQ-02](../FEATURE-MAP.md#f-eq-02)), marked upstream edits ([F-EQ-08](../FEATURE-MAP.md#f-eq-08)) | EQ §11 | the clusterings and resolutions under test ([F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes), [F-SP-04-REQ-01](#f-sp-04-req-01--temporal-resolutions-and-their-roles)) |
+| Solve-time tests, composing the four clusterings in a daily pipeline ([F-EQ-01](../FEATURE-MAP.md#f-eq-01), [F-EQ-02](../FEATURE-MAP.md#f-eq-02)), marked upstream edits ([F-EQ-08](../FEATURE-MAP.md#f-eq-08)) | EQ §11 | the clusterings and resolutions under test ([F-SP-01-REQ-01](#f-sp-01-req-01--four-clustering-configurations-without-code-changes), [F-SP-04-REQ-01](#f-sp-04-req-01--temporal-resolutions-and-their-roles)) |
 | Pinning of cutouts per weather year (the 2025 cutout included), NUTS editions, population and GDP datasets ([F-DA-06-REQ-01](data.md#f-da-06-req-01--production-configurations-are-pinned), [F-DA-02-REQ-01](data.md#f-da-02-req-01--every-data-source-pypsa-at-adds-has-an-archive-where-its-licence-permits-it)) | DA §5 | the datasets SP relies on ([F-SP-02-REQ-01](#f-sp-02-req-01--one-nuts-edition-per-run), [F-SP-05-REQ-01](#f-sp-05-req-01--any-weather-year-with-a-cutout), [F-SP-06-REQ-02](#f-sp-06-req-02--fallback-keys-for-all-regions)) |
 | Nearest value before the first and after the last source year for register corridors, as a documented extrapolation ([F-SC-02-REQ-01](solve-constraints.md#f-sc-02-req-01--one-corridor-register)) | SC §4.18 | fail rule for Austrian year-dependent inputs ([F-SP-11-REQ-01](#f-sp-11-req-01--planning-horizons-in-five-year-steps)) |
 | An infeasible run in a bad weather year fails loudly and names the violated constraints | RG §4.15, SC §4.18 | no pre-emptive check (see Non-goals) |

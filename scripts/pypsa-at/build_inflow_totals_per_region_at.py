@@ -6,17 +6,57 @@
 """
 Build total hydroelectric inflows for each model region based on PEMMDB.
 
-Outputs
--------
+Rule
+----
+build_inflow_totals_per_region_at
 
-- ``resources/inflow_totals_per_region_{clusters}.csv``:
+Input
+-----
+powerplants : csv
+    Power plants of the run, from ``overwrite_powerplants_at``.
+hydro_inflows : parquet
+    Hydro inflows of the TYNDP extract, from ``retrieve_tyndp_extract_at``;
+    empty without TYNDP data.
+pemmdb_capacities : parquet
+    PEMMDB capacities of the TYNDP extract, from ``retrieve_tyndp_extract_at``;
+    empty without TYNDP data.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+hydro_inflow_targets : csv
+    Austrian inflow targets, from ``build_hydro_inflow_targets_at``; empty if
+    the Austrian hydro update is off.
+costs : csv
+    Technology costs, from ``process_cost_data``.
 
-    ===================  ================  =========================================================
-    Field                Index             Description
-    ===================  ================  =========================================================
-    inflow               bus, carrier      Inflow totals per region.
-                                           e.g. due to river inflow in hydro reservoir.
-    ===================  ================  =========================================================
+Params
+------
+consider_efficiency_classes : bool
+    Whether power plants are grouped by efficiency.
+aggregation_strategies : dict
+    How attributes of aggregated power plants combine.
+exclude_carriers : list of str
+    Carriers that are not aggregated.
+hydro : dict
+    Settings of ``renewable.hydro``.
+tyndp : dict
+    Settings of ``mods.tyndp``.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+update_hydro_capacities_AT : bool
+    Whether the Austrian hydro fleet follows the KLIEN and PEMMDB data.
+
+Output
+------
+totals : csv
+    Annual inflow per region and carrier. Read by
+    ``build_inflows_per_region_at``.
+
+See Also
+--------
+mods.utils.read_tyndp_zones
+mods.utils.resolve_tyndp_locations
+mods.utils.select_tyndp
+mods.utils.tyndp_proxies
 """
 
 import logging

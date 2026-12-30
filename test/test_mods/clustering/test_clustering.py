@@ -143,6 +143,23 @@ def test_combining_twice_changes_nothing(clustering):
     assert once.sum() == data.sum()
 
 
+@pytest.mark.parametrize(
+    ("file", "columns"),
+    [
+        ("AGGM_gas_network_base_AT35.csv", ["bus0", "bus1"]),
+        ("gas_input_locations_s_AT35DE16_updated.csv", ["Region"]),
+        ("grenzkraftwerke_AT.csv", ["bus"]),
+    ],
+)
+def test_data_files_name_german_regions_by_nuts1_code(project_root, file, columns):
+    """Verifies F-SP-07-REQ-01."""
+    data = pd.read_csv(project_root / "data" / "pypsa-at" / file)
+    codes = pd.unique(data[columns].stack())
+    german = {code for code in codes if code.startswith("DE")}
+    assert german
+    assert german <= DE16
+
+
 def expected_locations(config: dict) -> set[str]:
     """Locations a network has to have for its countries and levels."""
     levels = config["clustering"]["administrative"]

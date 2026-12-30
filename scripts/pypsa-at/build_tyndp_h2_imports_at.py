@@ -17,6 +17,44 @@ model bus where the hydrogen lands:
 - Every other country lands at its country bus.
 
 Only the TYNDP years carry corridors; any other horizon (2025) has none.
+
+Rule
+----
+build_tyndp_h2_imports_at
+
+Input
+-----
+h2_imports : parquet
+    Import corridors of the TYNDP extract, from ``retrieve_tyndp_extract_at``.
+tyndp_zones : csv
+    TYNDP market nodes and their model regions.
+busmap : csv
+    Region of each bus, from ``cluster_network``.
+
+Params
+------
+tyndp : dict
+    Settings of ``mods.tyndp``.
+countries : list of str
+    Countries of the run.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+
+Wildcards
+---------
+horizon
+    Planning horizon of the corridors.
+
+Output
+------
+h2_import_potentials : csv
+    Import corridors with capacity, energy and landing bus. Read by
+    ``compose_network_at``.
+
+See Also
+--------
+mods.utils.read_tyndp_zones
+mods.utils.select_tyndp
 """
 
 import logging

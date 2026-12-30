@@ -2,7 +2,39 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build regional Austrian vehicle-stock data from the long Statistik Austria table."""
+"""
+Build regional Austrian vehicle-stock data from the long Statistik Austria table.
+
+Rule
+----
+build_kfz_bestand_at
+
+Input
+-----
+kfz_bestand : csv
+    Vehicle stock of Statistik Austria, from ``retrieve_kfz_bestand_at``.
+regional_data : csv
+    Regional statistics, from ``build_statistik_at_regions_at``.
+transport_data_in : csv
+    Vehicles per country and year, from ``build_energy_totals``.
+
+Params
+------
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+energy_totals_year : int
+    Year of the vehicle stock.
+
+Output
+------
+transport_data_out : csv
+    The table with Austrian vehicles per region. Read by
+    ``build_transport_pop_layout_at`` and ``build_transport_demand_at``.
+
+See Also
+--------
+mods.clustering.utils.clustering_name
+"""
 
 import pandas as pd
 from snakemake.script import Snakemake

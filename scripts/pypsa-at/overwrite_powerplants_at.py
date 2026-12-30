@@ -15,6 +15,80 @@ The Austrian biogas plants from the Anlagenregister are written to a separate
 table consumed by ``mods.network.biogas`` in ``modify_prenetwork_at``; they
 must not enter the powerplants table, where ``add_existing_baseyear`` would
 model them as solid biomass CHPs.
+
+Rule
+----
+overwrite_powerplants_at
+
+Input
+-----
+powerplants : csv
+    Matched power plants, from ``build_powerplants_at``.
+anlagenregister : csv
+    Plants of the Anlagenregister, from ``retrieve_anlagenregister_at``.
+postal_to_nuts : csv
+    NUTS3 region per Austrian postal code.
+postal_centroids : txt
+    Coordinates per postal code, from ``retrieve_geonames_postal_codes_at``.
+hydro_duplicates : csv
+    Hydro plants that powerplantmatching lists twice.
+hydro_reclassification : csv
+    Hydro plants with a corrected technology.
+grenzkraftwerke : csv
+    Treaty shares of the border hydro plants; regions as NUTS codes.
+missing_hydro_plants : csv
+    Hydro plants that powerplantmatching lacks.
+bestandsstatistik_typ : xlsx
+    Capacities per plant type of E-Control, from ``retrieve_econtrol_at``.
+klien_catchments : parquet
+    Hydro catchments, from ``retrieve_klien_potentials_at``.
+catchment_corrections : csv
+    Corrected capacity and energy of single KLIEN catchments.
+diversion_overrides : csv
+    Catchment of hydro plants whose coordinates do not lie in it.
+regions_onshore : geojson
+    Onshore regions of the run, from ``cluster_network``.
+anlagenregister_nuts3 : csv
+    Capacities per NUTS3 region, from ``retrieve_anlagenregister_at``; empty if
+    the Austrian gas update is off.
+gas_overrides : csv
+    Corrected attributes of Austrian gas plants.
+gas_targets : csv
+    Gas capacities to meet, from ``build_gas_calibration_targets_at``; empty if
+    the Austrian gas update is off.
+
+Params
+------
+add_biogas_to_power_plants_AT : bool
+    Whether the biogas plants are written.
+update_hydro_capacities_AT : bool
+    Whether the Austrian hydro plants are corrected.
+klien_residual_plants : bool
+    Whether plants fill the gap to the KLIEN capacity per catchment.
+update_gas_capacities_AT : bool
+    Whether the Austrian gas fleet is calibrated.
+threshold_capacity : float
+    Capacity in MW below which a plant is left out.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+
+Output
+------
+powerplants : csv
+    The corrected power plants. Read by ``compose_network_at`` and the hydro
+    rules, such as ``build_hydro_corridors_at``.
+biogas_plants : csv
+    Austrian biogas plants. Read by ``compose_network_at``.
+residual_plants : csv
+    Hydro plants added per catchment, for review; no rule reads it.
+gas_deviations : csv
+    Remaining deviations from the gas targets, for review; no rule reads it.
+
+See Also
+--------
+mods.clustering.utils.clustering_name
+mods.clustering.utils.map_at_nuts3_to_nuts2
+mods.clustering.utils.map_to_clustering
 """
 
 import logging

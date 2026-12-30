@@ -2,7 +2,45 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Modify the clustered gas network in Austria with more accurate data from AGGM experts."""
+"""
+Modify the clustered gas network in Austria with more accurate data from AGGM experts.
+
+Rule
+----
+modify_brownfield_gas_network_at
+
+Input
+-----
+clustered_gas_network_raw : csv
+    Clustered pipelines of SciGRID_gas, from ``cluster_gas_network_at``.
+brownfield_gas_network_AT35 : csv
+    AGGM corridors between Austrian NUTS3 regions, German NUTS1 regions and
+    countries.
+regions_onshore : geojson
+    Onshore regions of the run, from ``cluster_network``.
+regions_offshore : geojson
+    Offshore regions of the run, from ``cluster_network``.
+
+Params
+------
+length_factor : float
+    Factor from the distance between two regions to the pipeline length.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+modify_brownfield_gas_network_AT : bool
+    Whether the AGGM data replace the Austrian corridors.
+
+Output
+------
+clustered_gas_network : csv
+    Pipelines between the regions of the run. Read by ``compose_network_at``.
+
+See Also
+--------
+mods.clustering.utils.clustering_name
+mods.clustering.utils.map_at_nuts3_to_nuts2
+mods.clustering.utils.map_to_clustering
+"""
 
 import logging
 from pathlib import Path
