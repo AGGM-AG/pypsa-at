@@ -95,18 +95,25 @@ REQUIRED_AT_RULES: list[tuple[str, list[str], Callable[[dict[str, Any]], bool]]]
     ("modify_brownfield_gas_network_at", ["cluster_gas_network"], _always),
     ("build_transport_demand_at", ["build_transport_demand"], _nea_transport),
     ("build_wasserstoff_kernnetz_at", ["build_wasserstoff_kernnetz"], _kernnetz),
-    ("build_transmission_projects_at", ["build_transmission_projects"], _always),
-    ("filter_transmission_projects_at", ["build_transmission_projects"], _always),
     (
-        "build_existing_heating_distribution_at",
-        [
-            "build_existing_heating_distribution_de",
-            "build_existing_heating_distribution",
-        ],
+        "build_industry_sector_ratios_intermediate_at",
+        ["build_industry_sector_ratios_intermediate"],
         _always,
     ),
-    ("compose_network_at", ["compose_network_de", "compose_network"], _always),
-    ("solve_network_at", ["solve_network_de", "solve_network"], _always),
+    (
+        "build_industrial_production_per_node_at",
+        ["build_industrial_production_per_node"],
+        _always,
+    ),
+    (
+        "build_existing_heating_distribution_at",
+        ["build_existing_heating_distribution"],
+        _always,
+    ),
+    ("build_transmission_projects_at", ["build_transmission_projects"], _always),
+    ("filter_transmission_projects_at", ["build_transmission_projects"], _always),
+    ("compose_network_at", ["compose_network"], _always),
+    ("solve_network_at", ["solve_network"], _always),
 ]
 
 

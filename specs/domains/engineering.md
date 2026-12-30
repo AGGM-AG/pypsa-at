@@ -820,7 +820,7 @@ upstream files by hand.
 
 **Description.** The check compares every upstream file with the upstream commit recorded for
 it: PyPSA-Eur files with the PyPSA-Eur release of the last merge, the imported PyPSA-DE paths
-with the PyPSA-DE commit of the last import ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). It fails if a difference lies
+with the PyPSA-DE commit of the last import, except the files listed as left out ([F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported)). It fails if a difference lies
 outside a marked block. The check is not part of the pull request CI.
 
 **Acceptance criteria.**
@@ -1103,7 +1103,8 @@ for PyPSA-DE to catch up with PyPSA-Eur and still gets PyPSA-DE fixes.
 **Description.** PyPSA-Eur is the primary upstream and the only one merged through git history;
 the requirements assume PyPSA-Eur v2026.11.1. The PyPSA-DE layer is a secondary upstream: the
 paths `scripts/pypsa-de/`, `rules/pypsa-de/`, `data/pypsa-de/` and `config/config.de.yaml` are
-imported from a named PyPSA-DE commit, without merging PyPSA-DE history. An import happens on
+imported from a named PyPSA-DE commit, without merging PyPSA-DE history. PyPSA-DE files of these
+paths that PyPSA-AT does not use are left out and listed with a reason. An import happens on
 demand, and at the latest just before each PyPSA-AT release. The last import is PyPSA-DE
 `dfd0a3c25` (2026-12-11). The imported paths count as upstream: the coding conventions
 ([F-EQ-20](../FEATURE-MAP.md#f-eq-20)) do not apply to them, their warnings count as upstream warnings ([F-EQ-18-REQ-01](#f-eq-18-req-01--no-deprecation-warnings-triggered-by-pypsa-at-code)), and
@@ -1141,16 +1142,15 @@ change. Low: the import of named paths from a named commit is set up once.
 why any of it was dropped, so that a German model change never reaches Austrian results
 unnoticed.
 
-**Description.** Every feature of the PyPSA-DE layer, meaning every contract-ledger row of the
-PyPSA-DE layer and every PyPSA-DE patch inside a PyPSA-Eur file, has a
-keep-or-drop record. Keep is the default: a feature the AT stack uses today stays until a
+**Description.** Every PyPSA-DE feature, in the PyPSA-DE layer or as a PyPSA-DE patch inside a
+PyPSA-Eur file, has a keep-or-drop record next to the recorded upstream commits. Keep is the default: a feature the AT stack uses today stays until a
 decision drops it. Every drop is backed by a recorded decision with its reason. The DE5/DE16 spatial
 resolution ([F-SP-01](../FEATURE-MAP.md#f-sp-01)) and the KN2045_Mix baseline settings ([F-SN-01](../FEATURE-MAP.md#f-sn-01)) are kept. The PyPSA-DE
 function for the German national CO2 budget is dropped, because CA sets the German budget by its own
 rule ([F-CA-01-REQ-10](carbon-accounting.md#f-ca-01-req-10--effort-sharing-constraints-for-germany-and-the-other-countries)).
 
 **Acceptance criteria.**
-1. Every PyPSA-DE contract-ledger row and every PyPSA-DE patch inside a PyPSA-Eur file has a
+1. Every PyPSA-DE feature of the layer and every PyPSA-DE patch inside a PyPSA-Eur file has a
    keep or drop record. [I]
 2. Every drop record names its decision and reason. [I]
 3. A PyPSA-DE import that adds a new feature adds its record in the same pull request. [I]
@@ -1158,7 +1158,7 @@ rule ([F-CA-01-REQ-10](carbon-accounting.md#f-ca-01-req-10--effort-sharing-const
 **Depends on.** [F-EQ-11-REQ-01](#f-eq-11-req-01--pypsa-eur-is-the-primary-upstream-the-pypsa-de-layer-is-imported).
 
 **Benefit / effort.** Medium: no German model change reaches Austrian results unnoticed. Medium:
-one record per ledger row and patch.
+one record per feature and patch.
 
 ### F-EQ-11-REQ-03 — Kept PyPSA-DE patches in PyPSA-Eur files are AT-maintained
 
@@ -1187,15 +1187,15 @@ next pull request that changes it, not in the retrofit before the MVP; the shado
 3. A pull request that changes moved code brings the functions it changes to the coding
    conventions of [F-EQ-20](../FEATURE-MAP.md#f-eq-20). [I]
 
-**Rationale and sources.** Fact check 2026-12-01: relative to its PyPSA-Eur base,
-PyPSA-DE changes 140 PyPSA-Eur files, among them `scripts/prepare_sector_network.py` (+428 / −37),
-`scripts/add_existing_baseyear.py` (+355 / −17), `scripts/build_industry_sector_ratios.py`
-(+157 / −24), `rules/compose.smk` (+97 / −4) and `scripts/add_electricity.py` (+50 / −3).
+**Rationale and sources.** Fact check 2026-12-29: at `dfd0a3c25`, relative to its PyPSA-Eur base,
+PyPSA-DE changes 44 files in `scripts/`, `rules/`, `config/`, `data/`, `test/` and the `Snakefile`,
+among them `scripts/add_existing_baseyear.py`, `scripts/prepare_sector_network.py`,
+`scripts/build_industry_sector_ratios.py` and `rules/compose.smk`.
 
 **Depends on.** [F-EQ-08-REQ-01](#f-eq-08-req-01--pypsa-at-edits-in-upstream-files-are-marked), [F-EQ-11-REQ-02](#f-eq-11-req-02--every-pypsa-de-feature-has-a-keep-or-drop-record).
 
 **Benefit / effort.** Low: PyPSA-Eur merges stay mechanical; results do not change. High: the PyPSA-DE patches
-in 140 PyPSA-Eur files are marked or moved once.
+in PyPSA-Eur files are marked or moved once.
 
 ### F-EQ-12-REQ-01 — A switched-off feature leaves no trace in the network
 

@@ -19,6 +19,11 @@ compares the marked blocks with those of a git reference, for example ``main``
 before an upstream merge, so a marked block that the merge dropped is found
 (F-EQ-05-REQ-01 criterion 4).
 
+The PyPSA-DE layer (``pypsa_de.paths`` in the settings) is compared as a whole
+with the imported PyPSA-DE commit: a layer file that PyPSA-DE does not have, and
+a PyPSA-DE file that is neither imported nor listed under ``not_imported``, are
+problems too (F-EQ-11-REQ-01).
+
 The check runs by hand in every upstream update and weekly
 (``.github/workflows/upstream-edits.yaml``), not in the pull request CI.
 
@@ -306,17 +311,56 @@ def release_mismatch(store: Path, url: str, release: str, commit: str) -> list[s
     ]
 
 
+def layer_files(repo: Path, de: dict, commit: str | None = None) -> list[str]:
+    """
+    Files of the PyPSA-DE layer, of a commit or tracked in the working tree.
+
+    Parameters
+    ----------
+    repo
+        Repository or object store.
+    de
+        The ``pypsa_de`` settings.
+    commit
+        Commit to list; ``None`` lists the tracked files.
+    """
+    if commit:
+        found = _git(repo, "ls-tree", "-r", "--name-only", commit, "--", *de["paths"])
+    else:
+        found = _git(repo, "ls-files", "--", *de["paths"])
+    return found.splitlines()
+
+
+def layer_problems(de: dict, upstream: set[str], current: list[str]) -> list[str]:
+    """Files that only one side of the PyPSA-DE layer has, except the listed ones."""
+    skipped = {entry["path"] for entry in de["not_imported"]}
+    current = set(current)
+    return (
+        [
+            f"{path}: not in PyPSA-DE; PyPSA-AT code belongs into an AT-owned path"
+            for path in sorted(current - upstream)
+        ]
+        + [
+            f"{path}: neither imported from PyPSA-DE nor listed under not_imported"
+            for path in sorted(upstream - current - skipped)
+        ]
+        + [
+            f"{path}: listed under not_imported, but imported or gone from PyPSA-DE"
+            for path in sorted(skipped - (upstream - current))
+        ]
+    )
+
+
 def compare_with_upstream(root: Path, settings: dict) -> list[str]:
     """
     Compare every upstream file with its recorded upstream commit.
 
     An upstream file that PyPSA-AT does not have is a problem unless an exempt
-    pattern covers it.
+    pattern or, for the PyPSA-DE layer, the ``not_imported`` list covers it.
     """
     eur, de = settings["pypsa_eur"], settings["pypsa_de"]
     exempt = settings["exempt"]
     tracked = set(_git(root, "ls-files").splitlines())
-    de_files = set(de["files"])
     with tempfile.TemporaryDirectory() as tmp:
         store = Path(tmp)
         _git(store, "init", "--quiet", "--bare")
@@ -328,7 +372,7 @@ def compare_with_upstream(root: Path, settings: dict) -> list[str]:
         fetch(store, eur["url"], eur["commit"])
         upstream_paths = _git(store, "ls-tree", "-r", "--name-only", eur["commit"])
         for path in upstream_paths.splitlines():
-            if path in de_files or is_exempt(path, exempt):
+            if is_exempt(path, exempt):
                 continue
             if path in tracked and (root / path).is_file():
                 targets.append((path, eur["commit"]))
@@ -336,9 +380,10 @@ def compare_with_upstream(root: Path, settings: dict) -> list[str]:
                 problems.append(
                     f"{path}: upstream file deleted outside the exempt list"
                 )
-        if de_files:
-            fetch(store, de["url"], de["commit"])
-            targets += [(path, de["commit"]) for path in sorted(de_files)]
+        fetch(store, de["url"], de["commit"])
+        imported = set(layer_files(store, de, de["commit"]))
+        problems += layer_problems(de, imported, layer_files(root, de))
+        targets += [(path, de["commit"]) for path in sorted(imported & tracked)]
         return problems + [
             problem
             for path, commit in targets

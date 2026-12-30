@@ -56,6 +56,12 @@ else:
                 scripts("pypsa-de/retrieve_ariadne_database.py")
 
 
+# --- START: Block Maintained by PyPSA-AT ---
+# The Ariadne template is only used by PyPSA-DE's reporting, which PyPSA-AT does
+# not import, so its dataset is not registered and its retrieval is left out
+# --- END: Block Maintained by PyPSA-AT ---
+
+
 if (OPEN_MASTR := dataset_version("open_mastr"))["source"] in ["primary", "archive"]:
 
     rule retrieve_open_mastr:
