@@ -46,6 +46,13 @@ class DataModel:
     YEAR_IDX_NAMES: list = [YEAR, LOCATION, CARRIER, BUS_CARRIER]
 
 
+# Bus carrier of the Austrian low-pressure gas grid
+GAS_LOW_PRESSURE: str = "gas low pressure"
+
+# Links between the two pressure levels of the Austrian gas grid
+GAS_DISTRIBUTION_LINKS: list = ["gas distribution grid", "gas distribution compressor"]
+
+
 class BusCarrier:
     """Container to collect all bus carrier names."""
 

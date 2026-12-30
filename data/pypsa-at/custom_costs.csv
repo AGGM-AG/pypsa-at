@@ -45,3 +45,10 @@ planning_horizon,technology,parameter,value,unit,source,further description
 2045,methane pyrolysis plasma,CO2 stored,0.3194,tCO2/MWh_H2,Stoichiometric derivation: LHV_Cblack=28MJ/kg -> 128.6kgC/MWh_Cblack; CO2/C=44/12; result=cblack_per_mwh_h2*0.47143 (linearly interpolated),
 2050,methane pyrolysis plasma,CO2 stored,0.3210,tCO2/MWh_H2,Stoichiometric derivation: LHV_Cblack=28MJ/kg -> 128.6kgC/MWh_Cblack; CO2/C=44/12; result=cblack_per_mwh_h2*0.47143,
 all,decentral CHP,discount rate,0.07,per unit,PyPSA-AT: one discount rate for all technologies,replaces 4 % of technology-data (old PyPSA cost assumptions)
+all,gas distribution grid,investment,603,EUR2025/kW,"AGGM estimate 2026: 100 million EUR/a investment in grid level 3 (Global 2000 on E-Control data, 2022) times 50 years over the 9.5 GW decentral gas boilers of the base year","525 EUR2022/kW times 1.149, the Austrian consumer price index 2022 to 2025 (Statistik Austria: 7.8, 2.9 and 3.6 %)"
+all,gas distribution grid,FOM,2,%/year,"sEEnergies D4.3 (2022), Annex 1: local distribution and service lines",AGGM decision: the published rate as a conservatively high value that includes staff
+all,gas distribution grid,lifetime,50,years,"technology-data, CH4 (g) pipeline",the model reads the lifetime from mods.gas_distribution_grid_AT
+all,gas distribution compressor,investment,400,EUR2025/kW,"TEST VALUE without a source; the AGGM value for a small station from low pressure to the regional grid is outstanding",
+all,gas distribution compressor,FOM,4,%/year,"TEST VALUE without a source; the AGGM value for a small station from low pressure to the regional grid is outstanding",
+all,gas distribution compressor,lifetime,25,years,"TEST VALUE without a source; the AGGM value for a small station from low pressure to the regional grid is outstanding",
+all,gas distribution compressor,electricity-input,0.015,MWh_el/MWh_CH4,"TEST VALUE without a source; the AGGM value for a small station from low pressure to the regional grid is outstanding",

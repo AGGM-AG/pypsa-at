@@ -4,7 +4,7 @@
 # For license information, see the LICENSE.txt file in the project root.
 
 run:
-  prefix: feat-f-ht-03-district-heat-shares-365H
+  prefix: feat-f-gg-09-gas-distribution-grid-365H
   name:
   - AT_KN2040
   scenarios:
@@ -486,6 +486,15 @@ mods:
 
   override_gas_storage_capacities:
     enable: true
+
+  # Austrian low-pressure gas distribution grid between the regional gas buses and
+  # decentral gas heating, with its own costs and age. Off: decentral gas heating
+  # draws from the regional gas bus and pays the electricity distribution grid
+  # cost as a stand-in, as in PyPSA-Eur.
+  gas_distribution_grid_AT:
+    enable: true
+    lifetime: 50  # years, as gas pipelines in technology-data
+    vintage_years: 5  # length of a vintage of the existing grid
 
   klien_potential_limits:
     enable: true

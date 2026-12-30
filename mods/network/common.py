@@ -40,6 +40,7 @@ from mods.network.gas import (
     restore_asymmetric_pipeline_capacities,
     unravel_gas_import_and_production,
 )
+from mods.network.gas_distribution import add_gas_distribution_grid
 from mods.network.german_chp import add_german_chp_plants
 from mods.network.grid_projects import add_register_grid_projects
 from mods.network.h2 import (
@@ -176,6 +177,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     restore_asymmetric_pipeline_capacities(n, snakemake)
     deduct_retrofitted_gas_capacity(n, snakemake)
     check_retrofit_pairing(n)
+    add_gas_distribution_grid(n, snakemake, costs)
 
     register_pemmdb_nuclear(n, snakemake, costs)
     apply_pemmdb_potentials(n, snakemake)

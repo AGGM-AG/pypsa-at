@@ -26,6 +26,7 @@ from evals.constants import (
     ALIAS_REGION_DE16_CLUSTERING,
     COLOR_SCHEME_FILL,
     COLOUR_SCHEME,
+    GAS_DISTRIBUTION_LINKS,
     LINE_WIDTH,
     UNITS,
     BusCarrier,
@@ -977,6 +978,10 @@ def get_transmission_techs(
         transmission_techs = transmission_techs.union(
             get_transmission_carriers(n, bus_carrier)
         )
+    # these Links change the pressure level only; without them in the list their
+    # throughput would appear as supply and as demand of methane
+    if bus_carrier is None or "gas" in np.atleast_1d(bus_carrier):
+        transmission_techs |= {("Link", carrier) for carrier in GAS_DISTRIBUTION_LINKS}
 
     return sorted(transmission_techs)
 
