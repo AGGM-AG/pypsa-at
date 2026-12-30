@@ -16,6 +16,7 @@ from modify_brownfield_gas_network_at import (
     apply_reverse_flow_limits,
     calculate_corridor_lengths,
     corridor_names,
+    corridors_of_clustering,
     read_aggm_gas_network,
     update_gas_transport_data,
 )
@@ -24,7 +25,7 @@ from pypsa.geo import haversine_pts
 from shapely.geometry import box
 
 from evals.utils import filter_by
-from mods.clustering.utils import combine_regions_by_clustering
+from mods.clustering.utils import clustering_name, combine_regions_by_clustering
 from mods.network.gas import (
     _TANAP_PIPELINE_CAPACITY,
     check_retrofit_pairing,
@@ -80,7 +81,7 @@ def test_gas_storage_update(nc, project_root, reduced_network_relaxed):
     expected = expected.dropna().mul(1e3)
     expected = expected[expected > 0]
     # aggregate update values depending on custom clustering
-    clustering = require_config(nc, "mods", "modify_nuts3_shapes")["clustering"]
+    clustering = clustering_name(require_config(nc, "clustering", "administrative"))
     expected = combine_regions_by_clustering(expected, clustering)
 
     gas_storage_capacity = nc.statistics.optimal_capacity(
@@ -2126,3 +2127,27 @@ class TestH2RetrofitAgainstTheFixedGasGrid:
             assert n.links.loc[legs, "p_nom"].to_numpy() == pytest.approx(
                 expected.to_numpy(), rel=1e-6, abs=1e-3
             ), f"Carried-over retrofits not deducted from the gas grid in {year}"
+
+
+@pytest.mark.parametrize(
+    ("clustering", "bus0", "bus1"),
+    [
+        ("AT10DE5", "AT34", "DEJ"),
+        ("AT10DE16", "AT34", "DE2"),
+        ("AT35DE5", "AT342", "DEJ"),
+        ("AT35DE16", "AT342", "DE2"),
+    ],
+)
+def test_aggm_corridors_reach_the_regions_of_every_clustering(
+    tmp_path, clustering, bus0, bus1
+):
+    """
+    One AGGM file with NUTS3 and NUTS1 codes serves the four clusterings.
+
+    Verifies F-SP-07-REQ-01.
+    """
+    file = tmp_path / "gas.csv"
+    corridor_frame([("DE2", "AT342", 1269.0, None, 0)]).to_csv(file, index=False)
+    out = corridors_of_clustering(read_aggm_gas_network(file), clustering)
+    assert {out["bus0"].item(), out["bus1"].item()} == {bus0, bus1}
+    assert out.index.item() == f"gas pipeline {bus1} -> {bus0}"

@@ -11,8 +11,7 @@ import pandas as pd
 import pypsa
 from snakemake.script import Snakemake
 
-from mods.clustering.constants import VALID_CONFIGURATIONS
-from mods.clustering.utils import combine_regions_by_clustering
+from mods.clustering.utils import clustering_name, combine_regions_by_clustering
 
 logger = getLogger(__name__)
 
@@ -559,15 +558,8 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
 
     Reads ``snakemake.input.gas_storage_capacities`` (AT NUTS3
     + DE NUTS1 resolution) and overwrites ``e_nom_min`` on all matched gas Store
-    components. Aggregates to the network's actual bus resolution:
-
-    - DE NUTS1 → DE5 macro-regions when the network uses DE5 clustering
-      (detected from bus location names; DE NUTS1 states use letter suffixes DEA–DEG)
-    - AT NUTS3 → NUTS2 when the network uses AT10 clustering
-      (detected from bus location names; AT35 buses have 5-char codes)
-
-    DE aggregation uses :func:`mods.clustering.map_de_nuts1_to_de5`;
-    AT aggregation uses :func:`mods.clustering.map_at_nuts3_to_nuts2`.
+    components. The regions of the file are summed to the clustering of the run
+    with :func:`mods.clustering.utils.combine_regions_by_clustering`.
     Buses not present in the CSV keep the ``e_nom_min`` set by
     ``prepare_sector_network``. No percentile clipping is applied.
 
@@ -588,11 +580,7 @@ def override_gas_storage_capacities(n: pypsa.Network, snakemake: Snakemake) -> N
         logger.info("Skipping gas storage capacity override (disabled in config).")
         return
 
-    clustering = snakemake.params.custom_clustering
-    if clustering not in VALID_CONFIGURATIONS:
-        logger.warning(f"Clustering {clustering} is not supported.")
-        return
-
+    clustering = clustering_name(snakemake.params.admin_levels)
     logger.info("Overriding gas storage capacities.")
 
     storage = pd.read_csv(snakemake.input.gas_storage_capacities, index_col=0)[

@@ -40,6 +40,7 @@ from evals.utils import (
     rename_aggregate,
     to_duration_curve,
 )
+from mods import clustering_name
 
 logger = logging.getLogger(__name__)
 
@@ -320,11 +321,7 @@ class Exporter:
         :
         """
         scenario_name = output_path.parent.name
-        resolution_space = (
-            run_config.get("mods", {})
-            .get("modify_nuts3_shapes", {})
-            .get("clustering", "")
-        )
+        resolution_space = clustering_name(run_config["clustering"]["administrative"])
         resolution_time = run_config["clustering"]["temporal"]["averaging"]
 
         with Path("pixi.toml").open("rb") as fh:

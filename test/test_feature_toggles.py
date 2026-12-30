@@ -659,15 +659,8 @@ def test_consumer_reads_the_same_toggle(
 # --------------------------------------------------------------------------
 
 
-# Toggles that stay on in every mode: {toggle: reason}.
-ALWAYS_ON = {
-    "modify_nuts3_shapes": "the AT rules need the custom clustering until "
-    "clustering.administrative is its single source (F-WF-08)",
-}
-
-
 def _mode_values(mode: str) -> dict[str, bool]:
-    names = sorted(set(_toggles()) - set(ALWAYS_ON))
+    names = sorted(_toggles())
     if mode == "all_on":
         values = dict.fromkeys(names, True)
     elif mode == "all_off":
@@ -676,7 +669,7 @@ def _mode_values(mode: str) -> dict[str, bool]:
         values = {name: name not in GROUPS for name in names}
     else:  # mixed: every second toggle off, in alphabetical order
         values = {name: i % 2 == 0 for i, name in enumerate(names)}
-    return values | dict.fromkeys(ALWAYS_ON, True)
+    return values
 
 
 def _effective(values: dict[str, bool], toggle: str) -> bool:
@@ -829,9 +822,6 @@ def test_restricted_sources_follow_their_toggle(
 
 
 def test_modes_switch_every_toggle() -> None:
-    on, off, mixed = (
-        {k: v for k, v in _mode_values(m).items() if k not in ALWAYS_ON}
-        for m in ("all_on", "all_off", "mixed")
-    )
+    on, off, mixed = (_mode_values(m) for m in ("all_on", "all_off", "mixed"))
     assert all(on.values()) and not any(off.values())
     assert any(mixed.values()) and not all(mixed.values())

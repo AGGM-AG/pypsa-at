@@ -5,7 +5,9 @@ from mods.utils import read_tyndp_zones, resolve_tyndp_locations
 from test.conftest import TYNDP_ZONES_CSV
 
 ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
-TYNDP_LOCATIONS = resolve_tyndp_locations({}, False, ZONES)
+TYNDP_LOCATIONS = resolve_tyndp_locations(
+    {"DK": 1, "ES": 1, "FR": 1, "GB": 1, "IT": 1}, ZONES
+)
 
 
 def _inflow(node, technology, year, wscenario, value):

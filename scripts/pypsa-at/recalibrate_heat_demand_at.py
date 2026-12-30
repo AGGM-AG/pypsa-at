@@ -43,8 +43,8 @@ planning_horizons : list of int
     Horizons of the run.
 cluster_heat_buses : bool
     Whether residential and services heat share their buses.
-modify_nuts3_shapes : str
-    Custom clustering, which sets the Austrian NUTS level of the regions.
+admin_levels : dict
+    Administrative levels per country, which select the clustering.
 heat_demand : dict
     Settings of ``mods.demand.update_heat_nea``.
 energy_totals_year : int
@@ -84,6 +84,7 @@ from mods import (
     NEA_OTHER_USES,
     NEA_PROCESS_HEAT_USES,
     boiler_efficiencies,
+    clustering_name,
     degree_day_ratio,
 )
 from scripts._helpers import configure_logging, get_snapshots
@@ -654,8 +655,8 @@ def main(snakemake: Snakemake) -> None:
         district-heat shares and urban fractions.
     """
     shapes = gpd.read_file(snakemake.input.nuts3_shapes)
-    modify_nuts3_shapes = snakemake.params.modify_nuts3_shapes
-    region_idx = "level3" if modify_nuts3_shapes.startswith("AT35") else "level2"
+    clustering = clustering_name(snakemake.params.admin_levels)
+    region_idx = "level3" if clustering.startswith("AT35") else "level2"
     shapes[f"{region_idx}_values"] = shapes[region_idx].copy()
     region_to_nuts2 = (
         shapes.query("country == 'AT'")[[region_idx, f"{region_idx}_values"]]

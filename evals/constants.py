@@ -522,7 +522,7 @@ LINE_WIDTH: dict = {
 }
 ALIAS_REGION: frozendict = frozendict(
     {
-        # Austrian is clustered on NUTS1 (AT10) or NUTS3 (AT35)
+        # Austria is clustered on NUTS2 (AT10) or NUTS3 (AT35)
         "AT11": "Burgenland (AT)",
         "AT12": "Lower Austria (AT)",
         "AT13": "Vienna (AT)",
@@ -538,6 +538,8 @@ ALIAS_REGION: frozendict = frozendict(
         "IT2": "Sardinia",
         "DK0": "Denmark",
         "DK1": "Sjaelland",
+        "FR0": "France (mainland)",
+        "FR1": "Corsica",
         "GB0": "Great Britain",
         "GB1": "North-Ireland",
         "ES0": "Spain",
@@ -612,14 +614,15 @@ ALIAS_REGION_DE16_CLUSTERING = {  # NUTS1
     "DEG": "Thuringia",
 }
 ALIAS_REGION_DE5_CLUSTERING = {
-    "DE1": "Baden-Württemberg",
-    "DE2": "Bavaria",
-    "DE3": "Midwest Germany",
-    "DE4": "Mideast Germany",
-    "DE5": "North Germany",
+    "DEH": "Baden-Württemberg",
+    "DEJ": "Bavaria",
+    "DEK": "Midwest Germany",
+    "DEL": "Mideast Germany",
+    "DEM": "North Germany",
 }
 
-# reverse and then combine all dictionaries to prevent overwriting DE1-5 keys
+# Baden-Württemberg and Bavaria are regions of DE5 and DE16; their names map to
+# the NUTS1 codes, which come later
 ALIAS_LOCATION_REV = frozendict(
     {
         v: k

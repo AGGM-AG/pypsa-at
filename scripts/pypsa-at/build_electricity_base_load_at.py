@@ -2,7 +2,49 @@
 #
 # SPDX-License-Identifier: MIT
 # For license information, see the LICENSE.txt file in the project root.
-"""Build the Austrian base electricity load table from NEA and regional keys."""
+"""
+Build the Austrian base electricity load table from NEA and regional keys.
+
+Rule
+----
+build_electricity_base_load_at
+
+Input
+-----
+nea_at : csv
+    Nutzenergieanalyse of Statistik Austria, from ``retrieve_nea_at``.
+industrial_distribution_key : csv
+    Industry shares per region, from ``build_industrial_distribution_key``.
+statistik_at_regions : csv
+    Regional statistics, from ``build_statistik_at_regions_at``.
+energiemosaik : zip
+    Energiemosaik per municipality, from ``retrieve_energiemosaik_at``; empty
+    if another distribution key is set.
+
+Params
+------
+planning_horizons : list of int
+    Horizons of the run.
+distribution_key : str
+    Key that distributes the base load to the regions.
+admin_levels : dict
+    Administrative levels per country, which select the regions of the run.
+
+Output
+------
+electricity_base_load : csv
+    Base load per region, sector and horizon. Read by ``compose_network_at``.
+
+See Also
+--------
+mods.clustering.utils.clustering_name
+mods.demand.electricity.aggregate_energiemosaik
+mods.demand.electricity.build_base_load_table
+mods.demand.electricity.district_regions
+mods.demand.electricity.municipality_regions
+mods.demand.electricity.nea_base_load_targets
+mods.demand.electricity.read_energiemosaik
+"""
 
 import logging
 
@@ -13,6 +55,7 @@ from mods import (
     NEA_BASE_LOAD_SECTORS,
     aggregate_energiemosaik,
     build_base_load_table,
+    clustering_name,
     district_regions,
     municipality_regions,
     nea_base_load_targets,
@@ -92,7 +135,9 @@ def main(snakemake: Snakemake) -> None:
     distribution_key = snakemake.params.distribution_key
     if distribution_key == "energiemosaik":
         register = pd.read_csv(snakemake.input.statistik_at_regions)
-        nuts3_regions = snakemake.params.clustering.startswith("AT35")
+        nuts3_regions = clustering_name(snakemake.params.admin_levels).startswith(
+            "AT35"
+        )
         energiemosaik = aggregate_energiemosaik(
             read_energiemosaik(snakemake.input.energiemosaik),
             municipality_regions(register, nuts3_regions),

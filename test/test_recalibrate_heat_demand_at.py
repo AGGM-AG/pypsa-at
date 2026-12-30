@@ -582,7 +582,7 @@ def run_main(tmp_path):
                     heat_demand=output, district_heat_share=tmp_path / "shares.csv"
                 ),
                 params=SimpleNamespace(
-                    modify_nuts3_shapes=clustering,
+                    admin_levels={"AT": 3 if at35 else 2, "DE": 3},
                     planning_horizons=list(horizons),
                     cluster_heat_buses=True,
                     heat_demand={

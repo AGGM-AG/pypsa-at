@@ -89,7 +89,6 @@ def test_hydro_rows_equal_pemmdb(nc: NetworkCollection, project_root: Path) -> N
     config = network_config(n)
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
-        config["mods"]["modify_nuts3_shapes"]["clustering"],
         ZONES,
     )
     to_tyndp = _reverse_dict(location_mapping)

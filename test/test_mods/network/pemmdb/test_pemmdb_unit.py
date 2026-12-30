@@ -30,7 +30,10 @@ from test.conftest import TYNDP_ZONES_CSV
 # ---------------------------------------------------------------------------
 
 
-TYNDP_LOCATIONS = resolve_tyndp_locations({}, False, read_tyndp_zones(TYNDP_ZONES_CSV))
+TYNDP_LOCATIONS = resolve_tyndp_locations(
+    {"DK": 1, "ES": 1, "FR": 1, "GB": 1, "IT": 1},
+    read_tyndp_zones(TYNDP_ZONES_CSV),
+)
 
 
 def _make_bands(rows: list[dict]) -> pd.DataFrame:

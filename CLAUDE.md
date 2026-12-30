@@ -302,6 +302,7 @@ Which checks run when. A feature that adds a check to CI adds it here and in F-E
 |---|---|
 | Pre-commit | Lint, format and docstring checks |
 | Every pull request and daily on `main` | Unit tests; cognitive complexity of changed functions (`pixi run check-complexity`); imports of `mods/` (`pixi run check-imports`); AT10 test configuration (`config/test/config.at10.yaml`) solved with the AT tests on its networks. On a draft the AT10 run waits until the pull request is ready |
+| Daily in AGGM's GitLab | The networks of the four clusterings compose |
 | Weekly and in every upstream update | `pixi run check-upstream-edits` |
 | Locally before a result-changing pull request | Default configuration at 365H with the baseline scenario `AT_KN2040`: `pixi run workflow` |
 | Before a release | 365H solve of the four clusterings; 3H run of the baseline |

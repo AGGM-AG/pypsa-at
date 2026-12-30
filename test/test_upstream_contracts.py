@@ -24,8 +24,9 @@ import geopandas as gpd
 import pandas as pd
 import pypsa
 import pytest
+import yaml
 from build_osm_network import _merge_lines_over_virtual_buses
-from cluster_network import update_bus_coordinates
+from cluster_network import apply_carrier_mixing_policy, update_bus_coordinates
 from shapely.geometry import LineString, MultiPolygon, Point, box
 
 
@@ -215,3 +216,21 @@ class TestInstratCo2PriceColumnOrder:
         prices = pd.read_csv(output["csv"], index_col=0)
         assert prices.index.name == "date"
         assert list(prices["price"]) == [80.0, 81.5]
+
+
+@pytest.mark.upstream_contract(
+    domain="SP",
+    behaviour="with the AT setting, a clustered bus is named like its region, without "
+    "a carrier suffix",
+    at_code="clustering.cluster_network in config/config.at.yaml",
+)
+def test_clustered_buses_have_plain_region_codes(project_root):
+    """Verifies F-SP-01-REQ-01."""
+    config = yaml.safe_load((project_root / "config/config.at.yaml").read_text())
+    n = pypsa.Network()
+    n.add("Bus", ["1", "2", "3"], carrier=["AC", "DC", "AC"])
+    busmap = pd.Series(["AT111", "AT111", "DEH"], index=n.buses.index)
+    named = apply_carrier_mixing_policy(
+        n, busmap, **config["clustering"]["cluster_network"]
+    )
+    assert named.tolist() == ["AT111", "AT111", "DEH"]

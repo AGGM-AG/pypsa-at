@@ -36,11 +36,11 @@ IMPORTS = pd.DataFrame(
 )
 
 LEVELS = {"DE": 3, "IT": 1}
-BUSES = {"IT0", "IT1", "DE5", "NL"}
+BUSES = {"IT0", "IT1", "DEM", "NL"}
 
 
 def test_landing_buses_follow_the_clustering():
-    assert landing_buses({"DE": 3, "IT": 1}) == {"DE": "DE5", "IT": "IT1"}
+    assert landing_buses({"DE": 3, "IT": 1}) == {"DE": "DEM", "IT": "IT1"}
     assert landing_buses({"DE": 1, "IT": 0}) == {"DE": "DE9"}
     assert landing_buses({"FR": 1}) == {"FR": "FR0"}
 
@@ -52,7 +52,7 @@ def test_build_h2_imports_selects_the_horizon_and_maps_the_landing_bus():
         "Ammonia_DE-DEh2-HIGH",
         "NO-NLh2-LOW",
     ]
-    assert out["bus1"].tolist() == ["IT1", "DE5", "NL"]
+    assert out["bus1"].tolist() == ["IT1", "DEM", "NL"]
     assert out["p_nom"].tolist() == [2989.4, 500.0, 0.0]
     assert out.loc[1, "marginal_cost"] == 0.0
     assert out.loc[0, "e_sum_max"] == pytest.approx(2989.4 * 8760)
@@ -73,7 +73,7 @@ def test_build_h2_imports_has_no_corridor_outside_the_tyndp_years():
 
 def test_build_h2_imports_drops_countries_outside_the_run():
     out = build_h2_imports(IMPORTS, ZONES, 2030, ["IT", "NL"], LEVELS, BUSES)
-    assert "DE5" not in set(out["bus1"])
+    assert "DEM" not in set(out["bus1"])
 
 
 def test_build_h2_imports_fails_on_a_landing_node_without_a_zone():
@@ -85,5 +85,5 @@ def test_build_h2_imports_fails_on_a_landing_node_without_a_zone():
 def test_build_h2_imports_fails_on_a_landing_bus_outside_the_network():
     with pytest.raises(ValueError, match="IT1"):
         build_h2_imports(
-            IMPORTS, ZONES, 2030, ["IT", "DE", "NL"], LEVELS, {"DE5", "NL"}
+            IMPORTS, ZONES, 2030, ["IT", "DE", "NL"], LEVELS, {"DEM", "NL"}
         )
