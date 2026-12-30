@@ -312,7 +312,7 @@ class TestSolvedNetworks:
     @pytest.fixture
     def base(self, solved) -> pypsa.Network:
         """Solved network of the base year."""
-        return solved.networks[min(solved.networks)]
+        return solved.networks[min(solved.networks.index)]
 
     def test_no_new_decentral_heating_in_the_base_year(self, base):
         """Verifies F-HT-04-REQ-02."""
