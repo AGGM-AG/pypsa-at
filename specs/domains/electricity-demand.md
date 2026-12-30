@@ -4,7 +4,7 @@
 
 | ID | Description |
 |---|---|
-| [F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger) | The upstream base-load behaviour the AT layer relies on is pinned in the contract ledger, and `n.meta` records the demand-specific run inputs. |
+| [F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger) | A marked test pins the upstream base-load behaviour the AT layer relies on, and `n.meta` records the demand-specific run inputs. |
 | [F-ED-01-REQ-02](#f-ed-01-req-02--tests-check-the-intended-base-load-behaviour) | Tests check the intended base-load behaviour. |
 | [F-ED-01-REQ-03](#f-ed-01-req-03--the-base-load-splits-into-sectoral-loads-without-a-remainder-at-every-node) | The base load splits into sectoral Loads without a remainder at every node. |
 | [F-ED-01-REQ-04](#f-ed-01-req-04--no-road-electricity-in-the-base-load-next-to-the-ev-subsystem) | No road electricity in the base load next to the EV subsystem. |
@@ -49,7 +49,8 @@ The implementation passes the base load through four stages. Each stage has a co
    multiplied by 0.97 for distribution losses, and the Loads move to `low voltage`.
 3. **Sectoral split** (`base_load_load_splitting`, every node). JRC-IDEES weights carve
    residential, services, road, rail and agriculture out of each node's base load without a
-   remainder. A negative sectoral energy stops the build. The flat upstream agriculture Loads
+   remainder. A negative sectoral energy stops the build. For a load year after 2018, the road
+   electricity is deducted instead of split off. The flat upstream agriculture Loads
    are replaced, which removes a double count. Contract: every sector keeps the
    node's shape ([F-ED-06-REQ-01](#f-ed-06-req-01--sectoral-profiles-replace-the-residual-entso-e-shape-in-austria)).
 4. **Austrian rebuild** (`apply_electricity_base_load`, modify phase). Per carrier, the
@@ -58,7 +59,7 @@ The implementation passes the base load through four stages. Each stage has a co
    × `nyears`. Rail and the `population` fallback use the `population` column of
    `industrial_distribution_key.csv`, which is the upstream raster layout. Non-AT
    nodes are untouched. With `demand.transport.use_nea_demand` on, the Austrian
-   `electricity for road` Loads are removed. `clip_negative_loads_for_edge_cases` skips
+   `electricity for road` Loads are removed, with or without the rebuild. `clip_negative_loads_for_edge_cases` skips
    Austria when the rebuild is on.
 
 ## Non-functional Requirements
@@ -74,28 +75,24 @@ depends on to be listed with its status, so that an upstream merge cannot change
 Austrian demand silently.
 
 **Description.** The AT base load inherits the shape and the deductions from upstream, and
-every one of them can change with a merge. Each behaviour is a ledger row. The merge
-procedure that walks through the ledger is EQ's ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)).
+they can change with a merge. One test marked as an upstream contract covers them together: it
+recomputes the base load per country from its inputs. Upstream settings, such as the `load`
+block, have no test of their own; the configuration diff of two runs shows them
+([F-VC-12](../FEATURE-MAP.md#f-vc-12)). The merge procedure is EQ's
+([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)).
 
 **Acceptance criteria.**
-1. The ledger holds a row with status for each of the following:
-   - `load.fixed_year`, `load.scaling_factor`, `load.supplement_synthetic`,
-     `load.manual_adjustments` and `load.fill_gaps`;
-   - the energy-atlas key and the role of `load.distribution_key` as a fallback only;
-   - `energy.energy_totals_year` and the `jrc_idees` version;
-   - the electric-heating deduction in `build_heat_demand`;
-   - the current-industry factor;
-   - the distribution-grid efficiency and the move to `low voltage`;
-   - `agriculture_machinery_electric_share`;
-   - the snapshot year as the load year. [I]
-2. The row on the load year records that the 2013 Austrian load includes pumping. [I]
-3. A synthetic-network test fails when the deductions run in a different order. [T]
-4. `n.meta` records the demand-specific run inputs: the NEA version, the distribution key
-   and the base-load factor per horizon. The general run ledger and its contract status are
-   EQ's ([F-EQ-05](../FEATURE-MAP.md#f-eq-05)). [T]
+1. A test marked as an upstream contract fails when, for a country outside Austria, the base load
+   no longer equals the measured load of the snapshot year minus the electric heating of
+   `energy.energy_totals_year` minus today's industry, times the distribution-grid efficiency. A
+   changed deduction or order fails it; the split between the nodes of a country is not
+   covered. [T]
+2. The marker of the test records that the 2013 Austrian load includes pumping. [I]
+3. `n.meta` records the demand-specific run inputs: the NEA version, the distribution key
+   and the base-load factor per horizon. [I]
 
 **Benefit / effort.** Medium: an upstream merge can no longer change the Austrian base load
-unnoticed. Low: about ten ledger rows and one test.
+unnoticed. Low: one test.
 
 ### F-ED-01-REQ-02 — Tests check the intended base-load behaviour
 
@@ -237,21 +234,23 @@ sector calibration rests on it. Low: implemented; the stop on negative energies 
 **User story.** As an AGGM modeller, I want Austrian road electricity to sit only in the
 EV subsystem, so that it is not counted twice.
 
-**Description.** The Austrian `electricity for road` Loads are removed when the corresponding
-road demand is represented separately. This sits under the NEA transport and
-base-load rebuild switches; the contract must also hold when those switches differ.
-Outside Austria, the road share stays a label inside the measured load of years up to 2018. The EV
-subsystem is TR's.
+**Description.** The Austrian `electricity for road` Loads are removed when the NEA transport
+demand supplies the Austrian EV Loads, whether or not the Austrian base load is rebuilt. Without
+the NEA transport demand they stay: the NEA counts 2.5 TWh of road electricity in 2025, trams and
+metro included, while the upstream EV Loads and the road Loads hold 2.0 TWh together, so nothing
+is counted twice against the statistic. In every country, the road share is a label inside the
+measured load of years up to 2018. Later load years contain relevant EV charging, which the EV
+Loads carry already. The EV subsystem is TR's.
 
 **Acceptance criteria.**
-1. Austrian road electricity represented by TR is excluded from the base load in every
+1. With the NEA transport demand, no Austrian `electricity for road` Load remains in any
    horizon, including when the Austrian base-load rebuild is disabled; the road/urban-rail
    boundary follows [F-TR-02-REQ-04](transport.md#f-tr-02-req-04--base-year-road-calibration) and [F-TR-06-REQ-01](transport.md#f-tr-06-req-01--separate-rail-and-urban-rail-coverage). [T]
-2. With the transport override off, measured road electricity is deducted wherever a
-   separate transport demand already represents it. Any retained road label identifies
-   a non-duplicated part of the measured load, not additional demand. [T]
-3. Outside Austria, the measured road share is removed from a load year after 2018, so that
-   measured EV charging is not added to the EV Load again (non-AT). [T]
+2. Without the NEA transport demand, the Austrian road Loads stay for load years up to 2018, as
+   part of the measured load. [T]
+3. For a load year after 2018, the road electricity of the JRC-IDEES energy totals is deducted
+   from the base load of every node, and no road Load is added. The road share of the split is not
+   used, because it is scaled up to the measured load. [T]
 
 **Benefit / effort.** Medium: avoids up to 0.8 TWh/a of double counting at Austria's
 neighbours with a later load year. Low: a switch-independent deduction and a load-year guard.
@@ -699,7 +698,7 @@ switched on. Low: sourced regional Loads behind a switch.
 | Default tolerances, reference-value module and validation report (the regional validation, the 2025 E-Control bridge, PEMMDB against ENTSO-E and the base-year hourly check stay in ED) | VC §9 ([F-VC-03](../FEATURE-MAP.md#f-vc-03), [F-VC-05](../FEATURE-MAP.md#f-vc-05)) | the checks, components and definitions |
 | No negative Loads, removal of the clip | SC §4.18 ([F-SC-05-REQ-01](solve-constraints.md#f-sc-05-req-01--no-negative-loads)) | demand-side cause ([F-ED-07-REQ-01](#f-ed-07-req-01--the-electric-heating-deduction-equals-what-ht-supplies-and-never-exceeds-the-nodes-load)) |
 | Run ledger in `n.meta` | EQ §11 ([F-EQ-05](../FEATURE-MAP.md#f-eq-05)) | demand-specific entries ([F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger)) |
-| Contract-ledger merge walk | EQ §11 ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)) | ED supplies its ledger rows ([F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger)) |
+| Contract-ledger merge walk | EQ §11 ([F-EQ-05-REQ-01](engineering.md#f-eq-05-req-01--upstream-merges-re-verify-the-at-contracts)) | ED supplies its marked test ([F-ED-01-REQ-01](#f-ed-01-req-01--upstream-base-load-behaviour-is-pinned-in-the-contract-ledger)) |
 | AT integration tests name their requirement | EQ §11 ([F-EQ-01-REQ-04](engineering.md#f-eq-01-req-04--at-integration-tests-name-their-requirement)) | ED tests follow it ([F-ED-01-REQ-02](#f-ed-01-req-02--tests-check-the-intended-base-load-behaviour)) |
 | AGGM estimates for future Austrian demand | IN §4.8 ([F-IN-14](../FEATURE-MAP.md#f-in-14)) | representation; comparison report for VC |
 

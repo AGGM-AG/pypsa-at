@@ -7,6 +7,7 @@
 import logging
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pypsa
@@ -24,8 +25,116 @@ from mods.demand.annual import region_by_load
 logger = logging.getLogger(__name__)
 
 
+#: Last load year whose measured load holds no relevant EV charging.
+LAST_LOAD_YEAR_WITHOUT_EVS = 2018
+
+
+def base_load_year(n: pypsa.Network, load: dict[str, Any]) -> int:
+    """
+    Return the calendar year of the measured electricity load.
+
+    Parameters
+    ----------
+    n
+        The network, whose snapshots are in the weather year.
+    load
+        The ``load`` block of the configuration.
+
+    Returns
+    -------
+    :
+        ``load: fixed_year`` if it is set, otherwise the snapshot year.
+    """
+    return int(load["fixed_year"] or n.snapshots[0].year)
+
+
+def _sectoral_energies(pwet: pd.DataFrame) -> pd.DataFrame:
+    """
+    Compose the annual electricity per node and base-load carrier.
+
+    Parameters
+    ----------
+    pwet
+        The population weighted energy totals in TWh.
+
+    Returns
+    -------
+    :
+        Electricity in TWh per node (index) and base-load carrier (columns).
+
+    Raises
+    ------
+    ValueError
+        If a sectoral energy is negative, because the source data are then
+        inconsistent.
+    """
+    energies = pd.DataFrame(
+        {
+            "electricity for residential": (
+                pwet["electricity residential"]
+                - pwet["electricity residential space"]  # heat already deducted
+                - pwet["electricity residential water"]  # heat already deducted
+            ),
+            "electricity for services": (
+                pwet["electricity services"]
+                - pwet["electricity services space"]  # heat already deducted
+                - pwet["electricity services water"]  # heat already deducted
+            ),
+            "electricity for road": pwet["electricity road"],
+            "electricity for rail": pwet["electricity rail"],
+            "agriculture electricity": pwet["total agriculture electricity"],
+        }
+    )
+    negative = energies.stack().loc[lambda energy: energy < 0]
+    if not negative.empty:
+        amounts = ", ".join(
+            f"{node} '{carrier}' {energy:.3f} TWh"
+            for (node, carrier), energy in negative.items()
+        )
+        raise ValueError(f"Negative sectoral electricity in the base load: {amounts}")
+    return energies
+
+
+def _deduct_road_electricity(
+    base_load: pd.DataFrame, road: pd.Series, weightings: pd.Series
+) -> pd.DataFrame:
+    """
+    Remove measured EV charging from the base load.
+
+    The EV Loads carry this energy. The statistical energy is deducted, not the
+    road share of the measured load, because the shares are scaled up to the
+    measured load and would remove demand of other sectors too.
+
+    Parameters
+    ----------
+    base_load
+        The base load per snapshot and node in MW.
+    road
+        The road electricity per node in TWh.
+    weightings
+        The snapshot weightings in hours.
+
+    Returns
+    -------
+    :
+        The reduced base load, with an unchanged profile.
+
+    Raises
+    ------
+    ValueError
+        If the road electricity of a node exceeds its base load.
+    """
+    share = road * 1e6 / base_load.mul(weightings, axis="index").sum()
+    if not (exceeding := share[share > 1]).empty:
+        raise ValueError(
+            f"Road electricity exceeds the base load of {exceeding.index.to_list()}."
+        )
+    logger.info(f"Deducted {road.sum():.2f} TWh road electricity from the base load.")
+    return base_load.mul(1 - share, axis="columns")
+
+
 def base_load_load_splitting(
-    n: pypsa.Network, pop_weighted_energy_totals: pd.DataFrame
+    n: pypsa.Network, pop_weighted_energy_totals: pd.DataFrame, load_year: int
 ) -> None:
     """
     Split the electricity base load into sectoral components.
@@ -53,9 +162,10 @@ def base_load_load_splitting(
       demand, which would occur if the amount stayed in the base load
       next to the flat Loads.
 
-    Negative sectoral energies from source data inconsistencies (e.g.
-    Norway reports less total services electricity than services space
-    and water heating combined) are clipped to zero with a warning.
+    A load year after 2018 contains relevant EV charging, which the EV Loads
+    carry already. Its road electricity is deducted from the base load and no
+    ``electricity for road`` Load is added. Up to 2018 the road Load is a
+    label for a part of the measured load.
 
     The original base load components are removed from the network,
     because their demand is fully distributed to the sectoral Loads.
@@ -65,12 +175,21 @@ def base_load_load_splitting(
     n
         The Network during ``prepare_sector_network``.
     pop_weighted_energy_totals
-        The population weighted energy totals in TWh per calendar year.
+        The population weighted energy totals in TWh of the modelled period.
+    load_year
+        The calendar year of the measured load, see :func:`base_load_year`.
 
     Returns
     -------
     :
         Updates the network in place.
+
+    Raises
+    ------
+    ValueError
+        If the nodes of the base load and the energy totals differ, if a node
+        has no or a negative sectoral energy, or if a node has no agriculture
+        Load.
     """
     pwet = pop_weighted_energy_totals
     nodes = pwet.index
@@ -87,32 +206,11 @@ def base_load_load_splitting(
     # n.add requires p_set columns to match the passed names positionally
     base_load = base_load[nodes]
 
-    # annual sectoral energies in TWh per calendar year; the unit cancels
-    # out in the weight normalisation below
-    sector_energies = pd.DataFrame(
-        {
-            "electricity for residential": (
-                pwet["electricity residential"]
-                - pwet["electricity residential space"]  # heat already deducted
-                - pwet["electricity residential water"]  # heat already deducted
-            ),
-            "electricity for services": (
-                pwet["electricity services"]
-                - pwet["electricity services space"]  # heat already deducted
-                - pwet["electricity services water"]  # heat already deducted
-            ),
-            "electricity for road": pwet["electricity road"],
-            "electricity for rail": pwet["electricity rail"],
-            # replaces the flat Loads from add_agriculture(), see below
-            "agriculture electricity": pwet["total agriculture electricity"],
-        }
-    )
-
-    if not (negative := sector_energies[sector_energies.lt(0).any(axis=1)]).empty:
-        logger.warning(
-            f"Clipping negative sectoral energies to zero [TWh/a]:\n{negative.round(3)}"
-        )
-        sector_energies = sector_energies.clip(lower=0)
+    weightings = n.snapshot_weightings.generators
+    sector_energies = _sectoral_energies(pwet)
+    if load_year > LAST_LOAD_YEAR_WITHOUT_EVS:
+        road = sector_energies.pop("electricity for road")
+        base_load = _deduct_road_electricity(base_load, road, weightings)
 
     weights = sector_energies.div(sector_energies.sum(axis="columns"), axis="index")
 
@@ -148,7 +246,6 @@ def base_load_load_splitting(
 
     # the profiled shares intentionally rescale the agriculture demand to the
     # measured base load: factor = measured base energy / JRC bottom-up total
-    weightings = n.snapshot_weightings.generators
     profile_energy = agriculture_profile.mul(weightings, axis="index").sum()
     flat_energy = n.loads.loc[agriculture_loads, "p_set"] * weightings.sum()
     rescaling = (profile_energy / flat_energy).round(2)
@@ -456,6 +553,39 @@ def build_base_load_table(targets: pd.DataFrame, keys: pd.DataFrame) -> pd.DataF
     return table.reset_index().sort_values(["carrier", "region"], ignore_index=True)
 
 
+def remove_austrian_road_electricity(n: pypsa.Network, snakemake: Snakemake) -> None:
+    """
+    Remove the Austrian road Loads when the EV Loads carry the NEA road demand.
+
+    Without the NEA transport demand the road Loads stay: the NEA counts more
+    road electricity (2.5 TWh in 2025, trams and metro included) than the road
+    and EV Loads hold together.
+
+    Parameters
+    ----------
+    n
+        The pre-network to be modified in place.
+    snakemake
+        The Snakemake workflow object providing params.
+
+    Returns
+    -------
+    :
+        Updates the network in place.
+    """
+    if not snakemake.params.use_nea_transport_demand:
+        return
+
+    is_at = region_by_load(n).str.startswith("AT")  # noqa: F841  (used in a query)
+    road = n.loads.query("@is_at and carrier == 'electricity for road'").index
+    energy = n.loads_t.p_set[road].mul(n.snapshot_weightings.generators, axis=0).sum()
+    n.remove("Load", road)
+    logger.info(
+        f"Removed {len(road)} Austrian 'electricity for road' Loads "
+        f"({energy.sum() / 1e6:.2f} TWh); the EV Loads carry the NEA road electricity."
+    )
+
+
 def apply_electricity_base_load(n: pypsa.Network, snakemake: Snakemake) -> None:
     """
     Rebuild the Austrian base electricity Loads from NEA and regional keys.
@@ -471,11 +601,8 @@ def apply_electricity_base_load(n: pypsa.Network, snakemake: Snakemake) -> None:
     The rebuild removes the negative hours that the population-weighted
     heat deduction produced in regions with a small base load.
 
-    When the Austrian road transport override is active, the
-    ``electricity for road`` Loads are removed from the Austrian nodes,
-    because the NEA road electricity already feeds the EV Loads.
-
-    Non-Austrian Loads are not touched.
+    Non-Austrian Loads and the ``electricity for road`` Loads are not touched,
+    see :func:`remove_austrian_road_electricity`.
 
     Parameters
     ----------
@@ -512,18 +639,6 @@ def apply_electricity_base_load(n: pypsa.Network, snakemake: Snakemake) -> None:
     table = pd.read_csv(snakemake.input.electricity_base_load_at)
     weightings = n.snapshot_weightings.generators
     nyears = weightings.sum() / 8760.0  # NEA targets are per calendar year
-
-    if snakemake.params.use_nea_transport_demand:
-        regions = region_by_load(n)
-        road = n.loads.index[
-            regions.str.startswith("AT") & n.loads.carrier.eq("electricity for road")
-        ]
-        dropped = n.loads_t.p_set[road].mul(weightings, axis=0).sum().sum() / 1e6
-        n.remove("Load", road)
-        logger.info(
-            f"Removed {len(road)} Austrian 'electricity for road' Loads ({dropped:.2f} TWh); "
-            "the NEA road electricity is carried by the EV Loads."
-        )
 
     regions = region_by_load(n)
     is_at = regions.str.startswith("AT")
