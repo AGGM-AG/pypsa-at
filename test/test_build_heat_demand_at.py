@@ -53,13 +53,13 @@ def heat_demand_inputs(tmp_path):
     return shapes, heatmaps
 
 
-@pytest.fixture(params=["AT10DE5", "AT35DE5"], ids=["level2", "level3"])
+@pytest.fixture(params=[2, 3], ids=["level2", "level3"])
 def snakemake(tmp_path, heat_demand_inputs, request):
     shapes, heatmaps = heat_demand_inputs
     return SimpleNamespace(
         input=SimpleNamespace(nuts3_shapes=shapes, heatmaps=heatmaps),
         params=SimpleNamespace(
-            clustering=request.param,
+            admin_levels={"AT": request.param, "DE": 3},
             planning_horizons=[2025, 2030, 2040, 2050],
             base_year=2025,
         ),
@@ -69,7 +69,7 @@ def snakemake(tmp_path, heat_demand_inputs, request):
 
 @pytest.fixture
 def expected_heat_demand(snakemake):
-    if snakemake.params.clustering.startswith("AT10"):
+    if snakemake.params.admin_levels["AT"] == 2:
         return pd.DataFrame(
             {
                 "region": ["AT10"] * 4,

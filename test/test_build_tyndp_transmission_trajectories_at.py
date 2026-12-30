@@ -17,7 +17,7 @@ from mods.utils import read_tyndp_zones, resolve_tyndp_locations
 from test.conftest import TYNDP_ZONES_CSV
 
 ZONES = read_tyndp_zones(TYNDP_ZONES_CSV)
-LOCATIONS = resolve_tyndp_locations({}, False, ZONES, countries=["AT", "DE", "CH"])
+LOCATIONS = resolve_tyndp_locations({}, ZONES, countries=["AT", "DE", "CH"])
 
 
 def _ntc(year, border, item, direct, indirect):

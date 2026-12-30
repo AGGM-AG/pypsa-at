@@ -309,7 +309,6 @@ def main(snakemake) -> None:
     zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
-        snakemake.params.custom_clustering,
         zones,
         countries=snakemake.params.countries,
     )

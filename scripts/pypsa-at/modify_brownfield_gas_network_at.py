@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from pypsa.geo import haversine_pts
 
-from mods import map_at_nuts3_to_nuts2
+from mods import clustering_name, map_at_nuts3_to_nuts2, map_to_clustering
 from scripts._helpers import configure_logging
 from scripts.cluster_gas_network import (
     aggregate_parallel_pipes,
@@ -125,6 +125,33 @@ def aggregate_gas_pipeline_corridors_to_nuts2(df: pd.DataFrame) -> pd.DataFrame:
     reindex_pipes(df)
 
     return df[columns]
+
+
+def corridors_of_clustering(df: pd.DataFrame, clustering: str) -> pd.DataFrame:
+    """
+    Bring the AGGM corridors to the regions of the clustering.
+
+    Parameters
+    ----------
+    df
+        AGGM corridors between Austrian NUTS3 regions, German NUTS1 regions and
+        countries, from :func:`read_aggm_gas_network`.
+    clustering
+        Name of the clustering.
+
+    Returns
+    -------
+    :
+        The corridors between the regions of the clustering, named after them.
+        Corridors within one region are dropped at AT10.
+    """
+    df = df.copy()
+    for bus in ("bus0", "bus1"):
+        df[bus] = df[bus].map(lambda code: map_to_clustering(code, clustering))
+    if clustering.startswith("AT10"):
+        return aggregate_gas_pipeline_corridors_to_nuts2(df)
+    df.index = corridor_names(df)
+    return df
 
 
 def apply_reverse_flow_limits(df: pd.DataFrame) -> pd.DataFrame:
@@ -260,9 +287,6 @@ if __name__ == "__main__":
         )
     configure_logging(snakemake)
 
-    # scenario-resolved via params, so custom clusterings can differ per run
-    custom_clustering = snakemake.params.custom_clustering
-
     gas_network_raw = snakemake.input.clustered_gas_network_raw
     gas_network_raw_df = pd.read_csv(gas_network_raw, index_col=0)
 
@@ -270,15 +294,9 @@ if __name__ == "__main__":
         gas_network_input_df = read_aggm_gas_network(
             snakemake.input.brownfield_gas_network_AT35
         )
-        if custom_clustering.startswith("AT10"):
-            gas_network_input_df = aggregate_gas_pipeline_corridors_to_nuts2(
-                gas_network_input_df
-            )
-        elif not custom_clustering.startswith("AT35"):
-            raise ValueError(
-                f"Unexpected clustering detected: {custom_clustering}. "
-                f"Chose from {('AT10DE5', 'AT35DE5')}."
-            )
+        gas_network_input_df = corridors_of_clustering(
+            gas_network_input_df, clustering_name(snakemake.params.admin_levels)
+        )
 
         # express the AGGM reverse capacities as PyPSA p_min_pu bounds. Must run
         # after the NUTS2 aggregation, which sums the reverse capacities of

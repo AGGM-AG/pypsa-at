@@ -161,7 +161,6 @@ def test_pemmdb_rows_equal_the_bands(nc: NetworkCollection, project_root: Path) 
     bands = pd.read_csv(run_resource_path(n, project_root, "tyndp_trajectories.csv"))
     location_mapping = resolve_tyndp_locations(
         config["clustering"]["administrative"],
-        config["mods"]["modify_nuts3_shapes"]["clustering"],
         ZONES,
     )
     bands = bands_per_location(bands, location_mapping)

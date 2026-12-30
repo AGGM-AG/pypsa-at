@@ -11,7 +11,7 @@ The corridors come from the ``h2_imports`` table of the TYNDP extract
 its country through the zone table (F-OT-02-REQ-01), and the country to the
 model bus where the hydrogen lands:
 
-- Germany lands in the north: ``DE5`` with the custom clustering at level 3,
+- Germany lands in the north: ``DEM`` with the custom clustering at level 3,
   ``DE9`` (Lower Saxony) at NUTS1.
 - Italy lands in Sicily (``IT1``) at level 1.
 - Every other country lands at its country bus.
@@ -50,7 +50,7 @@ def landing_buses(admin_levels: dict) -> dict[str, str]:
     if admin_levels.get("DE") == 1:
         mapping["DE"] = "DE9"  # NUTS1 Lower Saxony
     if admin_levels.get("DE") == 3:
-        mapping["DE"] = "DE5"  # custom clustering, North Germany
+        mapping["DE"] = "DEM"  # custom clustering, North Germany
     if admin_levels.get("IT") == 1:
         mapping["IT"] = "IT1"  # Sicily
     if admin_levels.get("FR") == 1:

@@ -352,9 +352,7 @@ if __name__ == "__main__":
         )
 
         zones = read_tyndp_zones(snakemake.input.tyndp_zones)
-        location_mapping = resolve_tyndp_locations(
-            snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-        )
+        location_mapping = resolve_tyndp_locations(snakemake.params.admin_levels, zones)
         inflow_df, market_info_df = process_inflow_per_region(
             inflow_df, market_info_df, location_mapping
         )

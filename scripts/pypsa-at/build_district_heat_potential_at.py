@@ -29,8 +29,8 @@ networks : csv
 
 Params
 ------
-clustering : str
-    Custom clustering, which sets the Austrian NUTS level of the regions.
+admin_levels : dict
+    Administrative levels per country, which select the clustering.
 
 Output
 ------
@@ -49,7 +49,7 @@ import geopandas as gpd
 import pandas as pd
 from snakemake.script import Snakemake
 
-from mods import aggregate_heatmap
+from mods import aggregate_heatmap, clustering_name
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -144,7 +144,11 @@ def main(snakemake: Snakemake) -> None:
         The Snakemake workflow object providing inputs, params and outputs.
     """
     shapes = gpd.read_file(snakemake.input.nuts3_shapes)
-    level = "level2" if snakemake.params.clustering.startswith("AT10") else "level3"
+    level = (
+        "level2"
+        if clustering_name(snakemake.params.admin_levels).startswith("AT10")
+        else "level3"
+    )
     regions = shapes.loc[shapes["country"].eq("AT"), [level, "geometry"]]
     regions = regions.dissolve(by=level)
 

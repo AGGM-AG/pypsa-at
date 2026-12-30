@@ -174,7 +174,7 @@ def merge(n, reg, horizon=2030, previous=2025, built=NO_BUILT, cfg=CONFIG):
         ("AT332", ["AT331", "AT332", "DE2"], "AT332"),
         ("AT332", ["AT32", "AT33", "DE2"], "AT33"),
         ("CZ020", ["AT33", "CZ"], "CZ"),
-        ("DE300", ["DE1", "DE2", "DE3", "DE4", "DE5"], "DE4"),
+        ("DE300", ["DEH", "DEJ", "DEK", "DEL", "DEM"], "DEL"),
         ("DE300", ["DE1", "DE2", "DE3", "DE4", "DE5", "DE6", "DEA", "DEG"], "DE3"),
         ("IT1", ["IT0", "IT1"], "IT1"),
     ],

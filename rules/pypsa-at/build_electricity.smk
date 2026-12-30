@@ -120,7 +120,7 @@ def use_klien_onwind(w):
     """Whether the run clusters Austria at NUTS2, where KLIEN weights apply.
 
     Evaluated per scenario, so runs with different (custom) clusterings can
-    share one workflow. ``mods.modify_nuts3_shapes`` AT10* implies NUTS2.
+    share one workflow.
     """
     mode = config_provider("clustering", "mode")(w)
     admin_levels = config_provider("clustering", "administrative")(w)
@@ -499,8 +499,8 @@ rule modify_nuts3_shapes_at:
     params:
         clustering=config_provider("clustering", "mode"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         full_network=config_provider("mods", "full_network", "enable"),
+        removed_key=config_provider("mods", "modify_nuts3_shapes", default=None),
     script:
         scripts("pypsa-at/modify_nuts3_shapes_at.py")
 
@@ -561,7 +561,7 @@ rule overwrite_powerplants_at:
             "mods", "update_gas_capacities_AT", "enable"
         ),
         threshold_capacity=config_provider("existing_capacities", "threshold_capacity"),
-        clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
     message:
         "Overriding power plant attributes."
     script:
@@ -615,7 +615,7 @@ rule build_electricity_base_load_at:
         distribution_key=config_provider(
             "mods", "electricity_base_load", "distribution_key"
         ),
-        clustering=custom_clustering_at,
+        admin_levels=config_provider("clustering", "administrative"),
     message:
         "Building the Austrian base electricity load table from NEA and regional keys"
     script:
@@ -670,7 +670,6 @@ rule build_tyndp_transmission_trajectories_at:
         countries=config_provider("countries"),
         planning_horizons=config_provider("planning_horizons"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         projects=config_provider("mods", "projects"),
     message:
         "Building TYNDP transmission capacity trajectories"
@@ -730,7 +729,6 @@ rule build_inflow_totals_per_region_at:
         hydro=config_provider("renewable", "hydro"),
         tyndp=config_provider("mods", "tyndp"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
         ),
@@ -841,7 +839,6 @@ rule build_hydro_corridors_at:
         aggregation_strategies=config_provider("clustering", "aggregation_strategies"),
         exclude_carriers=config_provider("clustering", "exclude_carriers"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
         update_hydro_capacities_AT=config_provider(
             "mods", "update_hydro_capacities_AT", "enable"
         ),
@@ -870,7 +867,6 @@ rule build_pemmdb_corridors_at:
         planning_horizons=config_provider("planning_horizons"),
         skip_countries=config_provider("mods", "PEMMDB_corridors", "skip_countries"),
         admin_levels=config_provider("clustering", "administrative"),
-        custom_clustering=custom_clustering_at,
     message:
         "Building the PEMMDB rows of the corridor register"
     script:

@@ -7,6 +7,7 @@
 import pandas as pd
 from snakemake.script import Snakemake
 
+from mods import clustering_name
 from scripts._helpers import configure_logging, set_scenario_config
 
 SPECIAL_DISTRICTS = {"Polizei, Justizwache, Finanzverwaltung", "Post", "Bahn"}
@@ -110,7 +111,7 @@ def build_district_weights(
     district_mapping
         Mapping of vehicle registration districts to NUTS regions with population number
     clustering
-        The config string modify_nuts3_shapes to indicate AT clustering variant
+        Name of the clustering
 
     Returns
     -------
@@ -216,7 +217,9 @@ def main(snakemake: Snakemake) -> None:
     car_stock = read_source(snakemake.input.kfz_bestand).reset_index()
     district_mapping = pd.read_csv(snakemake.input.regional_data)
     district_mapping = _map_special_districts(district_mapping)
-    weights = build_district_weights(district_mapping, snakemake.params.clustering)
+    weights = build_district_weights(
+        district_mapping, clustering_name(snakemake.params.admin_levels)
+    )
     weighted_data = build_kfz_data(car_stock, weights)
     transport_data_out = transform_transport_data(
         weighted_data,

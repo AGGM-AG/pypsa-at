@@ -218,7 +218,6 @@ def register_pemmdb_nuclear(n: pypsa.Network, snakemake: Snakemake, costs) -> No
 
     location_mapping = resolve_tyndp_locations(
         snakemake.params.admin_levels,
-        snakemake.params.custom_clustering,
         read_tyndp_zones(snakemake.input.tyndp_zones),
     )
     traj_clustered = aggregate_by_cluster_and_country(

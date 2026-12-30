@@ -13,6 +13,7 @@ from mods import (
     NEA_BASE_LOAD_SECTORS,
     aggregate_energiemosaik,
     build_base_load_table,
+    clustering_name,
     district_regions,
     municipality_regions,
     nea_base_load_targets,
@@ -92,7 +93,9 @@ def main(snakemake: Snakemake) -> None:
     distribution_key = snakemake.params.distribution_key
     if distribution_key == "energiemosaik":
         register = pd.read_csv(snakemake.input.statistik_at_regions)
-        nuts3_regions = snakemake.params.clustering.startswith("AT35")
+        nuts3_regions = clustering_name(snakemake.params.admin_levels).startswith(
+            "AT35"
+        )
         energiemosaik = aggregate_energiemosaik(
             read_energiemosaik(snakemake.input.energiemosaik),
             municipality_regions(register, nuts3_regions),

@@ -368,9 +368,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
         )
     )
 
-    location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-    )
+    location_mapping = resolve_tyndp_locations(snakemake.params.admin_levels, zones)
     market_info = _map_index(market_info, location_mapping, "region")
     market_info = _map_index(
         market_info, HYDRO_CARRIER_MAPPING, "carrier", ("carrier", "variable", "sense")

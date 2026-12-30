@@ -33,7 +33,7 @@ from build_anlagenregister_at import (
     normalise_techcode,
 )
 
-from mods import map_at_nuts3_to_nuts2
+from mods import clustering_name, map_at_nuts3_to_nuts2, map_to_clustering
 from scripts._helpers import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -897,14 +897,14 @@ def gas_powerplants_AT(
     corrected = apply_gas_overrides_at(
         ppl,
         overrides_file=snakemake.input.gas_overrides,
-        clustering=snakemake.params.clustering,
+        clustering=clustering_name(snakemake.params.admin_levels),
     )
     check_gas_calibration_at(corrected, targets_file=snakemake.input.gas_targets)
     deviations = build_gas_deviations_at(
         corrected,
         ppl,
         anlagenregister_nuts3_file=snakemake.input.anlagenregister_nuts3,
-        clustering=snakemake.params.clustering,
+        clustering=clustering_name(snakemake.params.admin_levels),
     )
     return corrected, deviations
 
@@ -1157,7 +1157,7 @@ def scale_kleinwasserkraft_to_bestandsstatistik_at(
 
 
 def apply_grenzkraftwerke_shares_at(
-    ppl: pd.DataFrame, grenzkraftwerke_file: str
+    ppl: pd.DataFrame, grenzkraftwerke_file: str, clustering: str
 ) -> pd.DataFrame:
     """
     Scale the AT/DE border hydro plants to their treaty shares.
@@ -1180,7 +1180,10 @@ def apply_grenzkraftwerke_shares_at(
         ``action`` is either ``scale`` (scale an existing entry to
         ``capacity_mw * share``) or ``add`` (insert a missing run-of-river
         twin at ``capacity_mw * share`` with build year ``date_in``, for
-        border plants powerplantmatching lists on one side only).
+        border plants powerplantmatching lists on one side only). ``bus`` is a
+        NUTS3 code in Austria and a NUTS1 code in Germany.
+    clustering
+        Name of the clustering, to whose regions ``bus`` is mapped.
 
     Returns
     -------
@@ -1195,6 +1198,7 @@ def apply_grenzkraftwerke_shares_at(
         already exists in the table (changed upstream dataset).
     """
     gkw = pd.read_csv(grenzkraftwerke_file)
+    gkw["bus"] = _buses_for_clustering(gkw["bus"], clustering)
     ppl = ppl.copy()
 
     for row in gkw.query("action == 'scale'").itertuples():
@@ -1250,10 +1254,12 @@ def apply_grenzkraftwerke_shares_at(
 
 
 def _buses_for_clustering(buses: pd.Series, clustering: str | None) -> pd.Series:
-    """Map curated NUTS3 bus codes to NUTS2 when the run clusters Austria at AT10."""
-    if clustering and clustering.startswith("AT10"):
-        return buses.map(map_at_nuts3_to_nuts2, na_action="ignore")
-    return buses
+    """Map the NUTS codes of a curated file to the regions of the clustering."""
+    if not clustering:
+        return buses
+    return buses.map(
+        lambda code: map_to_clustering(code, clustering), na_action="ignore"
+    )
 
 
 def add_missing_hydro_plants_at(
@@ -1570,7 +1576,7 @@ def biogas_plants(ppl: pd.DataFrame, snakemake) -> pd.DataFrame:
         anlagenregister_file=snakemake.input.anlagenregister,
         postal_to_nuts_file=snakemake.input.postal_to_nuts,
         threshold_capacity=snakemake.params.threshold_capacity,
-        clustering=snakemake.params.clustering,
+        clustering=clustering_name(snakemake.params.admin_levels),
     )
 
 
@@ -1587,10 +1593,12 @@ def overwrite_powerplants(snakemake):
         ppl_overwrite = reclassify_hydro_technologies_at(
             ppl_overwrite,
             snakemake.input.hydro_reclassification,
-            clustering=snakemake.params.clustering,
+            clustering=clustering_name(snakemake.params.admin_levels),
         )
         ppl_overwrite = apply_grenzkraftwerke_shares_at(
-            ppl_overwrite, snakemake.input.grenzkraftwerke
+            ppl_overwrite,
+            snakemake.input.grenzkraftwerke,
+            clustering=clustering_name(snakemake.params.admin_levels),
         )
         # the register replacement drops every Austrian run-of-river plant of
         # 10 MW or less, so curated plants must be appended after it
@@ -1598,7 +1606,7 @@ def overwrite_powerplants(snakemake):
             ppl_overwrite,
             anlagenregister_plants_file=snakemake.input.anlagenregister,
             postal_to_nuts_file=snakemake.input.postal_to_nuts,
-            clustering=snakemake.params.clustering,
+            clustering=clustering_name(snakemake.params.admin_levels),
             postal_centroids_file=snakemake.input.postal_centroids,
         )
         ppl_overwrite = scale_kleinwasserkraft_to_bestandsstatistik_at(
@@ -1607,7 +1615,7 @@ def overwrite_powerplants(snakemake):
         ppl_overwrite = add_missing_hydro_plants_at(
             ppl_overwrite,
             snakemake.input.missing_hydro_plants,
-            clustering=snakemake.params.clustering,
+            clustering=clustering_name(snakemake.params.admin_levels),
         )
         if snakemake.params.klien_residual_plants:
             ppl_overwrite, residual = add_klien_residual_plants_at(

@@ -19,9 +19,41 @@ import logging
 
 import geopandas as gpd
 
-from mods.clustering.constants import _DE_NUTS1_TO_DE5
+from mods.clustering.constants import _DE_NUTS1_TO_DE5, CLUSTERING_NAMES
 
 logger = logging.getLogger(__name__)
+
+
+def clustering_name(admin_levels: dict) -> str:
+    """
+    Name the clustering that ``clustering.administrative`` selects.
+
+    Parameters
+    ----------
+    admin_levels
+        Administrative levels per country, as in the configuration.
+
+    Returns
+    -------
+    :
+        One of ``AT10DE5``, ``AT10DE16``, ``AT35DE5`` and ``AT35DE16``.
+
+    Raises
+    ------
+    ValueError
+        If PyPSA-AT does not support the levels of Austria and Germany.
+    """
+    levels = (admin_levels.get("AT"), admin_levels.get("DE"))
+    if levels not in CLUSTERING_NAMES:
+        supported = ", ".join(
+            f"{name} (AT: {at}, DE: {de})"
+            for (at, de), name in CLUSTERING_NAMES.items()
+        )
+        raise ValueError(
+            f"Unsupported clustering AT: {levels[0]}, DE: {levels[1]} in "
+            f"clustering.administrative. Supported: {supported}."
+        )
+    return CLUSTERING_NAMES[levels]
 
 
 def map_at_nuts3_to_nuts2(code: str) -> str:
@@ -54,7 +86,7 @@ def _map_de_nuts1_to_de5(code: str) -> str:
     """
     Map a DE NUTS1 code to its DE5 macro-region; all other codes pass through.
 
-    - DE NUTS1 → DE5 macro-region, e.g. ``"DE7"`` → ``"DE3"``
+    - DE NUTS1 → DE5 macro-region, e.g. ``"DE7"`` → ``"DEK"``
     - All other codes pass through unchanged.
 
     Parameters
@@ -69,6 +101,33 @@ def _map_de_nuts1_to_de5(code: str) -> str:
         unchanged for everything else.
     """
     return _DE_NUTS1_TO_DE5.get(code, code)
+
+
+def map_to_clustering(code: str, clustering: str) -> str:
+    """
+    Map a NUTS code of an AT data file to the region of a clustering.
+
+    The data files name Austrian regions by NUTS3 and German regions by NUTS1
+    code, so that one file serves every clustering.
+
+    Parameters
+    ----------
+    code
+        Region code of the data file.
+    clustering
+        Name of the clustering, from :func:`clustering_name`.
+
+    Returns
+    -------
+    :
+        The region of the clustering that contains ``code``. Codes that are
+        regions of the clustering already stay unchanged.
+    """
+    if clustering.startswith("AT10"):
+        code = map_at_nuts3_to_nuts2(code)
+    if clustering.endswith("DE5"):
+        code = _map_de_nuts1_to_de5(code)
+    return code
 
 
 def combine_regions_by_clustering(df, clustering):
@@ -111,12 +170,9 @@ def combine_regions_by_clustering(df, clustering):
 
     >>> storage = combine_regions_by_clustering(storage, "AT10DE5")
     """
-    if clustering.startswith("AT10"):
-        df = df.groupby(df.index.map(map_at_nuts3_to_nuts2)).sum()
-    if clustering.endswith("DE5"):
-        df = df.groupby(df.index.map(_map_de_nuts1_to_de5)).sum()
-
-    return df
+    return df.groupby(
+        df.index.map(lambda code: map_to_clustering(code, clustering))
+    ).sum()
 
 
 def override_nuts(

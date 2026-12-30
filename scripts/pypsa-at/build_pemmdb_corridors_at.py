@@ -256,9 +256,7 @@ def main(snakemake: Snakemake) -> pd.DataFrame:
     countries = [c for c in snakemake.params.countries if not c.startswith(skip)]
     zones = read_tyndp_zones(snakemake.input.tyndp_zones)
     proxies = tyndp_proxies(zones)
-    location_mapping = resolve_tyndp_locations(
-        snakemake.params.admin_levels, snakemake.params.custom_clustering, zones
-    )
+    location_mapping = resolve_tyndp_locations(snakemake.params.admin_levels, zones)
     bands = pd.read_csv(snakemake.input.tyndp_trajectories)
     bands = bands_per_location(bands, location_mapping)
     # the model locations of the countries the run models; Kosovo is covered
