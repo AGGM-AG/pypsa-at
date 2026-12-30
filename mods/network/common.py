@@ -32,7 +32,7 @@ from mods.demand.transport import (
 )
 from mods.network.biogas import (
     add_existing_biogas_chp_at,
-    release_austrian_biogas,
+    cap_forced_biogas,
 )
 from mods.network.biomass import apply_ch_biomass_split
 from mods.network.electricity import apply_tyndp_transmission_lower_bounds
@@ -198,7 +198,7 @@ def modify_prenetwork(n: pypsa.Network, snakemake: Snakemake) -> None:
     # after the final heat Loads and the low-pressure gas buses
     apply_heating_stock(n, snakemake, costs)
     clear_gas_free_regions(n, snakemake)
-    release_austrian_biogas(n)
+    cap_forced_biogas(n)
     apply_electricity_base_load(n, snakemake)
 
     deduct_existing_capacities(n, p_nom_max_before, int(snakemake.wildcards.horizon))

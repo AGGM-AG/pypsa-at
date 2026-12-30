@@ -16,7 +16,7 @@ from mods.network.biogas import (
     add_existing_biogas_chp_at,
     aggregate_biogas_plants,
     build_biogas_chp_links,
-    release_austrian_biogas,
+    cap_forced_biogas,
 )
 
 GROUPING_YEARS = [1900, 1950, 2000, 2005, 2010, 2025]
@@ -265,11 +265,17 @@ class TestAddExistingBiogasChpAt:
             add_existing_biogas_chp_at(network, snakemake, costs)
 
 
-def test_austrian_biogas_has_only_an_upper_limit():
-    """Verifies F-BM-03-REQ-03."""
+@pytest.fixture
+def forced() -> pypsa.Network:
+    """Regions with 50 GWh of biogas and different outlets."""
     n = pypsa.Network()
-    for region in ["AT111", "DE1"]:
-        n.add("Bus", f"{region} biogas")
+    n.set_snapshots(pd.date_range("2013-01-01", periods=2, freq="h"))
+    n.snapshot_weightings.loc[:, :] = 4380.0
+    # AT111 has a small boiler, AT112 a large one, AT113 a CHP, AT333 nothing
+    boiler = {"AT111": 4.0, "AT112": 400.0, "AT113": 0.0, "DE1": 0.0}
+    for region in ["AT111", "AT112", "AT113", "AT333", "DE1"]:
+        n.add("Bus", [f"{region} biogas", f"{region} rural heat"])
+        n.add("Bus", f"{region} gas low pressure", carrier="gas low pressure")
         n.add(
             "Generator",
             f"{region} biogas unsustainable",
@@ -278,7 +284,42 @@ def test_austrian_biogas_has_only_an_upper_limit():
             e_sum_min=5e4,
             e_sum_max=5e4,
         )
-    release_austrian_biogas(n)
-    assert n.generators["e_sum_min"].tolist() == [0.0, 5e4]
-    assert n.generators["e_sum_max"].tolist() == [5e4, 5e4]
-    assert n.meta["released_biogas_twh"] == 0.05
+        heat = f"{region} rural heat"
+        n.add("Load", heat, bus=heat, p_set=[8.0, 4.0])
+    for region, p_nom in boiler.items():
+        n.add(
+            "Link",
+            [f"{region} biogas to gas", f"{region} rural gas boiler"],
+            bus0=[f"{region} biogas", f"{region} gas low pressure"],
+            bus1=[f"{region} gas low pressure", f"{region} rural heat"],
+            carrier=["biogas to gas", "rural gas boiler"],
+            p_nom=[0.0, p_nom],
+            p_nom_extendable=[True, False],
+        )
+    n.add("Link", "AT113 CHP", bus0="AT113 biogas", carrier=CARRIER, p_nom=2.0)
+    return n
+
+
+def test_forced_biogas_fits_the_regional_outlet(forced):
+    """Technical check: more forced biogas than uses is infeasible."""
+    cap_forced_biogas(forced)
+    minimum = forced.generators["e_sum_min"]
+    minimum.index = minimum.index.str.split().str[0]
+    # boiler: 4 MW x 8760 h x 75 % of the peak; CHP: 2 MW x 8760 h
+    expected = {
+        "AT111": 0.99 * 26280,
+        "AT112": 5e4,
+        "AT113": 0.99 * 17520,
+        "AT333": 0.0,
+        "DE1": 5e4,
+    }
+    assert minimum.to_dict() == pytest.approx(expected)
+    assert forced.generators["e_sum_max"].eq(5e4).all()
+    assert set(forced.meta["biogas_not_forced_twh"]) == {"AT111", "AT113", "AT333"}
+
+
+def test_expandable_consumers_are_an_outlet(forced):
+    """Technical check: later horizons keep the forced use of PyPSA-Eur."""
+    forced.links.loc["AT111 rural gas boiler", "p_nom_extendable"] = True
+    cap_forced_biogas(forced)
+    assert forced.generators.at["AT111 biogas unsustainable", "e_sum_min"] == 5e4
